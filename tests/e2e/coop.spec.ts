@@ -5,7 +5,7 @@ const TAB_NETWORK_PAGE = "/?test=1&net=tabs";
 /** Daylight, a burning fire and no hunts, so that only the players act. */
 function quietCamp() {
   const state = createState(18321);
-  Object.assign(state, { elapsed: 150, fuel: 900, nextHuntAt: 1e6 });
+  Object.assign(state, { elapsed: 30, fuel: 900, nextHuntAt: 1e6 });
   state.enemies = [];
   return state;
 }

@@ -71,7 +71,7 @@ export type Player = {
   attackCooldown: number;
 };
 export type State = {
-  version: 2;
+  version: 3;
   seed: number;
   elapsed: number;
   fuel: number;

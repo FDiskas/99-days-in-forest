@@ -10,10 +10,10 @@ import {
 import type { Vec2 } from "../domain/types";
 import { daylight } from "./materials";
 import { beforeToneMapping } from "./tone";
-const SUNRISE_SECONDS = 30;
-const SUNSET_SECONDS = 50;
-const NIGHTFALL_SECONDS = 30;
-const FIRST_LIGHT_SECONDS = 25;
+const SUNRISE_SECONDS = 15;
+const SUNSET_SECONDS = 25;
+const NIGHTFALL_SECONDS = 15;
+const FIRST_LIGHT_SECONDS = 12;
 type Mood = {
   sky: THREE.Color;
   zenith: THREE.Color;

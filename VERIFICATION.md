@@ -4,10 +4,16 @@ Tested in headless Chrome on one computer with an RTX 4080 SUPER. No other devic
 
 ## Results
 - `bun run typecheck`, `bun run lint`, `bun run build` passed.
-- `bun run test`: 115 tests, 587 assertions passed.
+- `bun run test`: 120 tests, 598 assertions passed.
 - Browser scenarios with WebGPU: 11 of 11 passed, without page or shader errors.
 - Browser scenarios without a graphics card (WebGL 2 in software): 8 of 9 passed in an earlier version. The long survival scenario failed, because the page needed more than 30 s to load again. This was not repeated after the changes of sound, wheel and spectator camera. With the new trees only planting and all ages of planted trees were checked this way, without errors.
 - Production build: 25 MB, main script 6.14 MB raw (about 2.21 MB gzip). The Vite large-chunk warning remains.
+
+## Day length
+One day lasts 5 minutes: 3 of daylight and 2 of night. Checked in Chrome with WebGPU:
+- A save with 10-minute days, 6 s before sunset on day 7, opened at 2:57 of 5:00 on day 7. Night began at 3:00 and day 8 at 5:00.
+- Sunrise, sunset, nightfall and first light take half as long as before, so their share of the day is about the same.
+- The moonlight and the balance below were measured with 10-minute days and were not measured again.
 
 ## Browser scenarios
 1. A wolf, a bear and a wild human each charge, hurt the player and are hurt by real mouse clicks (3 scenarios).

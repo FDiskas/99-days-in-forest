@@ -9,7 +9,7 @@ updated: 2026-12-30
 ### Rule / Fact
 - Fear comes from violent attacks: packs strike often, with strong hit effects, loud sounds and sudden charges. Slow stalking dread and an unkillable monster were offered and not chosen.
 - Difficulty is "tense but fair": limited sprint stamina, a visible warning before every attack, a small first raid, a guaranteed spear near camp. "Harsh" and "relaxed" were not chosen.
-- One day lasts 10 minutes: 6 of daylight and 4 of night. Old saves are converted and keep their day number.
+- One day lasts 5 minutes: 3 of daylight and 2 of night. Old saves are converted and keep their day number.
 - Animals come from the MIT library procedural-animals, pinned to one commit.
 
 ### Why

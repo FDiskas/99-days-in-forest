@@ -59,7 +59,7 @@ for (const kind of ["wolf", "bear", "human"] as const)
   }) => {
     test.setTimeout(120000);
     const errors = collectErrors(page);
-    await continueFrom(page, duel(kind, 150));
+    await continueFrom(page, duel(kind, 60));
     await expect
       .poll(async () => (await playerOf(page)).hp, { timeout: 15000 })
       .toBeLessThan(100);

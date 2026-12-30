@@ -91,6 +91,8 @@ test("every world hides a level one spear 34 to 44 metres from camp", () => {
 });
 test("day and night clock continues past 99", () => {
   expect(dayFrom(0)).toBe(1);
+  expect(DAYLIGHT_SECONDS).toBe(3 * 60);
+  expect(NIGHT_SECONDS).toBe(2 * 60);
   expect(dayFrom(DAY_SECONDS)).toBe(2);
   expect(dayFrom(DAY_SECONDS * 99)).toBe(100);
   expect(isNight(DAYLIGHT_SECONDS - 0.1)).toBe(false);

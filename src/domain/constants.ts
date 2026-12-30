@@ -1,6 +1,7 @@
-export const DAY_SECONDS = 600;
-export const DAYLIGHT_SECONDS = 360;
-export const NIGHT_SECONDS = DAY_SECONDS - DAYLIGHT_SECONDS;
+export const DAYLIGHT_SECONDS = 180;
+export const NIGHT_SECONDS = 120;
+/** A whole day: daylight and night. */
+export const DAY_SECONDS = DAYLIGHT_SECONDS + NIGHT_SECONDS;
 export const WORLD_RADIUS = 420;
 export const NO_PLANT_RADIUS = 12;
 export const PLANT_GROWTH_SECONDS = 3 * DAY_SECONDS;

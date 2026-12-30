@@ -12,7 +12,7 @@ updated: 2026-12-30
 - A planted seed must be visible at every moment of its 3 days. `growthOf` in `src/domain/rules.ts` is the only source of growth for rules and drawing.
 
 ### Why
-- Saplings vanished because the view had its own number of seconds, which was wrong after the day became 10 minutes long.
+- Saplings vanished because the view had its own number of seconds, which was wrong after a change of the day length.
 - The materials of ez-tree are GLSL, which WebGPURenderer ignores. The bark sets of the block weigh about 4 MB each, so the existing bark stays.
 
 ### How to apply

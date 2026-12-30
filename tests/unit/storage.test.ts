@@ -1,5 +1,5 @@
-import { test, expect } from "bun:test";
-import { DAY_SECONDS, MAX_STAMINA } from "../../src/domain/constants";
+import { describe, test, expect } from "bun:test";
+import { DAY_SECONDS, MAX_FUEL, MAX_STAMINA } from "../../src/domain/constants";
 import { createState, dayFrom, isNight } from "../../src/domain/rules";
 import {
   saveGame,
@@ -9,6 +9,7 @@ import {
   SAVE_KEY,
   type Store,
 } from "../../src/domain/storage";
+import type { State } from "../../src/domain/types";
 function memory(): Store {
   const values = new Map<string, string>();
   return {
@@ -77,7 +78,7 @@ test("a version 1 save keeps its day, time of day and equipment", () => {
   };
   store.setItem(SAVE_KEY, JSON.stringify(old));
   const state = readSave(store)!;
-  expect(state.version).toBe(2);
+  expect(state.version).toBe(3);
   expect(dayFrom(state.elapsed)).toBe(12);
   expect(isNight(state.elapsed)).toBe(true);
   expect(state.player.axe).toBe(2);
@@ -86,8 +87,47 @@ test("a version 1 save keeps its day, time of day and equipment", () => {
   expect(state.enemies.map((e) => e.id)).toEqual(["E1"]);
   expect(state.enemies[0]!.phase).toBe("ready");
 });
+describe("a version 2 save with 10-minute days", () => {
+  const V2_DAY_SECONDS = 600;
+  const loadV2 = (changes: Partial<State>) => {
+    const store = memory();
+    const old = { ...createState(7), ...changes, version: 2 };
+    store.setItem(SAVE_KEY, JSON.stringify(old));
+    return readSave(store)!;
+  };
+  test("keeps its day and time of day", () => {
+    const at = (hour: number) =>
+      loadV2({ elapsed: V2_DAY_SECONDS * 11 + hour }).elapsed;
+    expect(dayFrom(at(0))).toBe(12);
+    expect(isNight(at(359))).toBe(false);
+    expect(isNight(at(360))).toBe(true);
+    expect(dayFrom(at(599))).toBe(12);
+  });
+  test("keeps the age of plants in days", () => {
+    const position = { x: 50, z: 0 };
+    const { plants } = loadV2({
+      elapsed: V2_DAY_SECONDS * 11,
+      plants: [{ id: "P1", position, plantedAt: V2_DAY_SECONDS * 10 }],
+    });
+    expect(plants[0]!.plantedAt).toBe(DAY_SECONDS * 10);
+  });
+  test("keeps the seconds until the next hunt", () => {
+    const state = loadV2({ elapsed: 6000, nextHuntAt: 6045 });
+    expect(state.nextHuntAt - state.elapsed).toBe(45);
+  });
+  test("keeps its fuel up to the new limit", () => {
+    expect(loadV2({ fuel: 200 }).fuel).toBe(200);
+    expect(loadV2({ fuel: 1800 }).fuel).toBe(MAX_FUEL);
+  });
+  test("is converted only once", () => {
+    const store = memory();
+    const state = loadV2({ elapsed: 6000 });
+    saveGame(store, state);
+    expect(readSave(store)).toEqual(state);
+  });
+});
 test("a save from an unknown version is ignored", () => {
   const store = memory();
-  store.setItem(SAVE_KEY, JSON.stringify({ ...createState(1), version: 3 }));
+  store.setItem(SAVE_KEY, JSON.stringify({ ...createState(1), version: 4 }));
   expect(readSave(store)).toBe(null);
 });

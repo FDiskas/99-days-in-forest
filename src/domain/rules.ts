@@ -82,7 +82,7 @@ export function createPlayer(id: string, name: string): Player {
 }
 export function createState(seed: number): State {
   return {
-    version: 2,
+    version: 3,
     seed,
     elapsed: 0,
     fuel: 0,
