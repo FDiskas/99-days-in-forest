@@ -1,6 +1,6 @@
 # 99 dienos miške
 
-Naršyklinis 3D išgyvenimo žaidimas. Atsitiktinis baigtinis miškas, 5 minučių paros (3 min. dienos, 2 min. nakties), dinamiška laužo teritorija, ištekliai, tobulinami įrankiai, gamybos stalas, tvoros ir bokštai, sėklos, plėšrūnai ir naktiniai laukinių žmonių užpuolimai. Po 99 dienų galima tęsti. Vienas išsaugojimas, mirtis jį panaikina, o rekordas išlieka. Galima žaisti vienam arba su draugais (iki 4 žaidėjų).
+Naršyklinis 3D išgyvenimo žaidimas. Atsitiktinis baigtinis miškas, 5 minučių paros (3 min. dienos, 2 min. nakties), dinamiška laužo teritorija, audros ir šaltis, ištekliai, tobulinami įrankiai, gamybos stalas, tvoros, vartai ir bokštai, sėklos, plėšrūnai ir naktiniai laukinių žmonių užpuolimai. Po 99 dienų galima tęsti. Vienas išsaugojimas, mirtis jį panaikina, o rekordas išlieka. Galima žaisti vienam arba su draugais (iki 4 žaidėjų).
 
 ## Paleidimas Windows
 
@@ -16,9 +16,9 @@ Atidarykite http://127.0.0.1:5180. Nereikia serverio paskyros ar API rakto. Po p
 - W A S D – judėti; Shift – bėgti. Bėgimas eikvoja ištvermę: visiškai išsekęs veikėjas kurį laiką gali tik eiti.
 - Pelė – dairytis ir kirsti / durti; palaikius mygtuką kartojama kas 0,5 s.
 - E – paimti daiktą, atidaryti skrynią, paimti radinį, įdėti kuro į laužą, mesti malką į stalo brėžinį ar lentpjūvę, atidaryti gamybos stalą.
-- Q – papildyti arba užkurti laužą, F – sodinti sėklą. G – išmesti pasirinktą daiktą. K – grafikos kokybė (Auto / Greita / Aukšta).
+- Q – papildyti arba užkurti laužą, F – sodinti sėklą. G – išmesti pasirinktą daiktą iš maišo, o pasirinkus 4 – pagamintą statinį. K – grafikos kokybė (Auto / Greita / Aukšta).
 - 1, 2, 3 – kirvis, ietis, maišas. R – pasirinkti kitą kuro vienetą. Pelės ratukas keičia įrankį arba maišo pasirinkimą: vienas piršto judesys – vienas žingsnis. Greitai sukant vaizdą ratukas neveikia, kad ginklas nepasikeistų netyčia.
-- 4 – statyba: pelės mygtukas pastato pagamintą daiktą, R parenka kitą. Žalias vaizdas – vieta tinka, raudonas – netinka. X – išardyti statinį ir atgauti jį visą.
+- 4 – statyba: vietoj maišo matai visus pagamintus statinius ir jų kiekį. Pelės mygtukas pastato pasirinktą, R arba ratukas parenka kitą. Žalias vaizdas – vieta tinka, raudonas – netinka. X – išardyti statinį ir atgauti jį visą. G padeda vieną pasirinktą statinį ant žemės kaip medinę dėžę; ją su E gali paimti bet kuris žaidėjas.
 - Prie bokšto kopėčių W – lipti aukštyn, S – žemyn.
 - C – kamera; P / Esc – pauzė.
 - Užgesusį laužą užkuria bet kuris kuras: malka, anglis, degalai ar sėkla. R parenka kurą, Q jį sunaudoja.
@@ -27,20 +27,27 @@ Atidarykite http://127.0.0.1:5180. Nereikia serverio paskyros ar API rakto. Po p
 
 - Šalia laužo stovi permatomas gamybos stalo brėžinys. Įmesk į jį 15 malkų (E) ir atsiras stalas su lentpjūve.
 - Lentpjūvė iš 1 malkos padaro 2 lentas. Lentos kaupiasi prie stalo ir yra bendros visiems žaidėjams.
-- Prie stalo spausk E, tada 1, 2 arba 3:
+- Prie stalo spausk E, tada 1, 2, 3 arba 4:
 
 | Daiktas | Kaina | Ką daro |
 |---|---|---|
 | Aukšta tvora (3 m) | 12 lentų | Niekas jos neperlipa ir nepralaužia, smūgiai pro ją nepraeina. Gretimų tvorų galai susijungia. |
 | Fakelas | 2 lentos ir 1 anglis | Šviečia visada, bet priešų nestabdo. |
 | Bokštas (4 m) | 24 lentos | Žvėrys viršuje nepasiekia. Laukiniai žmonės užlipa kopėčiomis ir puola viršuje. |
+| Vartai (3 m) | 16 lentų | Atsidaro, kai žaidėjas prieina arčiau kaip 2,6 m, ir patys užsidaro. Priešai jų neatidaro, bet pro atidarytus prabėga. |
 
-- Vartų nėra: norėdamas išeiti iš aptvaro, išardyk vieną tvorą (X) ir pastatyk iš naujo.
-- Tvora ir bokštas statomi ne arčiau kaip 6,2 m nuo laužo, fakelas – 2,2 m.
+- Vartai jungiasi su tvoromis. Norėdamas juos įstatyti į baigtą aptvarą, išardyk vieną tvorą (X) ir toje vietoje statyk vartus: jie patys tiksliai įsistato į tarpą.
+- Tvora, vartai ir bokštas statomi ne arčiau kaip 6,2 m nuo laužo, fakelas – 2,2 m.
+
+### Laužas, šaltis ir audros
+
+- Saugios teritorijos kraštą rodo žarijų žiedas ant žemės. Kai kuro mažėja, žiedas traukiasi.
+- Naktį ir per audrą be ugnies šalta: visi žaidėjai netenka 0,4 sveikatos per sekundę ir gali sušalti. Ramią dieną šaltis nekenkia.
+- Audra kyla maždaug 4 dienas iš 10, ne anksčiau kaip 2 dieną, ir trunka 50–90 s. Lyja, vėjas lanksto medžius, matoma prasčiau, o laužas kurą degina iki 3 kartų greičiau. Audrų laiką lemia miško seed.
 
 ### Žaidimo skaičių keitimas
 
-Priešų sveikata ir žala, ginklų galia, paros trukmė, žaidėjo sveikata, kuro laikas, receptai ir užpuolimų dydis yra viename faile: src/config.ts. Pakeitus paros trukmę seni išsaugojimai išlaiko dienos numerį ir paros metą. Bendrame žaidime visų failas turi būti toks pat.
+Priešų sveikata ir žala, ginklų galia, paros trukmė, žaidėjo sveikata, kuro laikas, receptai, šaltis, audros ir užpuolimų dydis yra viename faile: src/config.ts. Pakeitus paros trukmę seni išsaugojimai išlaiko dienos numerį ir paros metą. Bendrame žaidime visų failas turi būti toks pat.
 
 ### Žaidimas su draugais
 
@@ -56,7 +63,7 @@ Priešų sveikata ir žala, ginklų galia, paros trukmė, žaidėjo sveikata, ku
 
 - Kiekvienas priešas prieš smūgį užsimoja. Atšok atgal arba smok pirmas: smūgis per užsimojimą nutraukia vilko ar žmogaus ataką. Meškos sustabdyti negalima.
 - Pirma ietis visada guli skrynioje 34–44 m nuo laužo. Kryptį parodo žinutė žaidimo pradžioje.
-- Naktį vilkų gaujos medžioja kas 38–62 s, dieną rečiau. Gyvūnai nedrįsta įeiti į laužo šviesą, bet laukiniai žmonės ugnies nebijo.
+- Naktį vilkų gaujos medžioja kas 38–62 s, dieną rečiau. Plėšrūnai atsiranda ne arčiau kaip 150 m nuo bet kurio žaidėjo ir ateina pėdsakais. Gyvūnai nedrįsta įeiti į laužo šviesą, bet laukiniai žmonės ugnies nebijo.
 - Nuo 3 dienos naktimis ateina pavieniai laukiniai žmonės, kas 5 dieną – būrys: pradžioje 2, vėliau iki 6.
 - Kuro laikas: sėkla 20 s, malka 1 min., anglis 2 min., degalai 5 min. Laužas telpa ne daugiau kaip 3 paroms.
 - Senas 2 arba 10 minučių parų išsaugojimas perskaičiuojamas: dienos numeris, paros metas ir įranga išlieka.
@@ -75,7 +82,7 @@ Medžius augina [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT) iš patch
 
 Bendrame žaidime simuliacija vyksta tik šeimininko naršyklėje. Ji 15 kartų per sekundę siunčia būseną, o svečiai siunčia savo padėtį ir veiksmus. Tinklo kodas yra src/net.
 
-Laužo, miško, staugimo, urzgimo, kvėpavimo, širdies ir mosto garsai iškirpti iš įrašų, kurių originalai yra audio-sources (šaltiniai – audio-sources/CREDITS.md). Iškirpti iš naujo: bun run recordings (reikia ffmpeg). Kiti garsai – žingsniai, meškos, žmonės, smūgiai, lentpjūvė, plaktukas – yra originalūs ir procedūriniai: bun run samples. Failų sąrašas yra src/audio/sound-files.ts. Laužas, staugimas, urzgimas, puolimas ir priešo žingsniai poziciniai; miško fonas, širdies plakimas ir veikėjo garsai – nekryptiniai. Kai priešas medžioja, miškas nutyla.
+Laužo, miško, staugimo, urzgimo, kvėpavimo, širdies ir mosto garsai iškirpti iš įrašų, kurių originalai yra audio-sources (šaltiniai – audio-sources/CREDITS.md). Iškirpti iš naujo: bun run recordings (reikia ffmpeg). Kiti garsai – žingsniai, meškos, žmonės, smūgiai, lentpjūvė, plaktukas, vartai, audra – yra originalūs ir procedūriniai: bun run samples. Failų sąrašas yra src/audio/sound-files.ts. Laužas, staugimas, urzgimas, puolimas ir priešo žingsniai poziciniai; miško fonas, širdies plakimas ir veikėjo garsai – nekryptiniai. Žingsniai girdimi tik tada, kai priešas ar žaidėjas iš tikrųjų juda (src/audio/footfalls.ts). Kai priešas medžioja, miškas nutyla.
 
 ## Testai ir build
 

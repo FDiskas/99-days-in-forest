@@ -3,6 +3,7 @@ import { rng } from "../src/domain/math";
 import { creatureSamples, createCreatureSample } from "./creature-samples";
 import { createFootstep, FOOTSTEP_SEEDS } from "./footsteps";
 import { SAMPLE_RATE, wav } from "./synth";
+import { createGateCreak, createStorm } from "./weather-samples";
 import { createHammering, createSawing } from "./workshop-samples";
 const DREAD_SECONDS = 12;
 const DREAD_SEED = 93;
@@ -40,6 +41,8 @@ for (const name of Object.keys(
   await save(name, createCreatureSample(name));
 await save("saw", createSawing());
 await save("hammer", createHammering());
+await save("gate", createGateCreak());
+await save("storm", createStorm());
 console.log(
-  "Created original, procedural drone, footsteps, creatures and wood work.",
+  "Created original, procedural drone, footsteps, creatures, wood work and storm.",
 );

@@ -153,6 +153,36 @@ describe("playing", () => {
     act({ kind: "dismantle", target: { kind: "structure", id: torch!.id } });
     expect(guest.sim.state.structures).toEqual([]);
   });
+  test("a crate carries a kit from the guest to the host", async () => {
+    const { sim, join, play } = openGame();
+    const guest = await join("Ona");
+    const [body] = sim.state.companions;
+    body!.kits.gate = 1;
+    guest.sim.move({ x: -8.6, z: 0 });
+    play([guest], 0.2);
+    guest.act({ kind: "drop", item: "gate" });
+    play([guest], 0.2);
+    expect(guest.sim.state.player.kits.gate).toBe(0);
+    expect(guest.sim.state.crates.map(({ kind }) => kind)).toEqual(["gate"]);
+    sim.state.player.position = { x: -8.6, z: 0 };
+    sim.interact({ kind: "crate", crate: sim.state.crates[0]! });
+    play([guest], 0.2);
+    expect(sim.state.player.kits.gate).toBe(1);
+    expect(guest.sim.state.crates).toEqual([]);
+  });
+  test("a guest takes a crate only within reach", async () => {
+    const { sim, join, play } = openGame();
+    const guest = await join("Ona");
+    const { position } = sim.state.companions[0]!;
+    sim.state.crates = [
+      { id: "K1", kind: "fence", position: { x: 90, z: 0 } },
+      { id: "K2", kind: "torch", position: { ...position } },
+    ];
+    for (const id of ["K1", "K2"])
+      guest.act({ kind: "interact", target: { kind: "crate", id } });
+    play([guest], 0.2);
+    expect(guest.sim.state.player.kits).toMatchObject({ fence: 0, torch: 1 });
+  });
   test("only a tower lifts a guest", async () => {
     const { sim, join, play } = openGame();
     const guest = await join("Ona");

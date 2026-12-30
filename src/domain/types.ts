@@ -19,7 +19,7 @@ export type Loot =
   | { kind: "resource"; resource: ResourceKind }
   | { kind: "upgrade"; tool: ToolKind; level: Level };
 export type Chest = { id: string; position: Vec2; loot: Loot };
-export type StructureKind = "fence" | "torch" | "tower";
+export type StructureKind = "fence" | "torch" | "tower" | "gate";
 export type Structure = {
   id: string;
   kind: StructureKind;
@@ -27,6 +27,8 @@ export type Structure = {
   /** Direction of the front. The ladder of a tower is there. */
   yaw: number;
 };
+/** A finished thing that a player has put on the ground. Anyone can take it. */
+export type Crate = { id: string; position: Vec2; kind: StructureKind };
 export type EnemyKind = "wolf" | "alpha" | "bear" | "human";
 export type EnemyMode = "roam" | "track" | "attack" | "flee" | "raid" | "prowl";
 /** Every bite or blow is announced by a wind-up that the player can dodge or interrupt. */
@@ -46,7 +48,7 @@ export type Enemy = {
   staggerGuard: number;
   target: Vec2;
   raid: boolean;
-  /** Hunters are spawned near the player and leave the world once they lose the trail. */
+  /** Hunters appear far away, follow the trail of a player and leave the world once they lose the trail. */
   hunter: boolean;
   wander: number;
   deadTime: number;
@@ -111,6 +113,7 @@ export type State = {
   planks: number;
   /** Replaced, never changed in place, so that readers notice every change. */
   structures: Structure[];
+  crates: Crate[];
   enemies: Enemy[];
   randomCounter: number;
   raidDay: number;
@@ -133,6 +136,7 @@ export type Target =
   | { kind: "enemy"; enemy: Enemy }
   | { kind: "companion"; player: Player }
   | { kind: "structure"; structure: Structure }
+  | { kind: "crate"; crate: Crate }
   | { kind: "fire" }
   | { kind: "table" }
   | { kind: "grinder" };
@@ -145,7 +149,7 @@ export type GameEvent = {
   playerId?: string;
 };
 export type SwingResult = "wood" | "hit" | "air";
-export type WorkSound = "saw" | "hammer";
+export type WorkSound = "saw" | "hammer" | "gate";
 /** Momentary happenings for sound, camera and animation. They are never saved. */
 export type Cue =
   | {

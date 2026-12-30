@@ -7,11 +7,17 @@ import {
 } from "./constants";
 import { towerUnder } from "./climbing";
 import { distance } from "./math";
-import { placementProblem, siteFor, type Surroundings } from "./placement";
+import {
+  crateSpot,
+  placementProblem,
+  siteFor,
+  type Surroundings,
+} from "./placement";
 import { activePlayers, isUp } from "./players";
 import { takeItem } from "./rules";
 import { GRINDER, isTableBuilt, TABLE } from "./structures";
 import type {
+  Crate,
   Cue,
   GameEvent,
   Player,
@@ -139,6 +145,32 @@ export class Workshop {
       { id: "B" + state.nextId++, ...site },
     ];
     this.sound("hammer", site.position);
+    return true;
+  }
+  /** Puts one kit on the ground as a crate, for example for a friend. */
+  drop(kind: StructureKind, player: Player) {
+    const { state, voice } = this;
+    if (!isUp(player)) return false;
+    if (!player.kits[kind]) {
+      voice.tell(player, "Nėra ką išmesti. Pagamink prie stalo.");
+      return false;
+    }
+    player.kits[kind]--;
+    const position = crateSpot(player, this.surroundings);
+    state.crates.push({ id: "K" + state.nextId++, position, kind });
+    voice.tell(player, `Išmesta: ${STRUCTURE_NAMES[kind]}.`);
+    return true;
+  }
+  pickUp(crate: Crate, player: Player) {
+    const { state, voice } = this;
+    if (!isUp(player) || !state.crates.includes(crate)) return false;
+    state.crates = state.crates.filter((other) => other !== crate);
+    player.kits[crate.kind]++;
+    voice.tell(
+      player,
+      `Paimta: ${STRUCTURE_NAMES[crate.kind]}. Spausk 4 ir statyk pele.`,
+      "success",
+    );
     return true;
   }
   /** Takes a structure back as a kit, for example to open a way through a fence. */

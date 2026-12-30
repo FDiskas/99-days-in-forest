@@ -19,6 +19,7 @@ import { ForestAudio } from "./audio/forest-audio";
 import { Input } from "./input";
 import { UI } from "./ui";
 import { CraftingUI } from "./crafting-ui";
+import { KitUI } from "./kit-ui";
 import { isTableBuilt, STRUCTURE_KINDS } from "./domain/structures";
 import type {
   Cue,
@@ -82,6 +83,7 @@ export class Game {
   private readonly party = new Party(localStorage);
   private readonly partyUI: PartyUI;
   private readonly craftingUI: CraftingUI;
+  private readonly kitUI: KitUI;
   private readonly background = new BackgroundTicker(() =>
     this.run(performance.now()),
   );
@@ -116,6 +118,7 @@ export class Game {
       this.party.name,
     );
     this.craftingUI = new CraftingUI((kind) => this.craft(kind));
+    this.kitUI = new KitUI((kind) => this.selectKit(kind));
     this.input = new Input({
       getSim: () => this.sim,
       playing: () => this.mode === "playing",
@@ -125,10 +128,11 @@ export class Game {
       interact: () => this.interact(),
       feed: () => this.act("feed"),
       plant: () => this.act("plant"),
-      drop: () => this.act("drop"),
+      drop: () => this.drop(),
       dismantle: () => this.act("dismantle"),
       slot: (slot) => this.slot(slot),
       next: () => this.next(),
+      turnKit: (step) => this.turnKit(step),
       quality: () => this.ui.quality(this.view?.cycleQuality() || "Auto"),
       select: (n) => this.select(n),
     });
@@ -372,25 +376,38 @@ export class Game {
     else this.sim.state.player.slot = slot;
   }
   private craft(kind: StructureKind) {
-    const player = this.sim?.state.player;
-    if (!player) return;
     this.act("craft", kind);
-    if (!player.kits[player.kit]) player.kit = kind;
   }
   private next() {
     const player = this.sim?.state.player;
     if (!player) return;
-    if (player.slot === 4) this.nextKit(player);
+    if (player.slot === 4) this.turnKit(1);
     else if (player.inventory.length)
       this.select((player.selected + 1) % player.inventory.length);
   }
-  private nextKit(player: Player) {
-    const start = STRUCTURE_KINDS.indexOf(player.kit) + 1;
-    const others = [
-      ...STRUCTURE_KINDS.slice(start),
-      ...STRUCTURE_KINDS.slice(0, start),
-    ];
+  private selectKit(kind: StructureKind) {
+    const player = this.sim?.state.player;
+    if (player?.kits[kind]) player.kit = kind;
+  }
+  /** Chooses the nearest finished kit in this direction: 1 forwards, -1 backwards. */
+  private turnKit(step: number) {
+    const player = this.sim?.state.player;
+    if (!player) return;
+    const { length } = STRUCTURE_KINDS;
+    const start = STRUCTURE_KINDS.indexOf(player.kit) + length;
+    const others = STRUCTURE_KINDS.map(
+      (_, i) => STRUCTURE_KINDS[(start + step * (i + 1)) % length]!,
+    );
     player.kit = others.find((kind) => player.kits[kind]) ?? player.kit;
+  }
+  /** The hand always shows a kit that the player has, so no key acts on a hidden one. */
+  private keepOwnedKit({ state: { player } }: Simulation) {
+    if (!player.kits[player.kit]) this.turnKit(1);
+  }
+  private drop() {
+    const player = this.sim?.state.player;
+    if (player?.slot === 4) this.act("drop", player.kit);
+    else this.act("drop");
   }
   /** The table opens its recipes on this computer. Everything else is an action. */
   private interact() {
@@ -436,12 +453,8 @@ export class Game {
   /** One click builds one thing. Holding the button only repeats blows. */
   private click() {
     const player = this.sim?.state.player;
-    if (player?.slot === 4) this.build(player);
+    if (player?.slot === 4) this.act("build", player.kit);
     else this.attack();
-  }
-  private build(player: Player) {
-    if (!player.kits[player.kit]) this.nextKit(player);
-    this.act("build", player.kit);
   }
   /** A guest sees the own swing at once and not after the answer of the host. */
   private showOwnSwing(player: Player, target: Target | null) {
@@ -467,6 +480,7 @@ export class Game {
       this.ui.update(this.sim, this.fps, !!document.pointerLockElement);
       this.partyUI.update(this.sim.state);
       this.craftingUI.update(this.sim);
+      this.kitUI.update(this.sim);
     }
   };
   /** A shared game goes on while one of the players reads the pause menu. */
@@ -502,6 +516,7 @@ export class Game {
       this.accumulator -= TICK_SECONDS;
     }
     this.followPlacement(sim);
+    this.keepOwnedKit(sim);
     const cues = guest ? guest.takeCues() : sim.takeCues();
     for (const cue of cues) this.react(cue);
     host?.relay(cues);
@@ -535,12 +550,15 @@ export class Game {
       isMoving && this.input.wantsSprint,
       TICK_SECONDS,
     );
-    this.speed = isMoving ? pace : 0;
     const step = pace * TICK_SECONDS;
+    const before = sim.state.player.position;
     this.physics?.step(
       { x: direction.x * step, z: direction.z * step },
       TICK_SECONDS,
     );
+    // Feet that push against a wall make no steps.
+    const moved = distance(before, sim.state.player.position) / TICK_SECONDS;
+    this.speed = isMoving ? Math.min(pace, moved) : 0;
   }
   /** A player who is out sees the forest over the shoulder of a friend. */
   private watchFriend(sim: Simulation) {
@@ -603,6 +621,9 @@ export class Game {
   }
   testToolPose() {
     return this.view?.toolPose();
+  }
+  testAnimalMotion() {
+    return this.view?.animalMotion();
   }
   testRenderStats() {
     return this.view?.stats();

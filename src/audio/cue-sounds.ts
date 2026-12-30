@@ -23,7 +23,8 @@ const THROATS: Record<EnemyKind, Throat> = {
     death: { name: "shout", volume: 0.8, rate: 0.6, reach: 5 },
   },
 };
-const HOWL_REACH = 22;
+/** Packs howl from more than 150 metres away and must still be heard as a warning. */
+const HOWL_REACH = 62;
 const flesh = (volume: number): Shot => ({ name: "flesh", volume, reach: 5 });
 /** Translates a moment of the simulation into the sounds that it makes. */
 export function soundsFor(cue: EnemyCue): Shot[] {

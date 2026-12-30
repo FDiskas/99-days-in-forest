@@ -6,11 +6,14 @@ export const MAX_PLAYERS = 4;
 const TOOLS: ToolKind[] = ["axe", "spear", "bag"];
 export const isUp = ({ condition }: Player) => condition === "up";
 /** Everyone who takes part right now, the player of this computer first. */
-export const activePlayers = ({ player, companions }: State) => [
+export const activePlayers = ({
+  player,
+  companions,
+}: Pick<State, "player" | "companions">) => [
   player,
   ...companions.filter((companion) => companion.isConnected),
 ];
-export const standingPlayers = (state: State) =>
+export const standingPlayers = (state: Pick<State, "player" | "companions">) =>
   activePlayers(state).filter(isUp);
 /** The friend whom a player without a body follows until dawn. */
 export const watchedFriend = (state: State) =>

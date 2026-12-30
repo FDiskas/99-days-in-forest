@@ -1,6 +1,7 @@
 import {
   ATTACK_COOLDOWN,
   AXE_REACH,
+  COLD_DAMAGE_PER_SECOND,
   FIRE_HEALING_PER_SECOND,
   MAX_FUEL,
   MAX_HP,
@@ -54,13 +55,9 @@ import {
 import { offerHelp, updateRecovery } from "./recovery";
 import { Barriers } from "./barriers";
 import { descend, isOnTop, isSameLevel, towerUnder } from "./climbing";
-import {
-  GRINDER,
-  isFenceBetween,
-  isTableBuilt,
-  nearestPointOf,
-  TABLE,
-} from "./structures";
+import { GRINDER, isTableBuilt, nearestPointOf, TABLE } from "./structures";
+import { isFenceBetween, openGates } from "./gates";
+import { fuelBurnRate, isCold, isStormy } from "./weather";
 import { Workshop } from "./workshop";
 import { Grid, generateWorld } from "./world";
 import {
@@ -128,6 +125,7 @@ export class Simulation {
   private cues: Cue[] = [];
   private nextEventId = 1;
   private grown = new Set<string>();
+  private openGateIds: string[] = [];
   constructor(seed: number, saved?: State) {
     this.state = saved || createState(seed);
     this.world = generateWorld(this.state.seed);
@@ -225,11 +223,9 @@ export class Simulation {
   step(dt: number) {
     if (this.state.dead) return;
     const s = this.state;
-    const previousFuel = s.fuel;
-    s.elapsed += dt;
-    s.fuel = Math.max(0, s.fuel - dt);
-    if (previousFuel > 0 && !s.fuel)
-      this.emit("Laužas užgeso. Užkurk jį bet kuriuo kuru!", "danger");
+    const before = { seed: s.seed, elapsed: s.elapsed, fuel: s.fuel };
+    this.passTime(dt);
+    this.tellWeather(before);
     for (const player of activePlayers(s)) this.updatePlayer(player, dt);
     this.growPlants();
     this.updateEnemies(dt);
@@ -240,6 +236,22 @@ export class Simulation {
       callForHelp: (fallen) => this.callForHelp(fallen),
     });
     if (s.dead) this.emit("Tu neišgyvenai.", "danger");
+  }
+  private passTime(dt: number) {
+    const { state } = this;
+    state.elapsed += dt;
+    state.fuel = Math.max(0, state.fuel - dt * fuelBurnRate(state));
+  }
+  private tellWeather(before: Pick<State, "seed" | "elapsed" | "fuel">) {
+    const { state } = this;
+    if (before.fuel > 0 && !state.fuel)
+      this.emit("Laužas užgeso. Užkurk jį bet kuriuo kuru!", "danger");
+    if (isStormy(state) !== isStormy(before))
+      if (isStormy(state))
+        this.emit("Kyla audra! Laužas silpsta greičiau.", "danger");
+      else this.emit("Audra nurimo.", "success");
+    if (isCold(state) && !isCold(before))
+      this.emit("Šalta! Be ugnies pamažu sušalsi.", "danger");
   }
   private callForHelp(fallen: Player) {
     for (const friend of activePlayers(this.state))
@@ -254,19 +266,22 @@ export class Simulation {
   drift(dt: number) {
     const s = this.state;
     if (s.dead) return;
-    s.elapsed += dt;
-    s.fuel = Math.max(0, s.fuel - dt);
+    this.passTime(dt);
     s.player.attackCooldown = Math.max(0, s.player.attackCooldown - dt);
     this.growPlants();
   }
   private updatePlayer(player: Player, dt: number) {
     player.attackCooldown = Math.max(0, player.attackCooldown - dt);
-    if (isUp(player) && player.hp > 0 && !isExposed(player, this.state))
+    if (!isUp(player) || player.hp <= 0) return;
+    if (!isExposed(player, this.state))
       player.hp = Math.min(MAX_HP, player.hp + dt * FIRE_HEALING_PER_SECOND);
+    else if (isCold(this.state))
+      player.hp = Math.max(0, player.hp - dt * COLD_DAMAGE_PER_SECOND);
   }
   private updateEnemies(dt: number) {
     const { state, trees, cues, barriers } = this;
-    barriers.sync(state);
+    this.swingGates();
+    barriers.sync(state, this.openGateIds);
     updateSpawns({
       state,
       cues,
@@ -284,6 +299,17 @@ export class Simulation {
     for (const enemy of state.enemies)
       if (enemy.hp <= 0) this.updateCorpse(enemy, dt);
     removeGoneEnemies(state);
+  }
+  private swingGates() {
+    const open = openGates(this.state);
+    const wasOpen = this.openGateIds;
+    this.openGateIds = open.map(({ id }) => id);
+    for (const { id, kind, position } of this.state.structures)
+      if (
+        kind === "gate" &&
+        wasOpen.includes(id) !== this.openGateIds.includes(id)
+      )
+        this.cues.push({ kind: "work", work: "gate", position });
   }
   private updateCorpse(enemy: Enemy, dt: number) {
     enemy.deadTime += dt;
@@ -385,6 +411,12 @@ export class Simulation {
           reach: 3.7,
           angle: 1,
         })),
+      ...state.crates.filter(isClose).map((crate) => ({
+        target: { kind: "crate", crate } as const,
+        position: crate.position,
+        reach: 3.1,
+        angle: 1.1,
+      })),
       ...state.structures.filter(isClose).map((structure) => ({
         target: { kind: "structure", structure } as const,
         position: nearestPointOf(structure, p),
@@ -424,7 +456,7 @@ export class Simulation {
   private canStrike(player: Player, enemy: Enemy) {
     return (
       isSameLevel(player, enemy) &&
-      !isFenceBetween(this.state.structures, player.position, enemy.position)
+      !isFenceBetween(this.state, player.position, enemy.position)
     );
   }
   /** Uses the thing in front of the player. */
@@ -451,6 +483,9 @@ export class Simulation {
         break;
       case "grinder":
         this.workshop.saw(player);
+        break;
+      case "crate":
+        this.workshop.pickUp(target.crate, player);
         break;
       case "structure":
         this.tell(player, "Išardyti: spausk X.");

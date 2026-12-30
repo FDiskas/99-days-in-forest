@@ -148,8 +148,35 @@ describe("a save of a game with another day length", () => {
     const state = reload({ ...old, version: 3, elapsed: 300 * 4 });
     expect(dayFrom(state.elapsed)).toBe(5);
     expect(state.planks).toBe(0);
-    expect(state.player.kits).toEqual({ fence: 0, torch: 0, tower: 0 });
+    expect(state.player.kits).toEqual({
+      fence: 0,
+      torch: 0,
+      tower: 0,
+      gate: 0,
+    });
   });
+});
+test("a save from before the gates keeps its kits and can hold a gate", () => {
+  const store = memory();
+  const state = createState(7);
+  state.player.name = "Host";
+  const kits = { fence: 2, torch: 0, tower: 1 };
+  const old = { ...state, player: { ...state.player, kits } };
+  store.setItem(SAVE_KEY, JSON.stringify(old));
+  const { player } = readSave(store)!;
+  expect(player.kits).toEqual({ ...kits, gate: 0 });
+  expect(player.name).toBe("Host");
+});
+test("crates survive a reload, and an old save has none", () => {
+  const store = memory();
+  const old: Partial<State> = createState(7);
+  delete old.crates;
+  store.setItem(SAVE_KEY, JSON.stringify(old));
+  expect(readSave(store)!.crates).toEqual([]);
+  const state = createState(7);
+  state.crates = [{ id: "K1", kind: "gate", position: { x: 9, z: 1 } }];
+  saveGame(store, state);
+  expect(readSave(store)!.crates).toEqual(state.crates);
 });
 test("a save from an unknown version is ignored", () => {
   const store = memory();

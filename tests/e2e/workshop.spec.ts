@@ -53,7 +53,14 @@ const click = async (page: Page) => {
 };
 const picture = (page: Page, name: string) =>
   page.screenshot({ path: `test-results/${name}.png` });
-test("logs build the table, planks become a fence, a torch and a tower", async ({
+/** Every kind has its own free place, whatever is built first. */
+const BUILDING_SITES: Record<StructureKind, Place> = {
+  torch: freePlace("torch", 8, 0.9),
+  tower: freePlace("tower", 10, 1.8),
+  gate: freePlace("gate", 9, 2.7),
+  fence: freePlace("fence", 12, 3.6),
+};
+test("logs build the table, planks become a fence, a torch, a tower and a gate", async ({
   page,
 }) => {
   test.setTimeout(180000);
@@ -95,11 +102,12 @@ test("logs build the table, planks become a fence, a torch and a tower", async (
     await expect(page.locator("#plank-count")).toHaveText("0");
     expect((await stateOf(page)).player.inventory).toEqual([]);
     await page.evaluate(
-      () => (window.__forestTest.testSim()!.state.planks = 60),
+      () => (window.__forestTest.testSim()!.state.planks = 76),
     );
     await expect(page.locator('[data-recipe="tower"]')).toBeEnabled();
     await page.keyboard.press("Digit1");
     await page.keyboard.press("Digit3");
+    await page.keyboard.press("Digit4");
     await expect(page.locator("#plank-count")).toHaveText("24");
     await picture(page, "workshop-recipes");
     await page.keyboard.press("KeyE");
@@ -108,16 +116,17 @@ test("logs build the table, planks become a fence, a torch and a tower", async (
       fence: 1,
       torch: 1,
       tower: 1,
+      gate: 1,
     });
   });
 
   await test.step("a click builds the previewed kit, R picks the next", async () => {
     await page.keyboard.press("Digit4");
     const built: StructureKind[] = [];
-    for (const distance of [8, 10, 9]) {
+    while (built.length < 4) {
       const kind = (await stateOf(page)).player.kit;
       built.push(kind);
-      const place = freePlace(kind, distance, built.length * 0.9);
+      const place = BUILDING_SITES[kind];
       await pose(page, place.position, place.yaw);
       await expect(page.locator("#target")).toContainText("Pastatyti");
       await page.waitForTimeout(300);
@@ -130,7 +139,75 @@ test("logs build the table, planks become a fence, a torch and a tower", async (
       await picture(page, `workshop-built-${kind}`);
       await page.keyboard.press("KeyR");
     }
-    expect(built.sort()).toEqual(["fence", "tower", "torch"].sort());
+    expect(built.sort()).toEqual(["fence", "gate", "torch", "tower"]);
+  });
+
+  await test.step("slot 4 shows all kits in place of the bag", async () => {
+    await expect(page.locator("#kits")).toBeVisible();
+    await expect(page.locator("#bag")).toBeHidden();
+    await expect(page.locator("#selected-kit")).toHaveText("Nieko nepagaminta");
+    await page.evaluate(() =>
+      Object.assign(window.__forestTest.testSim()!.state.player.kits, {
+        fence: 3,
+        gate: 2,
+        torch: 1,
+      }),
+    );
+    await expect(page.locator("#kit-total")).toHaveText("6");
+    await expect(page.locator('[data-kit="tower"]')).toBeDisabled();
+    await expect(page.locator('[data-kit="fence"]')).toContainText("3");
+    const selected = page.locator("#selected-kit");
+    await page.locator('[data-kit="gate"]').click();
+    await expect(selected).toHaveText("Vartai · 2");
+    await page.mouse.move(400, 300);
+    await page.mouse.wheel(0, 100);
+    await expect(selected).toHaveText("Aukšta tvora · 3");
+    await page.waitForTimeout(200);
+    await page.mouse.wheel(0, -100);
+    await expect(selected).toHaveText("Vartai · 2");
+    await picture(page, "workshop-kits");
+    await page.keyboard.press("Digit1");
+    await expect(page.locator("#bag")).toBeVisible();
+    await expect(page.locator("#kits")).toBeHidden();
+    await page.keyboard.press("Digit4");
+  });
+
+  await test.step("G puts the kit on the ground as a crate, E takes it", async () => {
+    await page.evaluate(() =>
+      Object.assign(window.__forestTest.testSim()!.state.player.kits, {
+        fence: 0,
+        gate: 2,
+        torch: 1,
+      }),
+    );
+    const place = freePlace("fence", 20);
+    await pose(page, place.position, place.yaw);
+    await page.evaluate(() => {
+      window.__forestTest.testSim()!.state.player.pitch = -0.45;
+    });
+    const hand = async () => {
+      const { kit, kits } = (await stateOf(page)).player;
+      return [kit, kits[kit]];
+    };
+    while ((await hand())[0] !== "gate") await page.keyboard.press("KeyR");
+    await expect(page.locator("#target")).toContainText("G · Išmesti");
+    await page.keyboard.press("KeyG");
+    await expect(page.locator("#target")).toHaveText("E · Paimti dėžę: Vartai");
+    await page.keyboard.press("KeyG");
+    await expect.poll(hand).toEqual(["torch", 1]);
+    expect((await stateOf(page)).crates.map(({ kind }) => kind)).toEqual([
+      "gate",
+      "gate",
+    ]);
+    await page.keyboard.press("Digit1");
+    await page.waitForTimeout(400);
+    await picture(page, "workshop-crates");
+    await page.keyboard.press("KeyE");
+    await expect
+      .poll(async () => (await stateOf(page)).player.kits.gate)
+      .toBe(1);
+    expect((await stateOf(page)).crates).toHaveLength(1);
+    expect((await stateOf(page)).player.inventory).toEqual([]);
   });
 
   await test.step("X takes the fence back", async () => {
@@ -196,7 +273,11 @@ test("a wolf waits below the tower, a wild human climbs after the player", async
   page,
 }) => {
   test.setTimeout(120000);
-  const { state, tower } = towerScene({ elapsed: DAYLIGHT_SECONDS + 40 });
+  const { state, tower } = towerScene({
+    elapsed: DAYLIGHT_SECONDS + 40,
+    // Without a fire the night itself would hurt.
+    fuel: 60,
+  });
   const torchAt = towards(
     towards(tower.position, tower.yaw, 2.6),
     tower.yaw + Math.PI / 2,

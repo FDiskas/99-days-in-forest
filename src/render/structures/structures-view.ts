@@ -11,12 +11,18 @@ import {
   type Place,
 } from "../../domain/structures";
 import type { Structure, StructureKind, Vec2 } from "../../domain/types";
+import { Crates } from "./crates";
+import { Gates } from "./gates";
 import { pbr } from "../assets";
 import { forestMaterial } from "../materials";
 import {
   BLADE_HEIGHT,
+  crateModel,
   fenceModel,
   flatGround,
+  GATE_HINGE,
+  gateFrameModel,
+  gateLeafModel,
   grinderModel,
   tableModel,
   torchModel,
@@ -40,10 +46,24 @@ const BOARDS_IN_ROW = 2;
 const BLUEPRINT = { color: "#8cc8ff", opacity: 0.24 } as const;
 const GOOD_PLACE = { color: "#8dff9a", opacity: 0.32 } as const;
 const BAD_PLACE = { color: "#ff5a48", opacity: 0.34 } as const;
-const createModel = (kind: StructureKind, ground: LocalGround): Model => {
-  if (kind === "fence") return fenceModel(ground);
-  return kind === "torch" ? torchModel() : towerModel();
-};
+/** The parts of a structure. Those with a hinge can turn around it. */
+type Part = { model: Model; hinge?: number };
+function createParts(kind: StructureKind, ground: LocalGround): Part[] {
+  switch (kind) {
+    case "fence":
+      return [{ model: fenceModel(ground) }];
+    case "torch":
+      return [{ model: torchModel() }];
+    case "tower":
+      return [{ model: towerModel() }];
+    case "gate":
+      return [
+        { model: gateFrameModel(ground) },
+        { model: gateLeafModel(-1, ground), hinge: -GATE_HINGE },
+        { model: gateLeafModel(1, ground), hinge: GATE_HINGE },
+      ];
+  }
+}
 const ghostMaterial = ({
   color,
   opacity,
@@ -110,12 +130,18 @@ export class StructuresView {
   private readonly boards: THREE.Mesh[];
   private readonly blade: THREE.Mesh;
   private readonly torches: Torches;
+  private readonly gates = new Gates();
+  private readonly crates: Crates;
   private sinceSaw = Infinity;
   constructor(
     private readonly scene: THREE.Scene,
     private readonly sim: Simulation,
   ) {
     this.torches = new Torches(scene, (position) => this.height(position));
+    this.crates = new Crates(scene, this.dressed(crateModel()), {
+      locate: (object, place) => this.locate(object, place),
+      groundAround: (place) => this.groundAround(place),
+    });
     this.blade = solid(bladeGeometry(), this.materials.metal);
     this.blade.position.y = BLADE_HEIGHT + 0.02;
     this.blade.rotation.y = Math.PI / 2;
@@ -139,6 +165,20 @@ export class StructuresView {
       const mesh = solid(geometry, ghost ?? material);
       if (ghost) mesh.castShadow = mesh.receiveShadow = false;
       group.add(mesh);
+    }
+    return group;
+  }
+  private assembled(
+    kind: StructureKind,
+    ground: LocalGround,
+    ghost?: THREE.Material,
+  ) {
+    const group = new THREE.Group();
+    for (const { model, hinge } of createParts(kind, ground)) {
+      const part = this.dressed(model, ghost);
+      part.position.x = hinge ?? 0;
+      part.userData.isLeaf = hinge !== undefined;
+      group.add(part);
     }
     return group;
   }
@@ -187,10 +227,7 @@ export class StructuresView {
   }
   private createPreviews() {
     const create = (kind: StructureKind) => {
-      const group = this.dressed(
-        createModel(kind, flatGround),
-        this.ghosts.good,
-      );
+      const group = this.assembled(kind, flatGround, this.ghosts.good);
       this.scene.add(group);
       return group;
     };
@@ -198,6 +235,7 @@ export class StructuresView {
       fence: create("fence"),
       torch: create("torch"),
       tower: create("tower"),
+      gate: create("gate"),
     };
   }
   /** Everything stays visible while the shaders are prepared. Then only real things do. */
@@ -226,34 +264,44 @@ export class StructuresView {
     const shown = Math.ceil(state.planks / PLANKS_PER_LOG);
     this.boards.forEach((plank, i) => (plank.visible = i < shown));
     this.syncBuilt(state.structures);
+    this.crates.sync(state.crates);
   }
   private syncBuilt(structures: Structure[]) {
     const ids = new Set(structures.map(({ id }) => id));
     for (const [id, group] of this.built) {
       if (ids.has(id)) continue;
       group.removeFromParent();
-      for (const mesh of group.children)
+      group.traverse((mesh) => {
         if (mesh instanceof THREE.Mesh) mesh.geometry.dispose();
+      });
+      this.gates.remove(id);
       this.built.delete(id);
     }
     for (const structure of structures)
       if (!this.built.has(structure.id)) this.addBuilt(structure);
   }
-  private addBuilt(structure: Structure) {
-    const { position, yaw } = structure;
+  private groundAround({ position, yaw }: Place): LocalGround {
     const middle = this.height(position);
-    const ground: LocalGround = (across, along) =>
+    return (across, along) =>
       this.height({
         x: position.x + Math.cos(yaw) * across + Math.sin(yaw) * along,
         z: position.z - Math.sin(yaw) * across + Math.cos(yaw) * along,
       }) - middle;
-    const group = this.dressed(createModel(structure.kind, ground));
+  }
+  private addBuilt(structure: Structure) {
+    const group = this.assembled(structure.kind, this.groundAround(structure));
+    if (structure.kind === "gate")
+      this.gates.add(
+        structure,
+        group.children.filter(({ userData }) => userData.isLeaf),
+      );
     this.locate(group, structure);
     this.scene.add(group);
     this.built.set(structure.id, group);
   }
   update(frame: TorchFrame) {
     this.torches.update(this.sim.state.structures, frame);
+    this.gates.update(this.sim.state, frame.dt);
     this.sinceSaw += frame.dt;
     if (this.sinceSaw < SAW_SECONDS)
       this.blade.rotation.z -=
@@ -270,8 +318,9 @@ export class StructuresView {
     const { site, problem } = this.sim.workshop.preview(kit, player);
     const preview = this.previews[kit];
     this.locate(preview, site);
-    for (const mesh of preview.children)
+    preview.traverse((mesh) => {
       if (mesh instanceof THREE.Mesh)
         mesh.material = this.ghosts[problem ? "bad" : "good"];
+    });
   }
 }

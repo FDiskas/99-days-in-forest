@@ -8,6 +8,7 @@ const PURPOSES: Record<StructureKind, string> = {
   fence: "Niekas neperlips ir nepralauš",
   torch: "Šviečia visada, bet nesaugo",
   tower: "Žvėrys nepasieks, žmonės užlips",
+  gate: "Atsidaro tik žaidėjams, patys užsidaro",
 };
 function costOf(kind: StructureKind) {
   const { planks, coal } = RECIPES[kind];
@@ -31,7 +32,7 @@ export class CraftingUI {
       `<section id="crafting" class="crafting" aria-label="Gamybos stalas" hidden>
         <header><strong>GAMYBOS STALAS</strong><span id="crafting-stock"></span></header>
         ${STRUCTURE_KINDS.map(recipeRow).join("")}
-        <p class="small"><kbd>1 2 3</kbd> gaminti · <kbd>E</kbd> uždaryti</p>
+        <p class="small"><kbd>1 2 3 4</kbd> gaminti · <kbd>E</kbd> uždaryti</p>
       </section>`,
     );
     this.panel = document.getElementById("crafting")!;

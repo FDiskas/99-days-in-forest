@@ -4,6 +4,7 @@ import { distance, heightAt } from "../domain/math";
 import { watchedFriend } from "../domain/players";
 import type { Simulation } from "../domain/simulation";
 import type { Cue } from "../domain/types";
+import { stormStrength } from "../domain/weather";
 import { Atmosphere } from "./atmosphere";
 import { BloodView } from "./blood";
 import { CampfireView } from "./campfire";
@@ -13,6 +14,8 @@ import { ForestView } from "./forest";
 import { HeldTool } from "./held-tool";
 import { PlayerCamera } from "./player-camera";
 import { PropsView } from "./props";
+import { Rain } from "./rain";
+import { SafeRing } from "./safe-ring";
 import { bestPixelRatio, type GraphicsDevice } from "./renderer";
 import { SkyView } from "./sky";
 import { StructuresView } from "./structures/structures-view";
@@ -46,6 +49,8 @@ export class GameView {
   private characters: CharactersView;
   private blood: BloodView;
   private tool: HeldTool;
+  private readonly ring: SafeRing;
+  private readonly rain = new Rain();
   private clock = 0;
   private nextSync = 0;
   private nextShadow = 0;
@@ -88,6 +93,8 @@ export class GameView {
       heightAt(x, z, sim.state.seed),
     );
     this.tool = new HeldTool(this.view.camera);
+    this.ring = new SafeRing(sim.state.seed);
+    this.scene.add(this.ring.object, this.rain.object);
     this.resize();
   }
   resize() {
@@ -117,9 +124,12 @@ export class GameView {
     this.clock += dt;
     this.adjustQuality(dt);
     this.characters.moveCompanions(dt);
-    this.forest.blow(this.clock);
+    const storm = stormStrength(this.sim.state);
+    this.forest.blow(dt, storm);
+    this.rain.update(storm, this.clock);
+    this.ring.update(this.sim.radius, this.clock);
     const carrier = this.carrier(frame);
-    this.atmosphere.update(elapsed, carrier.position);
+    this.atmosphere.update(elapsed, carrier.position, storm);
     this.view.update(
       { ...carrier, speed, dt },
       this.atmosphere.viewDistance + 2,
@@ -203,6 +213,9 @@ export class GameView {
   }
   toolPose() {
     return { x: this.tool.group.rotation.x, visible: this.tool.group.visible };
+  }
+  animalMotion() {
+    return this.characters.testAnimalMotion();
   }
   lootKinds() {
     const kinds: string[] = [];

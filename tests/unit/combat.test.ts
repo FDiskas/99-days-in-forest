@@ -173,7 +173,7 @@ test("corpses and hunters that lost the trail leave the save", () => {
   spawnEnemy(sim.state, {
     kind: "wolf",
     level: 1,
-    position: { x: 0, z: 200 },
+    position: { x: 0, z: 240 },
     hunter: true,
   });
   sim.step(TICK);

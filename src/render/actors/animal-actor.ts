@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createAnimal, type Animal, type Quality } from "procedural-animals";
 import { BEHAVIOR } from "../../domain/enemies";
+import { angleDelta } from "../../domain/math";
 import type { Cue, Enemy, EnemyKind } from "../../domain/types";
 import type { ActorFrame, EnemyActor } from "./actor";
 import { AnimalCoat } from "./animal-coat/dress";
@@ -16,6 +17,12 @@ type Look = {
   leapHeight: number;
   /** These animals are larger than life. */
   size: number;
+};
+type Motion = {
+  cfg: { turnRate: number };
+  heading: number;
+  yawRate: number;
+  crab: number;
 };
 const LOOKS: Record<AnimalKind, Look> = {
   wolf: {
@@ -50,6 +57,9 @@ const LOOKS: Record<AnimalKind, Look> = {
 const LEAP_START = 0.45;
 const LEAP_END = 1.5;
 const POSITION_SMOOTHING = 20;
+/** A body that follows the rules may turn this much faster than the library's limit. */
+const FOLLOW_TURN_FACTOR = 1.8;
+const TURN_RESERVE = 1.3;
 const FUR_BY_DISTANCE: { upTo: number; quality: Quality }[] = [
   { upTo: 9, quality: "medium" },
   { upTo: 24, quality: "low" },
@@ -120,6 +130,8 @@ export class AnimalActor implements EnemyActor {
   private readonly eyeshine: ReturnType<typeof createEyeshine>;
   private readonly coat: AnimalCoat;
   private fur: Quality = "medium";
+  /** Direction of the drawn body. It follows the rules as quickly as the position. */
+  private facing: number;
   private isDead = false;
   private sinceWindup = Infinity;
   private constructor(
@@ -128,10 +140,29 @@ export class AnimalActor implements EnemyActor {
     enemy: Enemy,
   ) {
     this.shown = new THREE.Vector3(enemy.position.x, 0, enemy.position.z);
+    this.facing = enemy.heading;
     this.eyeshine = createEyeshine(look);
     this.coat = new AnimalCoat(animal, enemy.kind);
     animal.object.scale.setScalar(look.size);
+    this.matchTurnSpeed(enemy.kind);
     animal.attachments.head!.add(...this.eyeshine.eyes);
+  }
+  /** The limit of the library must lie above the turn speed of the rules. */
+  private matchTurnSpeed(kind: EnemyKind) {
+    this.motion.cfg.turnRate =
+      (BEHAVIOR[kind].turnSpeed * TURN_RESERVE) / FOLLOW_TURN_FACTOR;
+  }
+  /** The library does not describe its motion engine in its types. */
+  private get motion() {
+    return (this.animal as unknown as { motion: Motion }).motion;
+  }
+  /** Speed in metres per second, and the angle between body and course. */
+  testMotion() {
+    return {
+      speed: this.velocity.length(),
+      sideways: this.motion.crab,
+      heading: this.animal.heading,
+    };
   }
   static async create(enemy: Enemy, ground: GroundHeight) {
     const kind = enemy.kind as AnimalKind;
@@ -171,6 +202,7 @@ export class AnimalActor implements EnemyActor {
     const blend = 1 - Math.exp(-POSITION_SMOOTHING * dt);
     this.shown.x += (enemy.position.x - this.shown.x) * blend;
     this.shown.z += (enemy.position.z - this.shown.z) * blend;
+    this.face(enemy.heading, blend, dt);
     const { size } = this.look;
     this.velocity
       .copy(this.shown)
@@ -179,8 +211,18 @@ export class AnimalActor implements EnemyActor {
     this.animal.follow(
       this.position.copy(this.shown).divideScalar(size),
       this.velocity,
-      { heading: enemy.heading },
+      { heading: this.facing },
     );
+  }
+  /**
+   * The library steers with a controller that swings far past a quick turn, and the
+   * animal would run sideways. So it gets the finished heading and turn rate instead.
+   */
+  private face(heading: number, blend: number, dt: number) {
+    const turned = angleDelta(heading, this.facing) * blend;
+    this.motion.heading = this.facing;
+    this.motion.yawRate = turned / dt;
+    this.facing += turned;
   }
   /** Every layer of fur draws the whole body again, so far animals wear fewer. */
   private trimFur(distance: number) {

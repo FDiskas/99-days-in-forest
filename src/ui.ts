@@ -12,6 +12,7 @@ import {
 import { screenBearing, headingLabel, radius } from "./domain/math";
 import type { Simulation } from "./domain/simulation";
 import { lootName } from "./domain/rules";
+import { isCold, isStormy } from "./domain/weather";
 import { isTableBuilt } from "./domain/structures";
 import type { ResourceKind, Slot, Target } from "./domain/types";
 export const ICONS = {
@@ -26,6 +27,7 @@ export const ICONS = {
   fire: '<svg viewBox="0 0 32 32"><path d="M17 2c2 10 12 12 11 20a12 12 0 0 1-24 0c0-6 4-9 7-14-1 6 1 7 3 8 4-4 4-9 3-14" fill="currentColor"/></svg>',
   fence:
     '<svg viewBox="0 0 32 32"><path d="M4 28V9l3-5 3 5v19zm9 0V9l3-5 3 5v19zm9 0V9l3-5 3 5v19z" fill="currentColor"/><path d="M2 14h28M2 22h28" stroke-width="2"/></svg>',
+  gate: '<svg viewBox="0 0 32 32"><path d="M3 29V5m26 24V5M2 5h28" stroke-width="3"/><path d="M6 11h9v17H6zm11 0h9v17h-9z" fill="currentColor"/><path d="m7 27 7-15m4 0 7 15" stroke="#17231b" stroke-width="1.6"/></svg>',
   torch:
     '<svg viewBox="0 0 32 32"><path d="M16 30V15" stroke-width="4"/><path d="M16 2c1 5 6 6 6 10a6 6 0 0 1-12 0c0-3 3-4 6-10z" fill="#edbf5d"/></svg>',
   tower:
@@ -78,7 +80,9 @@ function buildLabel({ state, workshop }: Simulation) {
   const { player } = state;
   if (player.slot !== 4 || !player.kits[player.kit]) return "";
   const { problem } = workshop.preview(player.kit, player);
-  return problem ?? `Pelė · Pastatyti: ${STRUCTURE_NAMES[player.kit]}`;
+  return (
+    problem ?? `Pelė · Pastatyti: ${STRUCTURE_NAMES[player.kit]} · G · Išmesti`
+  );
 }
 export function targetLabel(target: Target | null, sim: Simulation) {
   if (!target) return "";
@@ -102,6 +106,8 @@ export function targetLabel(target: Target | null, sim: Simulation) {
         STRUCTURE_NAMES[target.structure.kind] +
         (target.structure.kind === "tower" ? " · W prie kopėčių – lipti" : "")
       );
+    case "crate":
+      return `E · Paimti dėžę: ${STRUCTURE_NAMES[target.crate.kind]}`;
     case "resource":
       return (
         "E · Paimti " +
@@ -161,7 +167,7 @@ export class UI {
       "beforeend",
       `
    <div id="hud" hidden>
-    <div id="vignette"></div><div id="hurt"></div>
+    <div id="vignette"></div><div id="frost"></div><div id="hurt"></div>
     <div class="top-left"><p class="eyebrow">IŠGYVENIMAS</p><div class="day-row"><span id="day">1</span><div><strong>DIENA</strong><small id="phase">Diena</small></div></div><div class="daytrack"><span id="day-progress"></span><i style="left:${(DAYLIGHT_SECONDS / DAY_SECONDS) * 100}%"></i></div><p class="small" id="day-time">0:00</p></div>
     <div class="compass" id="compass"><div class="compass-heading"><span class="compass-icon" id="compass-arrow">${ICONS.compass}</span><span id="camp-distance">LAUŽAS · 5 m</span></div><div id="compass-label">N · E · S · W</div></div>
     <div class="top-right"><button class="ui-button compact" id="audio-toggle" aria-label="Įjungti arba išjungti garsą">Garsas</button><button class="ui-button compact" id="pause" aria-label="Pauzė">Pauzė · P</button><button class="ui-button compact" id="quality" title="K - keisti grafikos kokybe">Grafika: Auto</button><div id="fps"></div></div>
@@ -173,7 +179,7 @@ export class UI {
      <div class="status-label"><span class="icon fire">${ICONS.fire}</span><span>LAUŽAS</span><strong id="fuel">UŽGESĘS</strong></div><div class="meter"><div id="fuel-bar" class="fuel-bar"></div></div><p id="safe-status" class="small">Ugnis nedega</p>
     </div>
     <div class="hotbar" aria-label="Įrankiai"><button class="slot" data-slot="1"><span class="key">1</span>${ICONS.axe}<small id="axe-level">I lygis</small></button><button class="slot" data-slot="2"><span class="key">2</span>${ICONS.spear}<small id="spear-level">Nėra</small></button><button class="slot" data-slot="3"><span class="key">3</span>${ICONS.bag}<small id="bag-level">I lygis</small></button><button class="slot" data-slot="4"><span class="key">4</span><span id="kit-icon">${ICONS.hammer}</span><small id="kit-name">Statyba</small></button></div>
-    <div class="inventory"><div class="inventory-title"><span>MAIŠAS</span><strong id="bag-count">0 / 5</strong></div><div id="inventory-grid"></div><p id="selected-item" class="selected-item"></p><p id="planks" class="planks" hidden><span>Lentos prie stalo</span><strong id="plank-count">0</strong></p><p class="small"><kbd>R</kbd> pasirinkti · <kbd>G</kbd> išmesti<br><kbd>Q</kbd> laužas · <kbd>F</kbd> sodinti · <kbd>X</kbd> ardyti</p></div>
+    <div id="bag" class="inventory"><div class="inventory-title"><span>MAIŠAS</span><strong id="bag-count">0 / 5</strong></div><div id="inventory-grid"></div><p id="selected-item" class="selected-item"></p><p id="planks" class="planks" hidden><span>Lentos prie stalo</span><strong id="plank-count">0</strong></p><p class="small"><kbd>R</kbd> pasirinkti · <kbd>G</kbd> išmesti<br><kbd>Q</kbd> laužas · <kbd>F</kbd> sodinti · <kbd>X</kbd> ardyti</p></div>
    </div>
    <div class="overlay" id="menu"><div class="menu-card"><div class="menu-kicker"><span class="tiny-fire">${ICONS.fire}</span> MIŠKO IŠGYVENIMAS</div><h1>99 <span>DIENOS</span><br>MIŠKE</h1><p class="tagline">Kol dega ugnis, dar turi vilties.</p><div class="menu-actions"><button class="ui-button primary" id="new-game">Naujas žaidimas</button><button class="ui-button" id="continue-game">Tęsti žaidimą</button></div><p class="record">REKORDAS <strong id="record">0</strong> DIENŲ</p><div class="divider"></div><div class="controls"><div><kbd>W A S D</kbd> Judėti</div><div><kbd>SHIFT</kbd> Bėgti</div><div><kbd>PELĖ</kbd> Žvalgytis / kirsti</div><div><kbd>E</kbd> Paimti / laužas</div><div><kbd>1 2 3</kbd> Įrankiai</div><div><kbd>4</kbd> Statyti</div><div><kbd>X</kbd> Išardyti statinį</div><div><kbd>C</kbd> Keisti kamerą</div><div><kbd>F</kbd> Sodinti sėklą</div><div><kbd>R / G</kbd> Pasirinkti / išmesti</div><div><kbd>P / ESC</kbd> Pauzė</div><div><kbd>Q</kbd> Papildyti laužą</div><div><kbd>K</kbd> Grafikos kokybė</div></div><p class="small">Viena para – ${DAY_SECONDS / 60} min. Išgyvenk 99 dienas ir daugiau.</p></div></div>
    <div class="overlay" id="pause-menu" hidden><div class="pause-card"><p class="eyebrow" id="pause-kicker">ŽAIDIMAS SUSTABDYTAS</p><h2>Pauzė</h2><p id="save-note">Žaidimas automatiškai išsaugotas.</p><button class="ui-button primary" id="resume">Tęsti</button><button class="ui-button" id="save-exit">Išsaugoti ir grįžti į meniu</button><p class="small">P / ESC · tęsti</p></div></div>
@@ -278,7 +284,9 @@ export class UI {
     const s = sim.state,
       p = s.player;
     el("day").textContent = String(sim.day);
-    el("phase").textContent = sim.night ? "Naktis" : "Diena";
+    const isStorm = isStormy(s);
+    el("phase").textContent =
+      (sim.night ? "Naktis" : "Diena") + (isStorm ? " · Audra" : "");
     el("day-progress").style.width =
       ((s.elapsed % DAY_SECONDS) / DAY_SECONDS) * 100 + "%";
     el("day-time").textContent =
@@ -297,12 +305,15 @@ export class UI {
     el("stamina-bar").classList.toggle("exhausted", p.exhausted);
     const weakness = Math.max(0, 1 - p.hp / (MAX_HP * LOW_HEALTH));
     el("vignette").style.setProperty("--weakness", weakness.toFixed(2));
+    el("frost").classList.toggle("cold", isCold(s) && p.condition === "up");
     el("fuel").textContent = s.fuel > 0 ? formatTime(s.fuel) : "UŽGESĘS";
     el("fuel-bar").style.width =
       Math.min(100, (s.fuel / NIGHT_SECONDS) * 100) + "%";
     el("safe-status").textContent =
       s.fuel <= 0
-        ? "Apsaugos nėra"
+        ? isCold(s)
+          ? "ŠALTA · sveikata mažėja"
+          : "Apsaugos nėra"
         : sim.safe
           ? "SAUGU · teritorija " + sim.radius.toFixed(1) + " m"
           : "Už saugios teritorijos · " + sim.radius.toFixed(1) + " m";
@@ -344,7 +355,7 @@ export class UI {
       : "Maišas tuščias";
     el("target").textContent = loot
       ? ""
-      : buildLabel(sim) ||
+      : (target?.kind !== "crate" && buildLabel(sim)) ||
         targetLabel(target, sim) ||
         (!pointerLocked ? "Spustelk žaidimą, kad valdytum pele" : "");
     el("fps").textContent =

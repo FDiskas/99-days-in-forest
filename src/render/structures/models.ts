@@ -42,12 +42,135 @@ export function fenceModel(ground: LocalGround): Model {
   );
   return { wood: join([...pickets, ...rails]) };
 }
+const POST_HEIGHT = 3.05;
+const POST_WIDTH = 0.2;
+const LEAF_WIDTH = FENCE_LENGTH / 2 - POST_WIDTH;
+const LEAF_BOARDS = 5;
+/** The leaves must not scrape over the ground when they swing. */
+const LEAF_CLEARANCE = 0.09;
+const LEAF_HEIGHT = 2.45;
+/** The hinges of the leaves are this far from the middle of the gate. */
+export const GATE_HINGE = LEAF_WIDTH;
+/** Two posts with a beam above the way. */
+export function gateFrameModel(ground: LocalGround): Model {
+  const posts = [-1, 1].map((side) => {
+    const x = side * (FENCE_LENGTH / 2 - POST_WIDTH / 2);
+    const foot = ground(x, 0) - BURIED;
+    return board({
+      size: [POST_WIDTH, POST_HEIGHT - foot, POST_WIDTH],
+      at: [x, (POST_HEIGHT + foot) / 2, 0],
+    });
+  });
+  const beam = board({
+    size: [FENCE_LENGTH + 0.3, 0.2, 0.16],
+    at: [0, POST_HEIGHT - 0.06, 0],
+  });
+  return { wood: join([...posts, beam]) };
+}
+/**
+ * One leaf, seen from its hinge.
+ * @param side The side of the hinge: -1 or 1. The leaf reaches to the middle.
+ */
+export function gateLeafModel(side: -1 | 1, ground: LocalGround): Model {
+  const inwards = -side;
+  const width = LEAF_WIDTH / LEAF_BOARDS;
+  const across = Array.from(
+    { length: LEAF_BOARDS },
+    (_, i) => inwards * (i + 0.5) * width,
+  );
+  const foot =
+    Math.max(...across.map((x) => ground(side * GATE_HINGE + x, 0))) +
+    LEAF_CLEARANCE;
+  const height = LEAF_HEIGHT - foot;
+  const planks = across.map((x) =>
+    board({
+      size: [width - PICKET_GAP, height, 0.05],
+      at: [x, foot + height / 2, 0],
+    }),
+  );
+  const middle = (inwards * LEAF_WIDTH) / 2;
+  const [low, high] = [foot + 0.35, LEAF_HEIGHT - 0.35];
+  const rails = [low, high].map((y) =>
+    board({ size: [LEAF_WIDTH - 0.04, 0.15, 0.05], at: [middle, y, -0.05] }),
+  );
+  const rise = high - low - 0.15;
+  const brace = board({
+    size: [Math.hypot(LEAF_WIDTH - 0.2, rise), 0.12, 0.045],
+    at: [middle, (low + high) / 2, -0.05],
+    turn: [0, 0, inwards * Math.atan2(rise, LEAF_WIDTH - 0.2)],
+  });
+  const hinges = [low, high].map((y) =>
+    board({
+      size: [0.6, 0.06, 0.02],
+      at: [inwards * 0.3, y, 0.036],
+    }),
+  );
+  return { wood: join([...planks, ...rails, brace]), dark: join(hinges) };
+}
 export function torchModel(): Model {
   return {
     wood: pole([0.04, TORCH_HEIGHT + BURIED], {
       at: [0, (TORCH_HEIGHT - BURIED) / 2, 0],
     }),
     dark: pole([0.085, 0.26], { at: [0, TORCH_HEIGHT - 0.06, 0] }),
+  };
+}
+const CRATE_WIDTH = 0.62;
+const CRATE_HEIGHT = 0.5;
+const CRATE_BOARD = 0.03;
+/** A closed box of boards with battens on its corners and a brace on every side. */
+export function crateModel(): Model {
+  const rows = 3;
+  const row = CRATE_HEIGHT / rows;
+  const half = CRATE_WIDTH / 2;
+  const battenWidth = 0.075;
+  const inner = CRATE_WIDTH - battenWidth * 2;
+  const rise = CRATE_HEIGHT - battenWidth;
+  const side = [
+    ...Array.from({ length: rows }, (_, i) =>
+      board({
+        size: [CRATE_WIDTH, row - 0.012, CRATE_BOARD],
+        at: [0, (i + 0.5) * row, half - CRATE_BOARD / 2],
+      }),
+    ),
+    ...[-1, 1].map((x) =>
+      board({
+        size: [battenWidth, CRATE_HEIGHT, CRATE_BOARD],
+        at: [x * (half - battenWidth / 2), CRATE_HEIGHT / 2, half + 0.013],
+      }),
+    ),
+    board({
+      size: [Math.hypot(inner, rise) - 0.04, 0.06, 0.02],
+      at: [0, CRATE_HEIGHT / 2, half + 0.009],
+      turn: [0, 0, Math.atan2(rise, inner)],
+    }),
+  ];
+  const walls = [0, 1, 2, 3].flatMap((quarter) =>
+    side.map((part) => part.clone().rotateY((quarter * Math.PI) / 2)),
+  );
+  for (const part of side) part.dispose();
+  const planks = 4;
+  const width = (CRATE_WIDTH + 0.05) / planks;
+  const lid = Array.from({ length: planks }, (_, i) =>
+    board({
+      size: [CRATE_WIDTH + 0.05, CRATE_BOARD, width - 0.01],
+      at: [0, CRATE_HEIGHT + CRATE_BOARD / 2, (i + 0.5 - planks / 2) * width],
+    }),
+  );
+  const battens = [-1, 1].map((x) =>
+    board({
+      size: [battenWidth, 0.025, CRATE_WIDTH],
+      at: [x * (half - battenWidth), CRATE_HEIGHT + CRATE_BOARD + 0.012, 0],
+    }),
+  );
+  const inside = CRATE_WIDTH - CRATE_BOARD * 2 - 0.005;
+  return {
+    wood: join([...walls, ...lid, ...battens]),
+    // Darkness behind the gaps of the boards.
+    dark: board({
+      size: [inside, CRATE_HEIGHT - 0.02, inside],
+      at: [0, CRATE_HEIGHT / 2, 0],
+    }),
   };
 }
 const LEG_DEPTH = 1.2;

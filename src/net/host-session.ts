@@ -229,6 +229,10 @@ export class HostSession {
         const structure = sim.state.structures.find(isWanted);
         return structure ? { kind: "structure", structure } : null;
       }
+      case "crate": {
+        const crate = sim.state.crates.find(isWanted);
+        return crate ? { kind: "crate", crate } : null;
+      }
       case "companion": {
         const player = playerById(sim.state, ref.id);
         return player ? { kind: "companion", player } : null;
@@ -249,6 +253,8 @@ export class HostSession {
         return { position: GRINDER.position, reach };
       case "structure":
         return { position: target.structure.position, reach };
+      case "crate":
+        return { position: target.crate.position, reach };
       case "tree":
         return { position: target.tree.position, reach };
       case "resource":

@@ -8,15 +8,10 @@ import {
 } from "../../src/domain/constants";
 import { Barriers } from "../../src/domain/barriers";
 import { spawnEnemy, updateEnemy } from "../../src/domain/enemies";
-import { distance } from "../../src/domain/math";
 import { preyFor, watchedFriend } from "../../src/domain/players";
 import { createPlayer, createState } from "../../src/domain/rules";
 import { Simulation } from "../../src/domain/simulation";
-import {
-  sharedPackSize,
-  sharedRaidSize,
-  updateSpawns,
-} from "../../src/domain/spawns";
+import { sharedPackSize, sharedRaidSize } from "../../src/domain/spawns";
 import { readSave, SAVE_KEY, saveGame } from "../../src/domain/storage";
 import type { State } from "../../src/domain/types";
 const SEED = 18321;
@@ -186,19 +181,6 @@ describe("enemies against a team", () => {
     expect([1, 2, 3, 4].map((n) => sharedRaidSize(2, n))).toEqual([2, 3, 4, 5]);
     expect(sharedRaidSize(6, 4)).toBe(12);
     expect([1, 2, 4].map((n) => sharedPackSize(4, n))).toEqual([4, 5, 6]);
-  });
-  test("a hunt starts near one of the players", () => {
-    const { state, host, friend } = team();
-    host.position = { x: 200, z: 0 };
-    friend.position = { x: -200, z: 0 };
-    state.elapsed = 2 * DAY_SECONDS;
-    state.nextHuntAt = 0;
-    updateSpawns({ state, cues: [], notify: () => {} });
-    const [hunter] = state.enemies;
-    const gaps = [host, friend].map((p) =>
-      distance(p.position, hunter!.position),
-    );
-    expect(Math.min(...gaps)).toBeLessThan(70);
   });
 });
 describe("saves", () => {

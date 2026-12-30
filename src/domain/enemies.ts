@@ -10,11 +10,16 @@ import {
   startClimb,
   towerUnder,
 } from "./climbing";
-import { PREDATOR_SMELL, WORLD_RADIUS } from "./constants";
+import {
+  PREDATOR_SMELL,
+  PREDATOR_SPAWN_DISTANCE,
+  WORLD_RADIUS,
+} from "./constants";
 import {
   angleDelta,
   angleTo,
   bound,
+  clamp,
   distance,
   lineDistance,
   polar,
@@ -23,8 +28,9 @@ import {
   towards,
 } from "./math";
 import { isExposed, isUp, preyFor, standingPlayers } from "./players";
-import { enemyStats, fireRadius, isNight, safeAt } from "./rules";
-import { isFenceBetween, ladderFoot } from "./structures";
+import { CAMP_RING, enemyStats, fireRadius, isNight, safeAt } from "./rules";
+import { isFenceBetween } from "./gates";
+import { ladderFoot } from "./structures";
 import type {
   Cue,
   Enemy,
@@ -50,6 +56,8 @@ type Behavior = {
   windupSeconds: number;
   /** Forward speed during the wind-up. */
   lungeSpeed: number;
+  /** Radians per second. */
+  turnSpeed: number;
   recoverSeconds: number;
   canBeInterrupted: boolean;
 };
@@ -64,6 +72,10 @@ const PROWL_GAP = 5;
 const BLUFF_GAP = 1.2;
 const RELENTLESS_DISTANCE = 12;
 const CAMPFIRE_BLOCK_RADIUS = 1.7;
+/** An animal turns around a trunk when it is this close in front of it. */
+const TRUNK_LOOK_AHEAD = 0.9;
+/** An animal must look at its prey this directly before it strikes. */
+const STRIKE_ANGLE = 0.5;
 /** Everything one simulation tick needs to move enemies. */
 export type EnemyTick = {
   state: State;
@@ -110,10 +122,14 @@ export function spawnEnemy(state: State, spawn: EnemySpawn): Enemy {
 export function randomStep(state: State) {
   return rng(state.seed + state.randomCounter++ * 1009)();
 }
+/** Players start on the camp ring, so animals keep their distance from all of it. */
+const NEAREST_LAIR = CAMP_RING + PREDATOR_SPAWN_DISTANCE;
+const FARTHEST_LAIR = WORLD_RADIUS * 0.99;
 export function initialEnemies(state: State) {
   const random = rng(state.seed ^ 0x2a305);
   for (let i = 0; i < 32; i++) {
-    const depth = 0.24 + random() * 0.75;
+    const remoteness = random();
+    const depth = 0.24 + remoteness * 0.75;
     const kind: EnemyKind =
       depth > 0.78 && random() < 0.42
         ? "bear"
@@ -124,7 +140,10 @@ export function initialEnemies(state: State) {
     spawnEnemy(state, {
       kind,
       level: kind === "bear" ? 1 : level,
-      position: polar(depth * WORLD_RADIUS, random() * Math.PI * 2),
+      position: polar(
+        NEAREST_LAIR + remoteness * (FARTHEST_LAIR - NEAREST_LAIR),
+        random() * Math.PI * 2,
+      ),
     });
   }
 }
@@ -141,10 +160,7 @@ export const cueFor = (
 function isObstructed(enemy: Enemy, state: State, trees: Grid<Tree>) {
   const prey = preyFor(enemy, state);
   const player = prey.position;
-  if (
-    isSameLevel(enemy, prey) &&
-    isFenceBetween(state.structures, enemy.position, player)
-  )
+  if (isSameLevel(enemy, prey) && isFenceBetween(state, enemy.position, player))
     return true;
   const middle = {
     x: (player.x + enemy.position.x) / 2,
@@ -189,38 +205,85 @@ export function smells(
     enemy.mode !== "flee"
   );
 }
+/** Hunters appear beyond the reach of their nose, but they already follow a trail. */
+const isOnDistantTrail = (enemy: Enemy, prey: Player) =>
+  enemy.hunter &&
+  isPredator(enemy) &&
+  distance(enemy.position, prey.position) > PREDATOR_SMELL;
 /** Walks to the target, around everything that players have built. */
 function walk(enemy: Enemy, { target: goal, speed }: Move, tick: EnemyTick) {
   const target =
     enemy.altitude > 0 ? goal : tick.barriers.detour(enemy.position, goal);
+  if (isPredator(enemy)) {
+    run(enemy, { target, speed }, tick);
+    return;
+  }
   enemy.heading = angleTo(enemy.position, target);
   slide(enemy, { target, speed }, tick);
 }
-/** Moves without a change of heading, so an animal can circle and still face its prey. */
-function slide(
-  enemy: Enemy,
-  { target, speed }: Move,
-  { trees, state, dt }: EnemyTick,
-) {
-  const step = Math.min(speed * dt, distance(enemy.position, target));
+/** Turns towards a direction, as fast as the body allows. Returns what is left to turn. */
+function turn(enemy: Enemy, course: number, dt: number) {
+  const limit = BEHAVIOR[enemy.kind].turnSpeed * dt;
+  const missing = angleDelta(course, enemy.heading);
+  const turned = clamp(missing, -limit, limit);
+  enemy.heading = angleDelta(enemy.heading + turned, 0);
+  return Math.abs(missing - turned);
+}
+/** Four legs only carry an animal forwards. It slows down until it faces its way. */
+function run(enemy: Enemy, { target, speed }: Move, tick: EnemyTick) {
+  const { dt } = tick;
+  const gap = distance(enemy.position, target);
+  if (!gap) return;
+  const direct = angleTo(enemy.position, target);
+  const probe = towards(
+    enemy.position,
+    direct,
+    Math.min(gap, TRUNK_LOOK_AHEAD),
+  );
+  const trunk = trunkAt(probe, tick);
+  const course = trunk ? angleTo(trunk.position, probe) + Math.PI / 2 : direct;
+  const pace = speed * Math.max(0, Math.cos(turn(enemy, course, dt)));
+  const step = Math.min(pace * dt, gap);
+  stand(
+    enemy,
+    outsideTrunks(towards(enemy.position, enemy.heading, step), tick),
+  );
+}
+const trunkSpace = ({ scale }: Tree) => scale * 0.5 + 0.45;
+const trunkAt = (point: Vec2, { trees, state }: EnemyTick) =>
+  trees
+    .near(point, 2)
+    .find(
+      (t) =>
+        (state.treeHp[t.id] ?? t.hp) > 0 &&
+        distance(t.position, point) < trunkSpace(t),
+    );
+function outsideTrunks(point: Vec2, tick: EnemyTick) {
+  const trunk = trunkAt(point, tick);
+  return trunk
+    ? towards(trunk.position, angleTo(trunk.position, point), trunkSpace(trunk))
+    : point;
+}
+/** Moves without a change of heading: a lunge, or a step of a wild human. */
+function slide(enemy: Enemy, { target, speed }: Move, tick: EnemyTick) {
+  const step = Math.min(speed * tick.dt, distance(enemy.position, target));
   let next = towards(enemy.position, angleTo(enemy.position, target), step);
   if (enemy.altitude > 0) {
     enemy.position = next;
     return;
   }
-  const trunk = trees
-    .near(next, 2)
-    .find(
-      (t) =>
-        (state.treeHp[t.id] ?? t.hp) > 0 &&
-        distance(t.position, next) < t.scale * 0.5 + 0.45,
-    );
+  const trunk = trunkAt(next, tick);
   if (trunk)
     next = towards(
       enemy.position,
       angleTo(trunk.position, next) + Math.PI / 2,
-      speed * dt,
+      speed * tick.dt,
     );
+  stand(enemy, next);
+}
+/** Puts the body down on the ground, but not into the campfire or out of the world. */
+function stand(enemy: Enemy, place: Vec2) {
+  let next = place;
   if (radius(next) < CAMPFIRE_BLOCK_RADIUS)
     next = polar(CAMPFIRE_BLOCK_RADIUS, Math.atan2(next.x, next.z));
   enemy.position = bound(next, WORLD_RADIUS - 2);
@@ -239,7 +302,8 @@ function chooseMode(enemy: Enemy, tick: EnemyTick): EnemyMode {
   if (canSee(enemy, state, tick.trees)) return "attack";
   if (enemy.raid) return "raid";
   const prey = preyFor(enemy, state);
-  if (smells(enemy, state, prey)) return "track";
+  if (smells(enemy, state, prey) || isOnDistantTrail(enemy, prey))
+    return "track";
   const isPreyByFire =
     isPredator(enemy) &&
     isNight(state.elapsed) &&
@@ -321,11 +385,7 @@ function pressAttack(enemy: Enemy, tick: EnemyTick) {
     besiege(enemy, refuge, tick);
     return;
   }
-  const isBehindFence = isFenceBetween(
-    state.structures,
-    enemy.position,
-    player,
-  );
+  const isBehindFence = isFenceBetween(state, enemy.position, player);
   const attackers = state.enemies.filter(
     (e) =>
       e.hp > 0 &&
@@ -338,13 +398,17 @@ function pressAttack(enemy: Enemy, tick: EnemyTick) {
   if (isCrowded && !isBehindFence) circlePlayer(enemy, tick);
   else if (range > reach * 0.85 || isBehindFence)
     walk(enemy, { target: player, speed: chargeSpeed }, tick);
-  else {
+  else if (isFacing(enemy, player, tick.dt)) {
     enemy.phase = "windup";
     enemy.phaseTime = windupSeconds;
     enemy.heading = angleTo(enemy.position, player);
     cues.push(cueFor("windup", enemy));
   }
 }
+/** Animals turn to their prey first. Wild people spin around at once. */
+const isFacing = (enemy: Enemy, prey: Vec2, dt: number) =>
+  !isPredator(enemy) ||
+  turn(enemy, angleTo(enemy.position, prey), dt) < STRIKE_ANGLE;
 /** Wild people climb after the player. Animals wait below. */
 function besiege(enemy: Enemy, tower: Structure, tick: EnemyTick) {
   if (isPredator(enemy)) {
@@ -355,15 +419,19 @@ function besiege(enemy: Enemy, tower: Structure, tick: EnemyTick) {
   walk(enemy, { target: ladderFoot(tower), speed }, tick);
   startClimb(enemy, tower, tick.state);
 }
+/** Everybody goes the same way round, so that nobody runs into the others. */
 function circlePlayer(enemy: Enemy, tick: EnemyTick) {
   const player = preyFor(enemy, tick.state).position;
-  const side = Number(enemy.id.slice(1)) % 2 ? 1 : -1;
-  const bearing = angleTo(player, enemy.position) + side * 0.5;
-  slide(
-    enemy,
-    { target: towards(player, bearing, CIRCLE_DISTANCE), speed: CIRCLE_SPEED },
-    tick,
-  );
+  const bearing = angleTo(player, enemy.position) + 0.5;
+  const move = {
+    target: towards(player, bearing, CIRCLE_DISTANCE),
+    speed: CIRCLE_SPEED,
+  };
+  if (isPredator(enemy)) {
+    run(enemy, move, tick);
+    return;
+  }
+  slide(enemy, move, tick);
   enemy.heading = angleTo(enemy.position, player);
 }
 function continueAttack(enemy: Enemy, tick: EnemyTick) {
@@ -391,7 +459,7 @@ function strike(enemy: Enemy, { state, cues }: EnemyTick) {
   const isInReach =
     isUp(player) &&
     isSameLevel(enemy, player) &&
-    !isFenceBetween(state.structures, enemy.position, player.position) &&
+    !isFenceBetween(state, enemy.position, player.position) &&
     distance(enemy.position, player.position) <= BEHAVIOR[enemy.kind].reach;
   const isProtected = isPredator(enemy) && !isExposed(player, state);
   if (!isInReach || isProtected) {
@@ -453,10 +521,7 @@ function prowlAroundFire(enemy: Enemy, tick: EnemyTick) {
   const target = polar(edge + BLUFF_GAP, Math.atan2(player.x, player.z));
   walk(enemy, { target, speed: BEHAVIOR[enemy.kind].chargeSpeed }, tick);
   const isAtEdge = distance(enemy.position, target) < 0.5;
-  if (isAtEdge || enemy.wander < -4) {
-    enemy.heading = angleTo(enemy.position, player);
-    enemy.wander = 7 + randomStep(state) * 10;
-  }
+  if (isAtEdge || enemy.wander < -4) enemy.wander = 7 + randomStep(state) * 10;
 }
 function roam(enemy: Enemy, tick: EnemyTick) {
   const { state, dt } = tick;

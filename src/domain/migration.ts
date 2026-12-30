@@ -8,7 +8,7 @@ const V3_DAY_SECONDS = 300;
 const V1_TIME_SCALE = V2_DAY_SECONDS / V1_DAY_SECONDS;
 /** Towers came with version 4. Before, everybody stood on the ground. */
 type Grounded<Body> = Omit<Body, "altitude"> & { altitude?: number };
-type Added = "daySeconds" | "tableLogs" | "planks" | "structures";
+type Added = "daySeconds" | "tableLogs" | "planks" | "structures" | "crates";
 type EnemyV1 = Pick<
   Enemy,
   | "id"
@@ -49,7 +49,12 @@ type StateV2 = Omit<
   guestKeys?: Record<string, string>;
 };
 type StateV3 = Omit<StateV2, "version"> & { version: 3 };
-type StateV4 = Omit<StateV3, "version"> & { version: 4 } & Pick<State, Added>;
+/** Crates came after the first version 4 saves. */
+type StateV4 = Omit<StateV3, "version"> & { version: 4 } & Pick<
+    State,
+    Exclude<Added, "crates">
+  > &
+  Partial<Pick<State, "crates">>;
 export type StoredState = StateV4 | StateV3 | StateV2 | StateV1;
 const migrateEnemy = (old: EnemyV1): Enemy => ({
   id: old.id,
@@ -120,15 +125,21 @@ const migrateV3 = (old: StateV3): StateV4 => ({
   planks: 0,
   structures: [],
 });
+/** Gates came after the first version 4 saves, so their kits can be missing. */
+function completePlayer(
+  stored: Partial<Player> & Pick<Player, "id" | "name">,
+): Player {
+  const fresh = createPlayer(stored.id, stored.name);
+  return { ...fresh, ...stored, kits: { ...fresh.kits, ...stored.kits } };
+}
 /** Friends join again by themselves, so a loaded game starts with one standing player. */
 function complete(stored: StateV4): State {
   const save = changeDayLength(stored, stored.daySeconds, DAY_SECONDS);
-  const player = { ...createPlayer(HOST_ID, ""), ...save.player };
+  const player = completePlayer({ id: HOST_ID, name: "", ...save.player });
   if (!isUp(player)) revive(player);
   player.hp = Math.min(MAX_HP, player.hp);
   const companions = (save.companions ?? []).map((companion) => ({
-    ...createPlayer(companion.id, companion.name),
-    ...companion,
+    ...completePlayer(companion),
     isConnected: false,
   }));
   return {
@@ -138,6 +149,7 @@ function complete(stored: StateV4): State {
     player,
     companions,
     guestKeys: save.guestKeys ?? {},
+    crates: save.crates ?? [],
   };
 }
 /** Returns the save in the current format, or null when the format is unknown. */

@@ -1,9 +1,14 @@
 import { CONFIG } from "../config";
 import { TABLE_LOGS } from "./constants";
 import { angleTo, distance, towards } from "./math";
-import { closestPoint, crosses, type Segment } from "./segments";
+import { closestPoint, type Segment } from "./segments";
 import type { State, Structure, StructureKind, Vec2 } from "./types";
-export const STRUCTURE_KINDS: StructureKind[] = ["fence", "torch", "tower"];
+export const STRUCTURE_KINDS: StructureKind[] = [
+  "fence",
+  "torch",
+  "tower",
+  "gate",
+];
 export const FENCE_LENGTH: number = CONFIG.structures.fenceLength;
 export const FENCE_HEIGHT: number = CONFIG.structures.fenceHeight;
 export const TOWER_HEIGHT: number = CONFIG.structures.towerHeight;
@@ -45,6 +50,9 @@ export function wallsOf({
   const corners = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
   return corners.map((a, i) => ({ a, b: corners[(i + 1) % 4]! }));
 }
+/** A gate is a part of a fence that can open. */
+export const isFencing = ({ kind }: Pick<Structure, "kind">) =>
+  kind === "fence" || kind === "gate";
 export const fenceLine = ({ position, yaw }: Place): Segment => ({
   a: towards(position, yaw - QUARTER_TURN, FENCE_LENGTH / 2),
   b: towards(position, yaw + QUARTER_TURN, FENCE_LENGTH / 2),
@@ -62,6 +70,7 @@ export function outlineOf({
 }: Pick<Structure, "kind" | "position" | "yaw">): Segment[] {
   switch (kind) {
     case "fence":
+    case "gate":
       return [fenceLine(place)];
     case "torch":
       return [{ a: place.position, b: place.position }];
@@ -91,12 +100,6 @@ export const nearestPointOf = (structure: Structure, point: Vec2) =>
     .reduce((best, next) =>
       distance(next, point) < distance(best, point) ? next : best,
     );
-/** A high fence hides what is behind it and stops every blow. */
-export const isFenceBetween = (structures: Structure[], a: Vec2, b: Vec2) =>
-  structures.some(
-    (structure) =>
-      structure.kind === "fence" && crosses({ a, b }, fenceLine(structure)),
-  );
 /** The point on the ground where the ladder of a tower begins. */
 export const ladderFoot = ({ position, yaw }: Place) =>
   towards(position, yaw, TOWER_HALF + LADDER_GAP);

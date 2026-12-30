@@ -139,18 +139,27 @@ export class Barriers {
   private towers: Structure[] = [];
   private structures: Structure[] | null = null;
   private hasTable = false;
+  private openGates = "";
   private readonly fields = new Map<string, DistanceField>();
   /** `structures` is replaced with every change, so its identity tells about news. */
-  sync(state: Pick<State, "structures" | "tableLogs">) {
+  sync(
+    state: Pick<State, "structures" | "tableLogs">,
+    openGateIds: string[] = [],
+  ) {
     const hasTable = isTableBuilt(state);
-    if (state.structures === this.structures && hasTable === this.hasTable)
-      return;
+    const openGates = openGateIds.join();
+    const isUnchanged =
+      state.structures === this.structures &&
+      hasTable === this.hasTable &&
+      openGates === this.openGates;
+    if (isUnchanged) return;
     this.structures = state.structures;
     this.hasTable = hasTable;
+    this.openGates = openGates;
     this.towers = state.structures.filter(({ kind }) => kind === "tower");
     this.walls = [
       ...state.structures
-        .filter(({ kind }) => kind !== "torch")
+        .filter(({ id, kind }) => kind !== "torch" && !openGateIds.includes(id))
         .flatMap(outlineOf),
       ...(hasTable ? [TABLE, GRINDER].flatMap(wallsOf) : []),
     ];

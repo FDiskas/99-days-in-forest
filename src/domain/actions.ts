@@ -16,7 +16,7 @@ export type Action = {
     | "build"
     | "dismantle";
   target?: TargetRef;
-  /** What to craft or to build. */
+  /** What to craft, to build or to drop. */
   item?: StructureKind;
 };
 export function refTo(target: Target): TargetRef {
@@ -27,6 +27,8 @@ export function refTo(target: Target): TargetRef {
       return { kind: target.kind };
     case "structure":
       return { kind: "structure", id: target.structure.id };
+    case "crate":
+      return { kind: "crate", id: target.crate.id };
     case "tree":
       return { kind: "tree", id: target.tree.id };
     case "resource":
@@ -55,7 +57,7 @@ export function perform(
     case "plant":
       return sim.plant(player);
     case "drop":
-      return sim.dropSelected(player);
+      return item ? sim.workshop.drop(item, player) : sim.dropSelected(player);
     case "craft":
       return item && sim.workshop.craft(item, player);
     case "build":

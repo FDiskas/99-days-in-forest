@@ -5,7 +5,12 @@ import type { Tree, TreeKind } from "../domain/types";
 import { leafColor } from "./leaf-color";
 import { PlantedTrees } from "./planted-trees";
 import { TreeModel, type TreeGeometry } from "./tree-geometry";
-import { treeMaterials, windTime, type TreeMaterials } from "./tree-materials";
+import {
+  treeMaterials,
+  windForce,
+  windTime,
+  type TreeMaterials,
+} from "./tree-materials";
 
 const TILE_SIZE = 32;
 const NEAR_DISTANCE = 49;
@@ -17,6 +22,9 @@ const INDIVIDUALS: Record<TreeKind, number[]> = {
   spruce: [412, 2077, 11744],
   birch: [510, 18020, 36330],
 };
+/** How much faster and further the crowns move at the height of a storm. */
+const STORM_HASTE = 2.2;
+const STORM_FORCE = 2.6;
 const dummy = new THREE.Object3D();
 type Pair = { trunk: THREE.InstancedMesh; leaf: THREE.InstancedMesh };
 type Batch = {
@@ -110,8 +118,9 @@ export class ForestView {
     };
   }
   /** Moves the leaves. Runs in every frame, unlike sync. */
-  blow(time: number) {
-    windTime.value = time;
+  blow(dt: number, storm: number) {
+    windTime.value += dt * (1 + STORM_HASTE * storm);
+    windForce.value = 1 + STORM_FORCE * storm;
   }
   sync() {
     const { night, state } = this.sim;

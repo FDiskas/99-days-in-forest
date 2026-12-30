@@ -1,4 +1,5 @@
 #vignette,
+#frost,
 #hurt {
   position: absolute;
   inset: 0;
@@ -13,6 +14,19 @@
       rgb(70 4 2 / calc(var(--weakness) * 0.75)) 105%
     ),
     radial-gradient(ellipse at center, transparent 52%, #000000a6 118%);
+}
+#frost {
+  opacity: 0;
+  transition: opacity 3s;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 48%,
+    #9fc6e04d 88%,
+    #dceffb99 118%
+  );
+}
+#frost.cold {
+  opacity: 1;
 }
 #hurt {
   opacity: 0;
@@ -342,6 +356,27 @@
 .inventory-title strong {
   color: var(--gold);
   letter-spacing: 0;
+}
+#kit-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+#kit-grid .inventory-cell {
+  position: relative;
+  width: 100%;
+  height: 48px;
+  color: #e3c386;
+}
+#kit-grid .inventory-cell:disabled svg {
+  opacity: 0.22;
+}
+#kit-grid .inventory-cell b {
+  position: absolute;
+  right: 4px;
+  bottom: 1px;
+  color: #fff3d2;
+  font-size: 0.72rem;
 }
 #inventory-grid {
   display: grid;

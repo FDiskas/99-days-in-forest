@@ -50,6 +50,14 @@ const NIGHT = mood(["#121d29", "#070c15", "#9db8dc"], {
   fogNear: 2,
   fogFar: NIGHT_VISIBILITY,
 });
+/** What is left of the light and of the view at the height of a storm. */
+const STORM = {
+  sky: new THREE.Color("#4d565c"),
+  zenith: new THREE.Color("#343c44"),
+  light: 0.22,
+  fill: 0.62,
+  sight: 0.55,
+} as const;
 const SUN_OFFSET = new THREE.Vector3(-38, 50, 25);
 const MOON_OFFSET = new THREE.Vector3(40, 44, -34);
 /** From the player to the moon, so that the moon in the sky matches its shadows. */
@@ -60,6 +68,7 @@ const createFogUniforms = () => ({
   near: uniform(DAY.fogNear),
   far: uniform(DAY.fogFar),
 });
+const cloudColor = new THREE.Color();
 type FogUniforms = ReturnType<typeof createFogUniforms>;
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 /** Owns the sky colour, fog and the one shadow-casting light: sun by day, moon by night. */
@@ -67,6 +76,8 @@ export class Atmosphere {
   readonly fog = createFogUniforms();
   readonly zenith = new THREE.Color();
   darkness = 0;
+  /** 0 in calm weather, 1 at the height of a storm. */
+  storm = 0;
   private readonly fill = new THREE.HemisphereLight("#c3d0dc", "#443f2f");
   private readonly key = new THREE.DirectionalLight();
   constructor(scene: THREE.Scene, shadowMapSize: number) {
@@ -109,7 +120,8 @@ export class Atmosphere {
   setShadows(isEnabled: boolean) {
     this.key.shadow.intensity = isEnabled ? 1 : 0;
   }
-  update(elapsed: number, player: Vec2) {
+  update(elapsed: number, player: Vec2, storm: number) {
+    this.storm = storm;
     const hour = elapsed % DAY_SECONDS;
     const isNight = hour >= DAYLIGHT_SECONDS;
     const depth = isNight
@@ -125,10 +137,27 @@ export class Atmosphere {
     this.darkness = isNight ? amount : 0;
     daylight.value = isNight ? 0.25 * (1 - amount) : lerp(0.25, 1, amount);
     this.blend(isNight ? NIGHT : DAY, amount);
+    this.overcast(storm);
     const offset = isNight ? MOON_OFFSET : SUN_OFFSET;
     this.key.position.set(player.x + offset.x, offset.y, player.z + offset.z);
     this.key.target.position.set(player.x, 0, player.z);
     this.key.target.updateMatrixWorld();
+  }
+  /** Clouds take the light and rain the view. The night sky only gets darker. */
+  private overcast(storm: number) {
+    const cloud = storm * lerp(0.35, 1, daylight.value);
+    this.fog.color.value.lerp(
+      cloudColor.copy(STORM.sky).multiplyScalar(daylight.value),
+      cloud,
+    );
+    this.zenith.lerp(
+      cloudColor.copy(STORM.zenith).multiplyScalar(daylight.value),
+      cloud,
+    );
+    this.key.intensity *= lerp(1, STORM.light, storm);
+    this.fill.intensity *= lerp(1, STORM.fill, storm);
+    this.fog.far.value *= lerp(1, STORM.sight, storm * daylight.value);
+    daylight.value *= lerp(1, 0.55, storm);
   }
   private blend(goal: Mood, amount: number) {
     const mix = (pick: (mood: Mood) => number) =>

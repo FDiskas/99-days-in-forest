@@ -27,6 +27,8 @@ const WIND_FREQUENCY = 0.6;
 const OPEN_AIR = 9;
 /** Seconds. The view moves this clock, so the wind stops together with the game. */
 export const windTime = /*@__PURE__*/ uniform(0);
+/** 1 in calm weather. A storm bends the crowns further. */
+export const windForce = /*@__PURE__*/ uniform(1);
 
 /**
  * The wind of ez-tree in TSL. Each card turns around its fixed stem. Waves of
@@ -42,7 +44,11 @@ function sway() {
     .add(sin(beat.mul(2).add(phase.mul(1.3))).mul(0.3))
     .add(sin(beat.mul(5).add(phase.mul(1.5))).mul(0.2));
   const exposure = smoothstep(0, OPEN_AIR, positionGeometry.y);
-  const reach = uv().y.mul(exposure).mul(gust).mul(WIND_STRENGTH);
+  const reach = uv()
+    .y.mul(exposure)
+    .mul(gust)
+    .mul(windForce)
+    .mul(WIND_STRENGTH);
   return vec3(reach, 0, reach);
 }
 function leafMaterial(kind: TreeKind, map: THREE.Texture) {

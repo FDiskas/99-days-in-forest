@@ -5,6 +5,7 @@ export const LOOP_FILES = {
   night: "night.mp3",
   dread: "dread.wav",
   heart: "heart.mp3",
+  storm: "storm.wav",
 } as const;
 export const SHOT_FILES = {
   step: ["step-1.wav", "step-2.wav", "step-3.wav", "step-4.wav"],
@@ -23,6 +24,7 @@ export const SHOT_FILES = {
   twig: ["twig.wav"],
   saw: ["saw.wav"],
   hammer: ["hammer.wav"],
+  gate: ["gate.wav"],
 } as const;
 export type LoopName = keyof typeof LOOP_FILES;
 export type ShotName = keyof typeof SHOT_FILES;

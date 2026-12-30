@@ -59,6 +59,7 @@ export class SkyView {
   private readonly horizon = uniform(new THREE.Color("#b5cad8"));
   private readonly zenith = uniform(new THREE.Color("#7198be"));
   private readonly moonlight = uniform(0);
+  private readonly storm = uniform(0);
   private readonly mesh: THREE.Mesh;
   constructor(scene: THREE.Scene) {
     const material = new MeshBasicNodeMaterial({
@@ -85,15 +86,25 @@ export class SkyView {
         .smoothstep(float(0.36), float(0.72))
         .mul(height.smoothstep(float(0.03), float(0.4)))
         .mul(daylight)
+        .mul(this.storm.mul(0.35).oneMinus())
         .mul(0.7);
-      const clouded = mix(gradient, vec3(0.72, 0.75, 0.75), cover);
+      const cloudColor = mix(
+        vec3(0.72, 0.75, 0.75),
+        vec3(0.2, 0.23, 0.26),
+        this.storm,
+      );
+      const clouded = mix(gradient, cloudColor, cover);
       return beforeToneMapping(withMoon(clouded, direction, this.moonlight));
     })();
   }
-  update(position: THREE.Vector3, { sky, zenith, darkness }: Atmosphere) {
+  update(
+    position: THREE.Vector3,
+    { sky, zenith, darkness, storm }: Atmosphere,
+  ) {
     this.mesh.position.copy(position);
     this.horizon.value.copy(sky);
     this.zenith.value.copy(zenith);
-    this.moonlight.value = darkness;
+    this.moonlight.value = darkness * (1 - 0.9 * storm);
+    this.storm.value = storm;
   }
 }

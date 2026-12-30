@@ -116,6 +116,12 @@ export class CharactersView {
     for (const [id, companion] of this.presentCompanions())
       this.companions.get(id)?.sync(companion, { dt, camera });
   }
+  testAnimalMotion() {
+    const animal = [...this.actors.values()].find(
+      (actor) => actor instanceof AnimalActor,
+    );
+    return animal?.testMotion();
+  }
   react(cue: EnemyCue) {
     this.actors.get(cue.enemyId)?.react(cue);
   }

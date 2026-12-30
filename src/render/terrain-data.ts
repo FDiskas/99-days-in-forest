@@ -1,8 +1,29 @@
 import { WORLD_RADIUS } from "../domain/constants";
 import { heightAt } from "../domain/math";
-export function terrainData(seed: number, step = 5) {
-  const extent = WORLD_RADIUS + 12,
-    segments = Math.ceil((extent * 2) / step),
+const STEP = 5;
+const EXTENT = WORLD_RADIUS + 12;
+const SEGMENTS = Math.ceil((EXTENT * 2) / STEP);
+const CELL = (EXTENT * 2) / SEGMENTS;
+/** Height of the drawn ground. Its flat triangles differ a little from the hills. */
+export function terrainHeight(x: number, z: number, seed: number) {
+  const column = Math.floor((x + EXTENT) / CELL),
+    row = Math.floor((z + EXTENT) / CELL);
+  const across = (x + EXTENT) / CELL - column,
+    along = (z + EXTENT) / CELL - row;
+  const corner = (dx: number, dz: number) =>
+    heightAt((column + dx) * CELL - EXTENT, (row + dz) * CELL - EXTENT, seed);
+  const right = corner(1, 0),
+    front = corner(0, 1);
+  if (across + along <= 1) {
+    const base = corner(0, 0);
+    return base + across * (right - base) + along * (front - base);
+  }
+  const far = corner(1, 1);
+  return far + (1 - across) * (front - far) + (1 - along) * (right - far);
+}
+export function terrainData(seed: number) {
+  const extent = EXTENT,
+    segments = SEGMENTS,
     side = segments + 1;
   const positions = new Float32Array(side * side * 3),
     indices = new Uint32Array(segments * segments * 6),

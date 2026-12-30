@@ -1,5 +1,7 @@
-- [game-direction](game-direction.md) — violent-attack horror, tense-but-fair, 5-minute days, procedural animals. tags: horror, balance, models
+- [game-direction](game-direction.md) — violent-attack horror, tense-but-fair, 5-minute days, predators spawn 150 m away, procedural animals. tags: horror, balance, spawn, models
 - [multiplayer-and-webgpu](multiplayer-and-webgpu.md) — P2P co-op rules, WebGPU/TSL rendering, simulated fire, freeze traps. tags: multiplayer, peerjs, webgpu, tsl, fire
-- [crafting-and-structures](crafting-and-structures.md) — table, saw, planks, unbreakable fences, climbable towers, torches. tags: crafting, build, fence, tower, torch
+- [crafting-and-structures](crafting-and-structures.md) — table, saw, planks, unbreakable fences, automatic gates, climbable towers, torches, dropped crates. tags: crafting, build, fence, gate, tower, torch
+- [fire-cold-and-storms](fire-cold-and-storms.md) — ember ring, cold without fire, seeded storms. tags: campfire, safe zone, cold, storm, rain
+- [animal-movement](animal-movement.md) — animals never move sideways, library turn controller overshoots. tags: wolf, heading, steering, sideways
 - [sound](sound.md) — recordings in audio-sources, cutting script, ruled-out sources. tags: audio, mp3, footsteps, envato
 - [trees](trees.md) — ez-tree from patch, species controls, visible growth of planted seeds. tags: trees, planting, growth, wind, lod

@@ -45,6 +45,21 @@ export const CONFIG = {
     maxFuelDays: 3,
     healingPerSecond: 0.35,
   },
+  /** At night and in a storm everybody freezes while the campfire is out. */
+  cold: {
+    damagePerSecond: 0.4,
+  },
+  /** The seed of the forest decides on which days a storm comes, and when. */
+  storms: {
+    firstDay: 2,
+    chancePerDay: 0.4,
+    /** [shortest, longest] */
+    seconds: [50, 90],
+    /** A storm needs this time to rise and the same time to calm down. */
+    riseSeconds: 10,
+    /** At full strength the campfire burns its fuel this many times faster. */
+    fuelBurnRate: 3,
+  },
   trees: {
     hp: 45,
     largeHp: 90,
@@ -59,11 +74,14 @@ export const CONFIG = {
       fence: { planks: 12, coal: 0 },
       torch: { planks: 2, coal: 1 },
       tower: { planks: 24, coal: 0 },
+      gate: { planks: 16, coal: 0 },
     },
   },
   structures: {
     fenceLength: 3,
     fenceHeight: 2.6,
+    /** A gate opens for a player who is this close, and closes behind the last one. */
+    gateOpenDistance: 2.6,
     towerHeight: 4,
     torchLightRadius: 13,
   },
@@ -80,6 +98,7 @@ export const CONFIG = {
    * reach: largest distance at which a blow still lands.
    * standoff: fighters keep this far from the player, so that their heads stay in view.
    * lungeSpeed: forward speed during the wind-up.
+   * turnSpeed: radians per second. Animals only run in the direction that they face.
    */
   enemies: {
     wolf: {
@@ -95,6 +114,7 @@ export const CONFIG = {
       trackSpeed: 4.1,
       windupSeconds: 0.5,
       lungeSpeed: 2.4,
+      turnSpeed: 5.5,
       recoverSeconds: 1.4,
       canBeInterrupted: true,
     },
@@ -111,6 +131,7 @@ export const CONFIG = {
       trackSpeed: 4.3,
       windupSeconds: 0.5,
       lungeSpeed: 2.8,
+      turnSpeed: 5.5,
       recoverSeconds: 1.2,
       canBeInterrupted: true,
     },
@@ -123,6 +144,7 @@ export const CONFIG = {
       trackSpeed: 3.3,
       windupSeconds: 1.2,
       lungeSpeed: 0.4,
+      turnSpeed: 3.2,
       recoverSeconds: 1.7,
       canBeInterrupted: false,
     },
@@ -139,6 +161,7 @@ export const CONFIG = {
       trackSpeed: 3.6,
       windupSeconds: 0.6,
       lungeSpeed: 1.4,
+      turnSpeed: 12,
       recoverSeconds: 1.4,
       canBeInterrupted: true,
     },
@@ -160,6 +183,8 @@ export const CONFIG = {
     firstScoutDay: 3,
     secondScoutDay: 35,
   },
+  /** Animals never appear closer than this to any player. */
+  predatorSpawnDistance: 150,
   /** Wolf packs that look for the player. */
   hunts: {
     /** Pause between two packs: [shortest, longest]. */

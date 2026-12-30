@@ -1,17 +1,31 @@
 import { CONFIG } from "../config";
-import { WORLD_RADIUS } from "./constants";
+import { PREDATOR_SPAWN_DISTANCE, WORLD_RADIUS } from "./constants";
 import { cueFor, isPredator, randomStep, spawnEnemy } from "./enemies";
 import { activePlayers, standingPlayers } from "./players";
-import { bound, distance, polar, radius, towards } from "./math";
+import { distance, polar, radius, towards } from "./math";
 import { dayFrom, isNight, safeAt } from "./rules";
-import type { Cue, Enemy, GameEvent, Level, State } from "./types";
+import type {
+  Cue,
+  Enemy,
+  GameEvent,
+  Level,
+  Player,
+  State,
+  Vec2,
+} from "./types";
 export type SpawnTick = {
   state: State;
   cues: Cue[];
   notify: (message: GameEvent["message"], tone: GameEvent["tone"]) => void;
 };
 const { raids, hunts } = CONFIG;
-const HUNTER_LOST_DISTANCE = 120;
+/** Members of a pack appear this far from its den. */
+const PACK_SPREAD = 2.5;
+const DEN_DISTANCE = PREDATOR_SPAWN_DISTANCE + PACK_SPREAD;
+const DEN_DISTANCE_SPREAD = 14;
+/** So many directions around the player are tried for a den. */
+const DEN_BEARINGS = 24;
+const HUNTER_LOST_DISTANCE = PREDATOR_SPAWN_DISTANCE + 70;
 const CORPSE_SECONDS = 25;
 const isRaidDay = (day: number) => day % raids.intervalDays === 0;
 export const raidSize = (day: number) =>
@@ -96,29 +110,39 @@ function updateHunts({ state, cues }: SpawnTick) {
   const friends = activePlayers(state).length - 1;
   const room = hunts.maxHunters + friends * hunts.huntersPerFriend - hunters;
   if (isFirstMorning || room <= 0) return;
-  const den = bound(
-    towards(
-      huntedPlayer(state).position,
-      randomStep(state) * Math.PI * 2,
-      48 + randomStep(state) * 14,
-    ),
-    WORLD_RADIUS - 3,
-  );
-  if (safeAt(den, state.fuel)) return;
-  const pack = spawnPack(state, den, room);
+  const prey = huntedPlayer(state);
+  const den = findDen(state, prey);
+  if (!den) return;
+  const pack = spawnPack(state, { prey, den, room });
   cues.push(cueFor("howl", pack[0]!));
 }
+/** Players who stand far apart can leave no free place, then no pack comes. */
+function findDen(state: State, prey: Player) {
+  const start = randomStep(state) * Math.PI * 2;
+  const range = DEN_DISTANCE + randomStep(state) * DEN_DISTANCE_SPREAD;
+  return Array.from({ length: DEN_BEARINGS }, (_, i) =>
+    towards(prey.position, start + (i * Math.PI * 2) / DEN_BEARINGS, range),
+  ).find((place) => canHoldDen(place, state));
+}
+const canHoldDen = (place: Vec2, state: State) =>
+  radius(place) <= WORLD_RADIUS - 3 - PACK_SPREAD &&
+  !safeAt(place, state.fuel) &&
+  activePlayers(state).every(
+    ({ position }) => distance(place, position) >= DEN_DISTANCE,
+  );
 /** One player needs no draw, which keeps the hunts of old saves unchanged. */
 function huntedPlayer(state: State) {
   const players = standingPlayers(state);
   if (players.length < 2) return players[0] ?? state.player;
   return players[Math.floor(randomStep(state) * players.length)]!;
 }
-function spawnPack(state: State, den: Enemy["position"], room: number) {
+type Hunt = { prey: Player; den: Vec2; room: number };
+/** The place of the prey sets the level: the den is far away and says little. */
+function spawnPack(state: State, { prey, den, room }: Hunt) {
   const day = dayFrom(state.elapsed);
   const level = Math.max(
     levelForDay(day),
-    levelForDepth(radius(den) / WORLD_RADIUS),
+    levelForDepth(radius(prey.position) / WORLD_RADIUS),
   ) as Level;
   const size = Math.min(
     room,
@@ -132,10 +156,7 @@ function spawnPack(state: State, den: Enemy["position"], room: number) {
     spawnEnemy(state, {
       kind: hasAlpha && i === 0 ? "alpha" : "wolf",
       level,
-      position: bound(
-        towards(den, (i * Math.PI * 2) / size, i ? 2.5 : 0),
-        WORLD_RADIUS - 3,
-      ),
+      position: towards(den, (i * Math.PI * 2) / size, i ? PACK_SPREAD : 0),
       hunter: true,
     }),
   );

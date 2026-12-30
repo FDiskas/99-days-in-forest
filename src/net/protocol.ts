@@ -15,7 +15,7 @@ import type {
   Vec2,
 } from "../domain/types";
 /** Raise this number with every change of the messages or of the rules. */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 5;
 export const MAX_NAME_LENGTH = 16;
 /** What a guest decides alone: movement and the choice of tools. */
 export type Pose = Pick<
@@ -60,6 +60,7 @@ export const WORLD_KEYS = [
   "tableLogs",
   "planks",
   "structures",
+  "crates",
 ] as const;
 export type WorldPart = Partial<Pick<State, (typeof WORLD_KEYS)[number]>>;
 export type Snapshot = {
@@ -98,6 +99,7 @@ const TARGETS: string[] = [
   "enemy",
   "companion",
   "structure",
+  "crate",
 ];
 type Fields = Record<string, unknown>;
 const isObject = (value: unknown): value is Fields =>

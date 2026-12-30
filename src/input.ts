@@ -17,6 +17,8 @@ export type InputHandlers = {
   slot: (slot: Slot) => void;
   /** Picks the next thing in the bag or the next kit. */
   next: () => void;
+  /** Goes through the finished kits, 1 forwards or -1 backwards. */
+  turnKit: (step: number) => void;
   quality: () => void;
   select: (n: number) => void;
 };
@@ -122,8 +124,12 @@ export class Input {
             (p.selected + step + p.inventory.length) % p.inventory.length,
           );
         else {
-          const hasKits = Object.values(p.kits).some((count) => count > 0);
-          const slots = hasKits ? 4 : 3;
+          const kinds = Object.values(p.kits).filter((count) => count > 0);
+          if (p.slot === 4 && kinds.length > 1) {
+            this.handlers.turnKit(step);
+            return;
+          }
+          const slots = kinds.length ? 4 : 3;
           p.slot = (((p.slot - 1 + step + slots) % slots) + 1) as Slot;
         }
       },

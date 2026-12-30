@@ -6,9 +6,11 @@ import {
   SPRINT_RECOVERY_STAMINA,
 } from "../domain/constants";
 import { distance, polar } from "../domain/math";
+import { stormStrength } from "../domain/weather";
 import type { Simulation } from "../domain/simulation";
 import type { Enemy, EnemyCue, SwingResult, Vec2 } from "../domain/types";
 import { soundsFor } from "./cue-sounds";
+import { Footfalls } from "./footfalls";
 import { SoundBank, type Loop, type Shot } from "./sound-bank";
 import type { LoopName } from "./sound-files";
 const MASTER_VOLUME = 0.72;
@@ -21,6 +23,9 @@ const HEART_VOLUME = 0.6;
 const HEART_RUSH = 0.35;
 const BREATH_SECONDS = 1.35;
 const WHOOSH_VOLUME = 0.55;
+const STORM_VOLUME = 0.75;
+/** More steps at once only make noise. */
+const MOST_STEPS = 3;
 const HUNTING_MODES = new Set<Enemy["mode"]>([
   "attack",
   "raid",
@@ -43,7 +48,8 @@ export class ForestAudio {
   private context: AudioContext | null = null;
   private mixer: Mixer | null = null;
   private muted = false;
-  private next = { enemyStep: 0, growl: 0, breath: 0, twig: 0 };
+  private next = { growl: 0, breath: 0, twig: 0 };
+  private readonly footfalls = new Footfalls();
   private walked = 0;
   private lastUpdate = 0;
   async start() {
@@ -75,6 +81,7 @@ export class ForestAudio {
         night: bank.startLoop("night"),
         dread: bank.startLoop("dread"),
         heart: bank.startLoop("heart"),
+        storm: bank.startLoop("storm"),
       },
     };
     this.next.twig = context.currentTime + between(8, 20);
@@ -96,7 +103,7 @@ export class ForestAudio {
     this.beatHeart(sim, threat);
     if (!isPlaying) return;
     this.stepPlayer(speed, dt);
-    this.stepNearestEnemy(sim);
+    this.stepEnemies(sim);
     if (hunter) this.growl(sim, hunter);
     this.breathe(sim);
     this.snapTwig(sim);
@@ -131,7 +138,8 @@ export class ForestAudio {
   /** The forest falls silent when something hunts: silence is the first warning. */
   private blendAmbience(sim: Simulation, threat: number) {
     const { loops, context } = this.mixer!;
-    const hush = 1 - Math.min(1, threat * 1.8);
+    const storm = stormStrength(sim.state);
+    const hush = (1 - Math.min(1, threat * 1.8)) * (1 - 0.8 * storm);
     const fade = (name: LoopName, volume: number, seconds: number) =>
       loops[name].gain.gain.setTargetAtTime(
         volume,
@@ -141,6 +149,7 @@ export class ForestAudio {
     fade("fire", sim.state.fuel > 0 ? 0.7 : 0, 0.2);
     fade("day", sim.night ? 0 : 0.5 * hush, 0.9);
     fade("night", sim.night ? 0.25 + 0.35 * hush : 0, 0.9);
+    fade("storm", STORM_VOLUME * storm, 0.9);
     fade("dread", threat * 0.55 + (sim.night && !sim.safe ? 0.14 : 0), 0.7);
   }
   private stepPlayer(speed: number, dt: number) {
@@ -155,24 +164,25 @@ export class ForestAudio {
       echo: true,
     });
   }
-  private stepNearestEnemy(sim: Simulation) {
-    const now = this.mixer!.context.currentTime;
-    if (now < this.next.enemyStep) return;
-    const enemy = this.nearest(
-      sim,
-      (candidate) => this.gap(sim, candidate) <= SOUND_DISTANCE,
-    );
-    const isRunning = enemy?.mode === "attack" || enemy?.mode === "flee";
-    this.next.enemyStep = now + (isRunning ? 0.24 : 0.52);
-    if (!enemy) return;
-    this.mixer!.bank.play({
-      name: "step",
-      volume: 0.9,
-      rate: enemy.kind === "bear" ? 0.65 : 0.95,
-      position: enemy.position,
-      reach: 5,
-      echo: true,
-    });
+  /** Nobody hears steps of a body that stands still or climbs a ladder. */
+  private stepEnemies(sim: Simulation) {
+    const audible = sim.state.enemies
+      .filter(
+        (enemy) =>
+          enemy.hp > 0 &&
+          !enemy.altitude &&
+          this.gap(sim, enemy) <= SOUND_DISTANCE,
+      )
+      .sort((a, b) => this.gap(sim, a) - this.gap(sim, b));
+    for (const enemy of this.footfalls.listen(audible).slice(0, MOST_STEPS))
+      this.mixer!.bank.play({
+        name: "step",
+        volume: 0.9,
+        rate: enemy.kind === "bear" ? 0.65 : 0.95,
+        position: enemy.position,
+        reach: 5,
+        echo: true,
+      });
   }
   private growl(sim: Simulation, hunter: Enemy) {
     const now = this.mixer!.context.currentTime;

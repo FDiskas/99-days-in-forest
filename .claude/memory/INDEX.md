@@ -1,1 +1,1 @@
-- [project/](project/INDEX.md) — game direction, multiplayer, rendering, trees, sound and crafting decisions. tags: crafting, fence, tower, config, trees, planting, horror, balance, difficulty, day length, models, multiplayer, webgpu, fire, audio
+- [project/](project/INDEX.md) — game direction, multiplayer, rendering, trees, sound and crafting decisions. tags: crafting, fence, gate, storm, cold, animals, tower, config, trees, planting, horror, balance, difficulty, day length, models, multiplayer, webgpu, fire, audio

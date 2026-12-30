@@ -1,8 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { RECIPES, TABLE_LOGS } from "../../src/domain/constants";
-import { towards } from "../../src/domain/math";
+import { distance, towards } from "../../src/domain/math";
 import { createState } from "../../src/domain/rules";
-import { fenceLine, GRINDER, TABLE } from "../../src/domain/structures";
+import {
+  fenceLine,
+  GRINDER,
+  isInside,
+  TABLE,
+} from "../../src/domain/structures";
 import { Simulation } from "../../src/domain/simulation";
 import type { State, StructureKind } from "../../src/domain/types";
 /** Free ground: no tree stands between 7 and 11 metres from the fire. */
@@ -65,14 +70,15 @@ describe("crafting", () => {
     expect(state.planks).toBe(2);
     expect(player.inventory).toEqual(["log"]);
   });
-  test("the recipes cost what the owner asked for", () => {
+  test("the recipes keep their decided costs", () => {
     expect(RECIPES).toEqual({
       fence: { planks: 12, coal: 0 },
       torch: { planks: 2, coal: 1 },
       tower: { planks: 24, coal: 0 },
+      gate: { planks: 16, coal: 0 },
     });
   });
-  test.each(["fence", "torch", "tower"] as const)(
+  test.each(["fence", "torch", "tower", "gate"] as const)(
     "%s takes exactly its materials",
     (kind) => {
       const { planks } = RECIPES[kind];
@@ -91,7 +97,7 @@ describe("crafting", () => {
     expect(sim.workshop.craft("fence", player)).toBe(false);
     expect(sim.workshop.craft("torch", player)).toBe(false);
     expect(state.planks).toBe(11);
-    expect(player.kits).toEqual({ fence: 0, torch: 0, tower: 0 });
+    expect(player.kits).toEqual({ fence: 0, torch: 0, tower: 0, gate: 0 });
   });
   test("nobody crafts far from the table", () => {
     const { sim, player } = withTable({ planks: 99 });
@@ -100,7 +106,7 @@ describe("crafting", () => {
   });
 });
 describe("building", () => {
-  test.each(["fence", "torch", "tower"] as const)(
+  test.each(["fence", "torch", "tower", "gate"] as const)(
     "%s stands in front of the player and uses the kit",
     (kind) => {
       const { sim, state, player } = builder(kind);
@@ -158,5 +164,70 @@ describe("building", () => {
     sim.move({ ...tower!.position, altitude: 4 });
     expect(sim.workshop.dismantle(tower!, player)).toBe(false);
     expect(state.structures).toHaveLength(1);
+  });
+});
+describe("crates", () => {
+  test.each(["fence", "torch", "tower", "gate"] as const)(
+    "%s goes to the ground and comes back whole",
+    (kind) => {
+      const { sim, state, player } = builder(kind);
+      expect(sim.workshop.drop(kind, player)).toBe(true);
+      expect(player.kits[kind]).toBe(0);
+      const [crate] = state.crates;
+      expect(crate!.kind).toBe(kind);
+      expect(sim.target()).toEqual({ kind: "crate", crate: crate! });
+      sim.interact();
+      expect(state.crates).toEqual([]);
+      expect(player.kits[kind]).toBe(1);
+    },
+  );
+  test("only one kit leaves the hand, and nothing without a kit", () => {
+    const { sim, state, player } = builder("fence");
+    player.kits.fence = 2;
+    sim.workshop.drop("fence", player);
+    expect(player.kits.fence).toBe(1);
+    expect(sim.workshop.drop("gate", player)).toBe(false);
+    expect(state.crates).toHaveLength(1);
+  });
+  test("the bag stays as it is, also when it is full", () => {
+    const { sim, state, player } = builder("gate");
+    player.inventory = ["log", "log", "log", "log", "log"];
+    sim.workshop.drop("gate", player);
+    sim.workshop.pickUp(state.crates[0]!, player);
+    expect(player.inventory).toHaveLength(5);
+    expect(player.kits.gate).toBe(1);
+  });
+  test("nobody takes the same crate twice", () => {
+    const { sim, state, player } = builder("torch");
+    sim.workshop.drop("torch", player);
+    const [crate] = state.crates;
+    expect(sim.workshop.pickUp(crate!, player)).toBe(true);
+    expect(sim.workshop.pickUp(crate!, player)).toBe(false);
+    expect(player.kits.torch).toBe(1);
+  });
+  test("crates from one place do not lie inside each other", () => {
+    const { sim, state, player } = builder("fence");
+    player.kits.fence = 6;
+    for (let i = 0; i < 6; i++) sim.workshop.drop("fence", player);
+    const spots = state.crates.map(({ position }) => position);
+    const gaps = spots.flatMap((one, i) =>
+      spots.slice(i + 1).map((other) => distance(one, other)),
+    );
+    expect(Math.min(...gaps)).toBeGreaterThan(0.85);
+  });
+  test("a crate does not land inside the table", () => {
+    const { sim, state, player } = withTable();
+    player.kits.gate = 1;
+    sim.workshop.drop("gate", player);
+    expect(isInside(TABLE, state.crates[0]!.position, 0.3)).toBe(false);
+  });
+  test("a crate stays on the player's side of a fence", () => {
+    const { sim, state, player } = builder("fence");
+    player.kits.fence = 2;
+    sim.workshop.build("fence", player);
+    const fence = state.structures[0]!.position;
+    player.position = { x: fence.x, z: fence.z - 0.6 };
+    sim.workshop.drop("fence", player);
+    expect(state.crates[0]!.position.z).toBeLessThan(fence.z - 0.4);
   });
 });

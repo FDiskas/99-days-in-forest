@@ -27,6 +27,7 @@ export const PLANTED_TREE = {
 } as const;
 export const MAX_HP: number = player.maxHp;
 export const FIRE_HEALING_PER_SECOND: number = fire.healingPerSecond;
+export const COLD_DAMAGE_PER_SECOND: number = CONFIG.cold.damagePerSecond;
 export const PLAYER_SPEED: number = player.walkSpeed;
 export const RUN_SPEED: number = player.runSpeed;
 export const CLIMB_SPEED: number = player.climbSpeed;
@@ -46,6 +47,7 @@ export const ATTACK_COOLDOWN: number = weapons.attackCooldownSeconds;
 export const DAY_VISIBILITY: number = senses.dayVisibility;
 export const NIGHT_VISIBILITY: number = senses.nightVisibility;
 export const PREDATOR_SMELL: number = senses.predatorSmell;
+export const PREDATOR_SPAWN_DISTANCE: number = CONFIG.predatorSpawnDistance;
 export const SOUND_DISTANCE: number = senses.hearing;
 export const DOWN_SECONDS: number = recovery.downSeconds;
 export const REVIVE_SECONDS: number = recovery.reviveSeconds;
@@ -70,6 +72,7 @@ export const STRUCTURE_NAMES = {
   fence: "Aukšta tvora",
   torch: "Fakelas",
   tower: "Bokštas",
+  gate: "Vartai",
 } as const;
 export const ENEMY_STATS = {
   wolf: CONFIG.enemies.wolf.levels,

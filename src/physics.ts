@@ -13,6 +13,7 @@ import {
   FENCE_LENGTH,
   GRINDER,
   insideOut,
+  isFencing,
   isInside,
   isTableBuilt,
   TABLE,
@@ -21,6 +22,7 @@ import {
   towerBox,
   type Box,
 } from "./domain/structures";
+import { isGateOpen } from "./domain/gates";
 import type { Structure, Tree, Vec2 } from "./domain/types";
 import { terrainData } from "./render/terrain-data";
 const HALF_HEIGHT = 0.58,
@@ -177,8 +179,7 @@ export class Physics {
     const { structures } = this.sim.state;
     const solids = new Map<string, Solid>();
     for (const structure of structures) {
-      if (structure.kind === "fence")
-        solids.set(structure.id, fenceSolid(structure));
+      if (isFencing(structure)) solids.set(structure.id, fenceSolid(structure));
       if (structure.kind === "tower")
         solids.set(structure.id, towerSolid(structure));
     }
@@ -216,6 +217,16 @@ export class Physics {
         }),
     );
   }
+  /** An open gate stays in the world, but nothing touches it. */
+  private swingGates() {
+    const { state } = this.sim;
+    for (const structure of state.structures) {
+      if (structure.kind !== "gate") continue;
+      const isClosed = !isGateOpen(structure, state);
+      for (const collider of this.solidColliders.get(structure.id) ?? [])
+        if (collider.isEnabled() !== isClosed) collider.setEnabled(isClosed);
+    }
+  }
   /** The tower whose ladder is right in front of the player. */
   private ladderAt(position: Vec2) {
     return this.sim.state.structures.find((tower) => {
@@ -242,6 +253,7 @@ export class Physics {
       : Math.max(-SLIDE_SPEED, this.velocityY);
   }
   step(move: Vec2, dt: number) {
+    this.swingGates();
     const t = this.body.translation();
     const target = bound(
       { x: t.x + move.x, z: t.z + move.z },
