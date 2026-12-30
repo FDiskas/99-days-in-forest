@@ -1,0 +1,33 @@
+{
+  "name": "99-days-in-forest",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test tests/unit",
+    "e2e": "bun scripts/e2e.ts",
+    "format": "prettier --write src tests scripts",
+    "lint": "eslint src tests scripts",
+    "samples": "bun scripts/create-samples.ts"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "peerjs": "1.5.5",
+    "procedural-animals": "github:majidmanzarpour/threejs-procedural-animals#c95ae49346aa8e140a924376cec6cf0073d99512",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/bun": "1.5.0",
+    "@types/three": "0.188.0",
+    "eslint": "9.39.5",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.79.0",
+    "vite": "8.4.6"
+  }
+}

@@ -1,0 +1,586 @@
+import { BackgroundTicker } from "./background-ticker";
+import { perform, refTo, type Action } from "./domain/actions";
+import { standingPlayers } from "./domain/players";
+import { combatDamage } from "./domain/rules";
+import { Simulation } from "./domain/simulation";
+import {
+  deleteSave,
+  readRecord,
+  readSave,
+  recordGame,
+  saveGame,
+} from "./domain/storage";
+import { GameView } from "./render/view";
+import { createDevice, type GraphicsDevice } from "./render/renderer";
+import { loadAssets } from "./render/assets";
+import { prepareAnimals } from "./render/actors/animal-actor";
+import { Physics } from "./physics";
+import { ForestAudio } from "./audio/forest-audio";
+import { Input } from "./input";
+import { UI } from "./ui";
+import type { Cue, Player, Slot, SwingResult, Target } from "./domain/types";
+import { ConnectionError } from "./net/link";
+import { Party } from "./net/party";
+import { PartyUI } from "./party-ui";
+import { ATTACK_COOLDOWN, DAY_SECONDS } from "./domain/constants";
+import {
+  angleTo,
+  distance,
+  headingLabel,
+  heightAt,
+  radius,
+  screenBearing,
+} from "./domain/math";
+import { starterChest } from "./domain/world";
+const TICK_SECONDS = 1 / 60;
+const MAX_TICKS_PER_FRAME = 30;
+const LONGEST_FRAME_SECONDS = 0.5;
+/** Metres at which the blow of a friend becomes silent. */
+const SWING_AUDIBLE = 25;
+/** The game holds its breath for a moment when a blow lands. */
+const HIT_STOP_SECONDS: Partial<Record<Cue["kind"], number>> = {
+  playerHurt: 0.07,
+  stagger: 0.05,
+  death: 0.09,
+};
+const swingAt = (target: Target | null, { slot }: Player): SwingResult => {
+  if (target?.kind === "enemy") return "hit";
+  return target?.kind === "tree" && slot === 1 ? "wood" : "air";
+};
+const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
+type Mode = "menu" | "playing" | "pause" | "dead";
+export class Game {
+  private sim: Simulation | null = null;
+  private device: GraphicsDevice | null = null;
+  private view: GameView | null = null;
+  private physics: Physics | null = null;
+  private mode: Mode = "menu";
+  private audio = new ForestAudio();
+  private input: Input;
+  private ui: UI;
+  private previous = 0;
+  private accumulator = 0;
+  private nextUI = 0;
+  private nextSave = 0;
+  private sync = 0;
+  private fps = 60;
+  private speed = 0;
+  private hitStop = 0;
+  private changing = false;
+  /** Last position change by the rules that the physics already knows. */
+  private placements = 0;
+  private readonly party = new Party(localStorage);
+  private readonly partyUI: PartyUI;
+  private readonly background = new BackgroundTicker(() =>
+    this.run(performance.now()),
+  );
+  constructor(private container: HTMLElement) {
+    this.ui = new UI(container, {
+      start: () => {
+        this.warmAudio();
+        void this.newGame();
+      },
+      continueGame: () => {
+        this.warmAudio();
+        void this.continueGame();
+      },
+      resume: () => this.resume(),
+      pause: () => this.pause(),
+      menu: () => this.menu(),
+      mute: () => this.ui.mute(this.audio.toggle()),
+      quality: () => this.ui.quality(this.view?.cycleQuality() || "Auto"),
+      slot: (slot) => this.slot(slot),
+      select: (n) => this.select(n),
+      restart: () => {
+        this.warmAudio();
+        void this.newGame();
+      },
+    });
+    this.partyUI = new PartyUI(
+      {
+        createRoom: (name) => void this.createRoom(name),
+        joinRoom: (name, code) => void this.joinRoom(name, code),
+        invite: (name) => void this.invite(name),
+      },
+      this.party.name,
+    );
+    this.input = new Input({
+      getSim: () => this.sim,
+      playing: () => this.mode === "playing",
+      pause: () => this.pause(),
+      resume: () => this.resume(),
+      attack: () => this.attack(),
+      interact: () => this.act("interact"),
+      feed: () => this.act("feed"),
+      plant: () => this.act("plant"),
+      drop: () => this.act("drop"),
+      quality: () => this.ui.quality(this.view?.cycleQuality() || "Auto"),
+      select: (n) => this.select(n),
+    });
+    addEventListener("resize", () => {
+      this.view?.resize();
+      if (this.mode !== "playing")
+        requestAnimationFrame(() => this.renderFrame(0));
+    });
+    addEventListener("beforeunload", () => {
+      if (this.mode === "playing" || this.mode === "pause") this.save();
+      this.party.leave();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && this.mode === "playing") this.pause();
+      if (document.hidden && this.party.session) this.background.start();
+      else this.background.stop();
+    });
+    this.ui.showMenu(readRecord(localStorage), !!readSave(localStorage));
+    void this.preparePreview();
+    requestAnimationFrame(this.frame);
+  }
+  private warmAudio() {
+    void this.audio
+      .start()
+      .catch(() => this.sim?.emit("Garso mėginių nepavyko įkelti."));
+  }
+  private async preparePreview() {
+    try {
+      const saved = readSave(localStorage);
+      await this.load(
+        () => new Simulation(saved?.seed || 18321, saved || undefined),
+      );
+      this.ui.loading(false);
+    } catch (error) {
+      this.ui.error("Nepavyko paleisti 3D variklio: " + String(error));
+    }
+  }
+  private async load(createWorld: () => Simulation) {
+    this.changing = true;
+    this.ui.loading(true);
+    try {
+      this.physics?.dispose();
+      this.view?.dispose();
+      await Promise.all([loadAssets(), prepareAnimals()]);
+      this.sim = createWorld();
+      this.placements = this.sim.state.player.placements;
+      this.view = new GameView(await this.startDevice(), this.sim);
+      const [physics] = await Promise.all([
+        Physics.init(this.sim),
+        this.view.warmUp(),
+      ]);
+      this.physics = physics;
+      this.nextSave = this.sim.state.elapsed + 5;
+      this.accumulator = 0;
+      this.nextUI = 0;
+      this.sync = 0;
+      this.speed = 0;
+      this.hitStop = 0;
+      this.renderFrame(0);
+    } finally {
+      this.changing = false;
+      this.ui.loading(false);
+    }
+  }
+  /** One graphics device serves every game, because its start is slow. */
+  private async startDevice() {
+    if (!this.device) {
+      this.device = await createDevice(this.container);
+      this.input.bind(this.device.renderer.domElement);
+    }
+    return this.device;
+  }
+  private async newGame() {
+    if (this.changing || !this.mayReplaceSave()) return;
+    try {
+      await this.load(() => new Simulation(randomSeed()));
+      this.begin();
+    } catch (e) {
+      this.ui.error("Nepavyko sukurti miško: " + String(e));
+    }
+  }
+  private mayReplaceSave() {
+    return (
+      !readSave(localStorage) ||
+      this.mode === "dead" ||
+      confirm("Pradėti naują žaidimą? Dabartinis išsaugojimas bus pakeistas.")
+    );
+  }
+  private async continueGame() {
+    if (this.changing) return;
+    const saved = readSave(localStorage);
+    if (!saved) return;
+    try {
+      await this.load(() => new Simulation(saved.seed, saved));
+      this.begin();
+    } catch (e) {
+      this.ui.error("Nepavyko atkurti žaidimo: " + String(e));
+    }
+  }
+  /** Opens the room first, so that a network problem cannot cost the old save. */
+  private async createRoom(name: string) {
+    if (this.changing || !this.mayReplaceSave()) return;
+    this.warmAudio();
+    this.party.name = name;
+    await this.whileConnecting("Kuriamas kambarys…", async () => {
+      const room = await this.party.openRoom();
+      await this.load(() => new Simulation(randomSeed()));
+      this.party.startHosting(this.sim!, room);
+      this.partyUI.showRoom({ code: room.code, isGuest: false });
+      this.begin();
+      this.sim!.emit(`Kambario kodas: ${room.code}`, "success");
+    });
+  }
+  /** Lets friends into the game that already runs. */
+  private async invite(name: string) {
+    const { sim } = this;
+    if (this.changing || !sim || this.party.session) return;
+    this.party.name = name;
+    await this.whileConnecting("Kuriamas kambarys…", async () => {
+      const room = await this.party.openRoom();
+      this.party.startHosting(sim, room);
+      this.partyUI.showRoom({ code: room.code, isGuest: false });
+      this.showPause();
+    });
+  }
+  private async joinRoom(name: string, code: string) {
+    if (this.changing) return;
+    this.warmAudio();
+    this.party.name = name;
+    await this.whileConnecting("Jungiamasi…", async () => {
+      const session = await this.party.join(code);
+      session.onEnd = () => this.hostLeft();
+      await this.load(() => session.sim);
+      if (!this.party.guest) throw new ConnectionError("Ryšys nutrūko.");
+      this.partyUI.showRoom({ code: null, isGuest: true });
+      this.begin();
+    });
+  }
+  private async whileConnecting(message: string, connect: () => Promise<void>) {
+    this.changing = true;
+    this.partyUI.status(message);
+    try {
+      await connect();
+    } catch (error) {
+      this.party.leave();
+      this.partyUI.status(
+        error instanceof ConnectionError
+          ? error.message
+          : "Nepavyko sujungti: " + String(error),
+      );
+    } finally {
+      this.changing = false;
+    }
+  }
+  private hostLeft() {
+    if (this.sim?.state.dead) return;
+    this.menu();
+    this.partyUI.status("Šeimininkas baigė žaidimą arba ryšys nutrūko.");
+  }
+  private begin() {
+    if (!this.sim) return;
+    if (!this.party.session)
+      this.partyUI.showRoom({ code: null, isGuest: false });
+    this.mode = "playing";
+    this.ui.showPlaying();
+    this.save();
+    void this.audio
+      .start()
+      .catch(() => this.sim?.emit("Garso mėginių nepavyko įkelti.", "info"));
+    this.input.lock();
+    this.sim.emit(
+      this.sim.state.fuel > 0
+        ? "Sėkmės miške."
+        : "Iki nakties surink kuro ir užkurk laužą: Q prie laužavietės.",
+    );
+    this.hintAtSpear(this.sim);
+  }
+  private hintAtSpear({ state, world }: Simulation) {
+    if (state.player.spear) return;
+    const { position } = starterChest(world);
+    const side = headingLabel(angleTo({ x: 0, z: 0 }, position));
+    const metres = Math.round(radius(position));
+    this.sim?.emit(
+      `Ietis guli skrynioje: ${metres} m nuo laužo, kryptis ${side}.`,
+    );
+  }
+  private save() {
+    if (!this.sim) return false;
+    const state = this.sim.state;
+    recordGame(localStorage, state.elapsed);
+    // The world belongs to the host. A guest must not lose the own save to it.
+    if (this.party.guest) return true;
+    const ok = saveGame(localStorage, state);
+    if (!ok) this.sim.emit("Nepavyko išsaugoti žaidimo.", "danger");
+    return ok;
+  }
+  private pause() {
+    if (this.mode !== "playing") return;
+    this.mode = "pause";
+    this.input.unlock();
+    this.showPause();
+  }
+  private showPause() {
+    this.ui.showPause({
+      isSaved: this.save(),
+      isShared: this.party.session !== null,
+      isGuest: this.party.guest !== null,
+    });
+  }
+  private resume() {
+    if (this.mode !== "pause") return;
+    this.mode = "playing";
+    this.ui.showPlaying();
+    this.input.lock();
+    void this.audio.start().catch(() => {});
+  }
+  private menu() {
+    if (this.mode === "playing" || this.mode === "pause") this.save();
+    this.party.leave();
+    this.mode = "menu";
+    this.input.unlock();
+    this.ui.showMenu(readRecord(localStorage), !!readSave(localStorage));
+  }
+  private death() {
+    if (!this.sim) return;
+    this.mode = "dead";
+    this.input.unlock();
+    if (!this.party.guest) deleteSave(localStorage);
+    this.party.leave();
+    const record = recordGame(localStorage, this.sim.state.elapsed);
+    this.ui.showDeath(Math.floor(this.sim.state.elapsed / DAY_SECONDS), record);
+  }
+  private slot(slot: Slot) {
+    if (this.sim) this.sim.state.player.slot = slot;
+  }
+  private select(index: number) {
+    if (
+      this.sim &&
+      index >= 0 &&
+      index < this.sim.state.player.inventory.length
+    )
+      this.sim.state.player.selected = index;
+  }
+  /** Guests ask the host. Everyone else changes the world directly. */
+  private act(kind: Action["kind"]) {
+    const { sim } = this;
+    if (this.mode !== "playing" || !sim) return;
+    const needsTarget = kind === "interact" || kind === "attack";
+    const target = needsTarget ? sim.target() : null;
+    const { guest } = this.party;
+    if (!guest) {
+      perform(sim, { kind, target });
+      return;
+    }
+    guest.act({ kind, ...(target && { target: refTo(target) }) });
+    if (kind === "attack") this.showOwnSwing(sim.state.player, target);
+  }
+  private attack() {
+    const player = this.sim?.state.player;
+    if (!player || player.condition !== "up" || player.attackCooldown > 0)
+      return;
+    this.act("attack");
+  }
+  /** A guest sees the own swing at once and not after the answer of the host. */
+  private showOwnSwing(player: Player, target: Target | null) {
+    player.attackCooldown = ATTACK_COOLDOWN;
+    if (!combatDamage(player)) return;
+    this.react({
+      kind: "swing",
+      playerId: player.id,
+      position: player.position,
+      result: swingAt(target, player),
+    });
+  }
+  private frame = (now: number) => {
+    requestAnimationFrame(this.frame);
+    const dt = this.run(now);
+    if (!this.sim || !this.physics || !this.view || this.changing) return;
+    this.fps = this.fps * 0.92 + (dt > 0 ? 1 / dt : 60) * 0.08;
+    const isPlaying = this.mode === "playing";
+    if (this.isRunning) this.renderFrame(dt);
+    this.audio.update(this.sim, { isPlaying, speed: this.speed });
+    if (now >= this.nextUI) {
+      this.nextUI = now + 100;
+      this.ui.update(this.sim, this.fps, !!document.pointerLockElement);
+      this.partyUI.update(this.sim.state);
+    }
+  };
+  /** A shared game goes on while one of the players reads the pause menu. */
+  private get isRunning() {
+    return (
+      this.mode === "playing" ||
+      (this.mode === "pause" && this.party.session !== null)
+    );
+  }
+  /** Moves the world to this moment. Returns the seconds since the last call. */
+  private run(now: number) {
+    const dt = this.previous
+      ? Math.min(LONGEST_FRAME_SECONDS, (now - this.previous) / 1000)
+      : 0;
+    this.previous = now;
+    // The host must hear from a guest whose forest is still loading.
+    if (this.changing) this.party.guest?.update(dt);
+    else if (this.sim && this.physics && this.isRunning)
+      this.advance(this.sim, dt);
+    return dt;
+  }
+  private advance(sim: Simulation, dt: number) {
+    const { guest, host } = this.party;
+    guest?.update(dt);
+    this.hitStop = Math.max(0, this.hitStop - dt);
+    if (!this.hitStop) this.accumulator += dt;
+    for (
+      let ticks = 0;
+      this.accumulator >= TICK_SECONDS && ticks < MAX_TICKS_PER_FRAME;
+      ticks++
+    ) {
+      this.tick(sim);
+      this.accumulator -= TICK_SECONDS;
+    }
+    this.followPlacement(sim);
+    const cues = guest ? guest.takeCues() : sim.takeCues();
+    for (const cue of cues) this.react(cue);
+    host?.relay(cues);
+    host?.update(dt);
+    this.sync += dt;
+    if (this.sync > 0.35) {
+      this.physics?.syncTrees();
+      this.sync = 0;
+    }
+    if (sim.state.elapsed >= this.nextSave) {
+      this.save();
+      this.nextSave = sim.state.elapsed + 5;
+    }
+    if (sim.state.dead) this.death();
+  }
+  private tick(sim: Simulation) {
+    const { player } = sim.state;
+    if (player.condition === "out") this.watchFriend(sim);
+    else this.walk(sim, player.condition === "up");
+    if (this.input.held) this.attack();
+    if (!this.party.guest) sim.step(TICK_SECONDS);
+  }
+  private walk(sim: Simulation, canWalk: boolean) {
+    const direction =
+      canWalk && this.mode === "playing"
+        ? this.input.direction(sim.state.player.yaw)
+        : { x: 0, z: 0 };
+    const isMoving = Math.hypot(direction.x, direction.z) > 0;
+    const pace = sim.paceMovement(
+      isMoving && this.input.wantsSprint,
+      TICK_SECONDS,
+    );
+    this.speed = isMoving ? pace : 0;
+    const step = pace * TICK_SECONDS;
+    this.physics?.step(
+      { x: direction.x * step, z: direction.z * step },
+      TICK_SECONDS,
+    );
+  }
+  /** A player who is out sees the forest over the shoulder of a friend. */
+  private watchFriend(sim: Simulation) {
+    this.speed = 0;
+    const [friend] = standingPlayers(sim.state);
+    if (friend) sim.move({ ...friend.position });
+  }
+  /** The rules can move the player, for example to the fire at dawn. */
+  private followPlacement({ state }: Simulation) {
+    const { placements, position } = state.player;
+    if (placements === this.placements) return;
+    this.placements = placements;
+    this.physics?.teleport(
+      position,
+      heightAt(position.x, position.z, state.seed),
+    );
+  }
+  private react(cue: Cue) {
+    if (!this.sim) return;
+    const { id, position, yaw } = this.sim.state.player;
+    this.view?.react(cue);
+    if (cue.kind === "swing") {
+      const gap = distance(cue.position, position);
+      const isOwn = cue.playerId === id;
+      this.audio.swing(cue.result, isOwn ? 1 : 1 - gap / SWING_AUDIBLE);
+      return;
+    }
+    if (cue.kind === "playerHurt" && cue.playerId !== id) {
+      this.audio.react({ ...cue, kind: "wound" });
+      return;
+    }
+    this.audio.react(cue);
+    // Time belongs to everybody in a shared game, so nobody may stop it.
+    if (!this.party.session)
+      this.hitStop = Math.max(this.hitStop, HIT_STOP_SECONDS[cue.kind] ?? 0);
+    if (cue.kind === "playerHurt")
+      this.ui.showHurt(cue.damage, screenBearing(position, cue.position, yaw));
+  }
+  private renderFrame(dt: number) {
+    if (!this.view || !this.sim || !this.physics) return;
+    const { player, seed } = this.sim.state;
+    const { x, z } = player.position;
+    const groundY =
+      player.condition === "out" ? heightAt(x, z, seed) : this.physics.groundY;
+    this.view.render({ dt, groundY, speed: this.speed });
+  }
+  // Test-only instrumentation: game rules and real keyboard controls remain the same.
+  /** The live world, so that a test can prepare a situation. */
+  testSim() {
+    return this.sim;
+  }
+  testToolPose() {
+    return this.view?.toolPose();
+  }
+  testRenderStats() {
+    return this.view?.stats();
+  }
+  testLootKinds() {
+    return this.view?.lootKinds() ?? [];
+  }
+  testState() {
+    return this.sim ? structuredClone(this.sim.state) : null;
+  }
+  testTarget(kind: "tree" | "resource" | "chest" | "fire"): Target | null {
+    const sim = this.sim;
+    if (!sim) return null;
+    if (kind === "fire") return { kind: "fire" };
+    if (kind === "tree") {
+      const tree = sim.world.trees.find((t) => sim.treeAlive(t));
+      return tree ? { kind: "tree", tree } : null;
+    }
+    if (kind === "resource") {
+      const resource =
+        sim.activeResources.find((r) => r.id.startsWith("D")) ||
+        sim.activeResources[0];
+      return resource ? { kind: "resource", resource } : null;
+    }
+    const chest = sim.world.chests[0];
+    return chest ? { kind: "chest", chest } : null;
+  }
+  testPose(position: { x: number; z: number }, yaw: number) {
+    if (!this.sim || !this.physics) return;
+    this.physics.teleport(
+      position,
+      heightAt(position.x, position.z, this.sim.state.seed),
+    );
+    this.sim.state.player.yaw = yaw;
+  }
+  testAim(target: Target) {
+    const sim = this.sim,
+      physics = this.physics;
+    if (!sim || !physics) return;
+    const position =
+      target.kind === "tree"
+        ? target.tree.position
+        : target.kind === "resource"
+          ? target.resource.position
+          : target.kind === "chest"
+            ? target.chest.position
+            : target.kind === "enemy"
+              ? target.enemy.position
+              : { x: 0, z: 0 };
+    const p = { x: position.x, z: position.z + 2.3 };
+    physics.teleport(p, heightAt(p.x, p.z, sim.state.seed));
+    sim.state.player.yaw = angleTo(p, position);
+  }
+  testTick(seconds: number) {
+    if (!this.sim) return;
+    this.sim.step(seconds);
+  }
+}

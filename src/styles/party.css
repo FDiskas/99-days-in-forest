@@ -1,0 +1,153 @@
+.party {
+  max-width: 440px;
+  margin-top: 20px;
+  padding: 14px 16px;
+  background: #101a13a6;
+  border: 1px solid #bcc8b433;
+  border-radius: 6px;
+}
+.party h2 {
+  margin: 0 0 10px;
+  font-size: 0.93rem;
+  color: #f3ecd9;
+}
+.party h2 small {
+  font-weight: 500;
+  color: var(--muted);
+}
+.party input {
+  min-height: 40px;
+  min-width: 0;
+  padding: 0 11px;
+  font: inherit;
+  color: #f3ecd9;
+  background: #0c140ecc;
+  border: 1px solid #697b6299;
+  border-radius: 4px;
+}
+.party input:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+.party-field {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.78rem;
+  color: #c7d2c2;
+}
+.party-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 9px;
+}
+.party-row .ui-button {
+  min-height: 40px;
+  white-space: nowrap;
+}
+.party-row form {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+}
+#room-code-input {
+  flex: 1;
+  width: 84px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.party-status {
+  margin: 9px 0 0;
+  font-size: 0.78rem;
+  color: #ffcbb6;
+}
+.party-status:empty {
+  display: none;
+}
+#room-info {
+  margin-top: 14px;
+  padding: 10px;
+  border: 1px solid #bcc8b433;
+  border-radius: 5px;
+}
+#room-info p {
+  margin: 0;
+}
+#room-code {
+  display: block;
+  font-size: 2rem;
+  letter-spacing: 0.2em;
+  color: var(--gold);
+  user-select: all;
+}
+.team {
+  position: absolute;
+  top: 178px;
+  left: 28px;
+  width: 185px;
+  padding: 9px 12px 5px;
+  background: linear-gradient(90deg, #101912dd, #10191280);
+  border-left: 2px solid #bfc9aa66;
+}
+.team p {
+  margin: 2px 0 4px;
+}
+.team-member {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 8px;
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+.team-member span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-member small {
+  color: var(--muted);
+}
+.team-member .meter {
+  grid-column: 1 / -1;
+  height: 4px;
+}
+.team-member.down small {
+  color: #ff9d80;
+  font-weight: 800;
+}
+.team-member.out {
+  opacity: 0.65;
+}
+.fallen {
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  width: min(340px, 86vw);
+  transform: translateX(-50%);
+  padding: 14px 18px 8px;
+  text-align: center;
+  background: #17120ed9;
+  border: 1px solid #b65c4d99;
+  border-radius: 5px;
+}
+.fallen strong {
+  font-size: 1.15rem;
+}
+.fallen p {
+  margin: 5px 0 11px;
+  font-size: 0.82rem;
+  color: #e6d9c8;
+}
+.fallen .meter > div {
+  background: var(--gold);
+}
+@media (max-width: 850px) {
+  .team {
+    top: 140px;
+    left: 10px;
+    width: 130px;
+    padding: 6px 8px 3px;
+  }
+}

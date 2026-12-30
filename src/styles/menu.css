@@ -1,0 +1,150 @@
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: safe center;
+  justify-content: center;
+  background: linear-gradient(
+    90deg,
+    #0b1711f0 0%,
+    #111d16bf 39%,
+    #13211955 100%
+  );
+  backdrop-filter: blur(2px);
+  overflow: auto;
+  padding: 30px;
+}
+.menu-card {
+  max-width: 520px;
+  width: 100%;
+  margin-right: auto;
+  margin-left: clamp(0px, 5vw, 120px);
+  padding: 36px 0 24px;
+}
+.menu-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #e8bd78;
+  font-size: 0.69rem;
+  letter-spacing: 0.25em;
+  font-weight: 750;
+  margin-bottom: 18px;
+}
+.tiny-fire {
+  width: 24px;
+  height: 24px;
+}
+.tiny-fire svg {
+  width: 100%;
+  height: 100%;
+}
+.menu-card h1 {
+  font-size: clamp(3.2rem, 7vw, 6.6rem);
+  line-height: 0.87;
+  font-weight: 900;
+  letter-spacing: -0.075em;
+  margin: 0;
+  color: #f3ecd9;
+  text-shadow: 0 9px 45px #0006;
+}
+.menu-card h1 span {
+  display: inline-block;
+  font-size: 0.49em;
+  letter-spacing: 0.06em;
+  color: #d5b577;
+  vertical-align: middle;
+}
+.tagline {
+  font-size: 1.05rem;
+  color: #bac6ad;
+  letter-spacing: 0.04em;
+  margin: 25px 0 32px;
+}
+.menu-actions {
+  display: grid;
+  gap: 10px;
+  max-width: 340px;
+}
+.menu-actions button {
+  min-height: 52px;
+  font-size: 0.93rem;
+  text-align: left;
+}
+.record {
+  font-size: 0.7rem;
+  letter-spacing: 0.2em;
+  font-weight: 650;
+  color: #a6b69b;
+  margin: 20px 0 0;
+}
+.record strong {
+  font-size: 1.15rem;
+  color: var(--gold);
+  padding: 0 3px;
+}
+.divider {
+  height: 1px;
+  background: linear-gradient(90deg, #cfbd894d, transparent);
+  margin: 24px 0 18px;
+}
+.controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px 18px;
+  margin: 0 0 20px;
+  color: #c7d2c2;
+  font-size: 0.73rem;
+}
+.controls div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.controls kbd {
+  font-family: inherit;
+  color: #e0d9c5;
+  min-width: 53px;
+  font-size: 0.6rem;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  padding: 4px 5px;
+  text-align: center;
+  background: #26362a;
+  border: 1px solid #697b624f;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.pause-card {
+  width: min(400px, 100%);
+  padding: 32px;
+  background: #17231eea;
+  border: 1px solid #bcc8b443;
+  border-radius: 7px;
+  box-shadow: 0 30px 90px #0009;
+  text-align: center;
+}
+.pause-card h2 {
+  font-size: 2.6rem;
+  letter-spacing: -0.06em;
+  margin: 7px 0 14px;
+}
+.pause-card p {
+  color: #c3cebe;
+  line-height: 1.6;
+  font-size: 0.87rem;
+}
+.pause-card .ui-button {
+  width: 100%;
+  margin-top: 12px;
+}
+.death {
+  background: #1b120ee0;
+}
+.death h2 {
+  color: #e5a181;
+}
+.pause-card .small {
+  margin-top: 15px;
+}

@@ -1,0 +1,21 @@
+---
+name: game-direction
+description: Decided horror style, difficulty, day length and animal models of the game
+keywords: [horror, difficulty, balance, day length, wolves, models, procedural-animals]
+source: project owner, answers of 2026-12-30
+updated: 2026-12-30
+---
+
+### Rule / Fact
+- Fear comes from violent attacks: packs strike often, with strong hit effects, loud sounds and sudden charges. Slow stalking dread and an unkillable monster were offered and not chosen.
+- Difficulty is "tense but fair": limited sprint stamina, a visible warning before every attack, a small first raid, a guaranteed spear near camp. "Harsh" and "relaxed" were not chosen.
+- One day lasts 10 minutes: 6 of daylight and 4 of night. Old saves are converted and keep their day number.
+- Animals come from the MIT library procedural-animals, pinned to one commit.
+
+### Why
+The owner found the earlier version not scary, unrealistic and unbalanced.
+
+### How to apply
+- Keep every enemy blow announced by a wind-up that can be dodged.
+- After a change of reach, speed, damage or health, simulate fights with `tests/unit/fighter.ts` at several dodge chances. A careful player should survive, a passive one should not.
+- The library draws with GLSL, which WebGPURenderer ignores. `src/render/actors/animal-coat/` replaces its materials with TSL. Check that folder after each update of the library or three.js.

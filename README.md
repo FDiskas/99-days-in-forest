@@ -1,0 +1,75 @@
+# 99 dienos miške
+
+Naršyklinis 3D išgyvenimo žaidimas. Atsitiktinis baigtinis miškas, 10 minučių paros (6 min. dienos, 4 min. nakties), dinamiška laužo teritorija, ištekliai, tobulinami įrankiai, sėklos, plėšrūnai ir naktiniai laukinių žmonių užpuolimai. Po 99 dienų galima tęsti. Vienas išsaugojimas, mirtis jį panaikina, o rekordas išlieka. Galima žaisti vienam arba su draugais (iki 4 žaidėjų).
+
+## Paleidimas Windows
+
+```powershell
+bun install
+bun run dev
+```
+
+Atidarykite http://127.0.0.1:5180. Nereikia serverio paskyros ar API rakto. Po puslapio perkrovimo galima tęsti iš vieno dabartinio išsaugojimo.
+
+### Valdymas
+
+- W A S D – judėti; Shift – bėgti. Bėgimas eikvoja ištvermę: visiškai išsekęs veikėjas kurį laiką gali tik eiti.
+- Pelė – dairytis ir kirsti / durti; palaikius mygtuką kartojama kas 0,5 s.
+- E – paimti daiktą, atidaryti skrynią, paimti radinį arba įdėti kuro į laužą.
+- Q – papildyti arba užkurti laužą, F – sodinti sėklą. G – išmesti pasirinktą daiktą. K – grafikos kokybė (Auto / Greita / Aukšta).
+- 1, 2, 3 – kirvis, ietis, maišas. R – pasirinkti kitą kuro vienetą. Pelės ratukas keičia įrankį arba maišo pasirinkimą.
+- C – kamera; P / Esc – pauzė.
+- Užgesusį laužą užkuria bet kuris kuras: malka, anglis, degalai ar sėkla. R parenka kurą, Q jį sunaudoja.
+
+### Žaidimas su draugais
+
+- Vienas žaidėjas spaudžia „Kurti kambarį“ arba, jau žaisdamas, „Pauzė“ → „Pakviesti draugų“. Kambario kodą (6 ženklai) arba nuorodą jis perduoda draugams.
+- Draugai meniu įrašo kodą ir spaudžia „Prisijungti“. Visų žaidimo versija turi būti ta pati.
+- Miškas, laužas ir dienos bendri. Maišas – kiekvieno savas. Skrynioje rastas įrankio patobulinimas tenka visai komandai. Draugų sužeisti negalima.
+- Gaujos ir užpuolikų būriai didėja pagal žaidėjų skaičių.
+- Netekęs sveikatos žaidėjas parkrenta. Draugas per 60 s gali jį pakelti: prieik ir spausk E. Nepakeltas žaidėjas grįžta auštant, jei dega laužas. Žaidimas baigiasi, kai niekas nebestovi.
+- Bendras žaidimas per pauzę nesustoja. Pasaulis veikia šeimininko naršyklėje ir išsaugomas tik pas jį: kai šeimininkas išeina, žaidimas baigiasi visiems.
+- Naršyklės jungiasi tiesiogiai (WebRTC). Kambario kodui rasti naudojamas viešas nemokamas PeerJS serveris. Žaidėjai mato vienas kito IP adresą, kaip ir kitose tiesioginėse jungtyse. Kai kurie griežti įmonių ar mobilieji tinklai tokį ryšį blokuoja.
+
+### Kova ir naktis
+
+- Kiekvienas priešas prieš smūgį užsimoja. Atšok atgal arba smok pirmas: smūgis per užsimojimą nutraukia vilko ar žmogaus ataką. Meškos sustabdyti negalima.
+- Pirma ietis visada guli skrynioje 34–44 m nuo laužo. Kryptį parodo žinutė žaidimo pradžioje.
+- Naktį vilkų gaujos medžioja kas 38–62 s, dieną rečiau. Gyvūnai nedrįsta įeiti į laužo šviesą, bet laukiniai žmonės ugnies nebijo.
+- Nuo 3 dienos naktimis ateina pavieniai laukiniai žmonės, kas 5 dieną – būrys: pradžioje 2, vėliau iki 6.
+- Kuro laikas: sėkla 20 s, malka 1 min., anglis 2 min., degalai 5 min. Laužas telpa ne daugiau kaip 3 paroms.
+- Senas 2 minučių parų išsaugojimas perskaičiuojamas: dienos numeris, paros metas ir įranga išlieka.
+
+## Technologijos
+
+Three.js 0.188.0 (WebGPURenderer), @dimforge/rapier3d-compat 0.21.0, PeerJS 1.5.5, Vite 8.4.6 ir TypeScript 6.0.3. Visos versijos užfiksuotos bun.lock. TypeScript 7.1.2 buvo patikrinta, bet šio projekto ESLint integracija jos dar nepalaiko, todėl pasirinkta 6.0.3.
+
+Vaizdą piešia WebGPU. Visos vaizdo plokštės programos (shaders) parašytos TSL kalba, nes GLSL čia neveikia. Laužas yra tikra skysčio simuliacija vaizdo plokštėje: 64×96×64 langelių tinkle skaičiuojamas oro greitis, slėgis, karštis ir dūmai, o liepsna piešiama spinduliais per tūrį. Metodas paimtas iš three.js pavyzdžio [webgpu_volume_fire](https://threejs.org/examples/webgpu_volume_fire.html) (MIT). Naršyklėse be WebGPU žaidimas veikia per WebGL 2, o liepsnos tūrį formuoja triukšmas, ne simuliacija. Reikia vaizdo plokštės: be jos žaidimas rodo tik kelis kadrus per sekundę.
+
+Vilkus ir meškas kuria [procedural-animals](https://github.com/majidmanzarpour/threejs-procedural-animals) (MIT, užfiksuotas konkretus commit). Laukinių žmonių ir veikėjo kūnai, kailiai, kaukolės ir judesiai yra šio projekto procedūrinis kodas.
+
+Žaidimo fizika naudoja Rapier charakterio valdiklį, reljefo trimesh ir medžių bei skrynių koliderius. Variklis ir simuliacija atskirti. Pasaulis atkuriamas iš seed; localStorage saugomi tik būsenos pokyčiai, veikėjas ir priešai.
+
+Bendrame žaidime simuliacija vyksta tik šeimininko naršyklėje. Ji 15 kartų per sekundę siunčia būseną, o svečiai siunčia savo padėtį ir veiksmus. Tinklo kodas yra src/net.
+
+Garsai yra originalūs procedūriškai sugeneruoti WAV mėginiai public/audio, ne lauko įrašai ar muzika. Juos galima atkurti vykdant bun run samples. Laužas, staugimas, urzgimas, puolimas ir priešo žingsniai poziciniai; miško fonas, širdies plakimas ir veikėjo garsai – nekryptiniai. Kai priešas medžioja, miškas nutyla.
+
+## Testai ir build
+
+```powershell
+bun run typecheck
+bun run lint
+bun run test
+bun run build
+$env:PLAYWRIGHT_CHANNEL='chrome'
+$env:PLAYWRIGHT_GPU='1'
+bun run e2e
+```
+
+Be PLAYWRIGHT_GPU testai tikrina WebGL 2 atsarginį kelią be vaizdo plokštės. Tai lėta, todėl ilgiausias scenarijus gali viršyti laiko ribą. Du skirtukai toje pačioje naršyklėje gali žaisti be interneto: /?test=1&net=tabs (tik testiniame build).
+
+Naršyklės testai kuria atskirą testinį build (dist-test) ir preview serverį 5197 prievade, kad nepertrauktų dev serverio. Jeigu Chrome nėra įdiegta, galima įsidiegti Playwright Chromium komandą bunx playwright install chromium ir nepateikti PLAYWRIGHT_CHANNEL.
+
+## GitHub Pages
+
+GitHub Pages darbo eiga yra .github/workflows/pages.yml. Produkciniai failai dist kataloge. Įkėlus projektą į savo GitHub saugyklą, Settings → Pages → Source pasirinkti GitHub Actions. Šiame darbe nuotolinė saugykla nekuriama, kodas nestumiamas, svetainė nepaskelbiama.

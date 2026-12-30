@@ -1,0 +1,174 @@
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { createState } from "../../src/domain/rules";
+import type { Player, State } from "../../src/domain/types";
+const TAB_NETWORK_PAGE = "/?test=1&net=tabs";
+/** Daylight, a burning fire and no hunts, so that only the players act. */
+function quietCamp() {
+  const state = createState(18321);
+  Object.assign(state, { elapsed: 150, fuel: 900, nextHuntAt: 1e6 });
+  state.enemies = [];
+  return state;
+}
+async function openMenu(context: BrowserContext, errors: string[]) {
+  const page = await context.newPage();
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await page.goto(TAB_NETWORK_PAGE);
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 60000 });
+  return page;
+}
+async function hostGame(context: BrowserContext, errors: string[]) {
+  await context.addInitScript((save: State) => {
+    if (!sessionStorage.getItem("prepared"))
+      localStorage.setItem("forest99:save:v1", JSON.stringify(save));
+    sessionStorage.setItem("prepared", "1");
+  }, quietCamp());
+  const host = await openMenu(context, errors);
+  await host.locator("#player-name").fill("Jonas");
+  await host.locator("#continue-game").click();
+  await expect(host.locator("#hud")).toBeVisible({ timeout: 30000 });
+  await host.keyboard.press("KeyP");
+  await host.locator("#invite").click();
+  await expect(host.locator("#room-code")).toHaveText(/^[A-Z0-9]{6}$/);
+  const code = await host.locator("#room-code").innerText();
+  await host.locator("#resume").click();
+  return { host, code };
+}
+async function joinGame(guest: Page, { name, code }: Record<string, string>) {
+  await guest.locator("#player-name").fill(name!);
+  await guest.locator("#room-code-input").fill(code!.toLowerCase());
+  await guest.locator("#join-room").click();
+}
+const stateOf = (page: Page) =>
+  page.evaluate(() => window.__forestTest.testState()!);
+/** The body of the only guest, as the host knows it. */
+const guestOnHost = async (host: Page) => (await stateOf(host)).companions[0]!;
+const changeGuest = (host: Page, change: Partial<Player>) =>
+  host.evaluate(
+    (fields) =>
+      void Object.assign(
+        window.__forestTest.testSim()!.state.companions[0]!,
+        fields,
+      ),
+    change,
+  );
+test("two players share one forest, help each other and lose together", async ({
+  context,
+}) => {
+  test.setTimeout(180000);
+  const errors: string[] = [];
+  const { host, code } = await hostGame(context, errors);
+  const guest = await openMenu(context, errors);
+  await joinGame(guest, { name: "Ona", code });
+  await expect(guest.locator("#hud")).toBeVisible({ timeout: 60000 });
+  await expect(guest.locator("#team")).toContainText("Jonas");
+  await expect(host.locator("#team")).toContainText("Ona");
+  expect((await stateOf(guest)).seed).toBe((await stateOf(host)).seed);
+
+  await test.step("the guest walks and the host sees it", async () => {
+    const before = (await guestOnHost(host)).position;
+    await guest.keyboard.down("KeyW");
+    await expect
+      .poll(
+        async () => {
+          const { position } = await guestOnHost(host);
+          return Math.hypot(position.x - before.x, position.z - before.z);
+        },
+        { timeout: 15000 },
+      )
+      .toBeGreaterThan(1);
+    await guest.keyboard.up("KeyW");
+  });
+
+  await test.step("the guest takes a log and feeds the shared fire", async () => {
+    await host.evaluate(() =>
+      window.__forestTest.testSim()!.state.drops.push({
+        id: "D900",
+        kind: "log",
+        position: { x: 20, z: 0 },
+      }),
+    );
+    await guest.evaluate(() =>
+      window.__forestTest.testPose({ x: 20, z: 1.5 }, Math.PI),
+    );
+    await expect(guest.locator("#target")).toContainText("Malka");
+    await guest.keyboard.press("KeyE");
+    await expect(guest.locator("#bag-count")).toHaveText("1 / 5");
+    expect((await stateOf(host)).player.inventory).toEqual([]);
+    const { fuel } = await stateOf(host);
+    await guest.evaluate(() =>
+      window.__forestTest.testPose({ x: 0, z: 3 }, Math.PI),
+    );
+    await guest.keyboard.press("KeyQ");
+    await expect(guest.locator("#bag-count")).toHaveText("0 / 5");
+    expect((await stateOf(host)).fuel).toBeGreaterThan(fuel);
+  });
+
+  await test.step("the guest falls and the host helps with E", async () => {
+    await host.evaluate(() =>
+      window.__forestTest.testPose({ x: 0, z: 5 }, Math.PI),
+    );
+    await expect
+      .poll(async () => (await guestOnHost(host)).position.z)
+      .toBeCloseTo(3, 0);
+    await changeGuest(host, { hp: 0 });
+    await expect(guest.locator("#fallen-title")).toHaveText("Tu parkritai");
+    await expect(host.locator("#target")).toContainText("Padėti atsikelti");
+    await host.screenshot({ path: "test-results/coop-friend-down.png" });
+    await guest.screenshot({ path: "test-results/coop-fallen.png" });
+    await host.keyboard.press("KeyE");
+    await expect(host.locator("#fallen-title")).toHaveText("Keli: Ona");
+    await expect
+      .poll(async () => (await guestOnHost(host)).condition, {
+        timeout: 15000,
+      })
+      .toBe("up");
+    await expect(guest.locator("#fallen")).toBeHidden();
+  });
+
+  await test.step("the world goes on while the host reads the menu", async () => {
+    await host.keyboard.press("KeyP");
+    await expect(host.locator("#pause-kicker")).toContainText("NESUSTOJA");
+    const { elapsed } = await stateOf(host);
+    await expect
+      .poll(async () => (await stateOf(guest)).elapsed)
+      .toBeGreaterThan(elapsed + 0.5);
+    await host.locator("#resume").click();
+  });
+
+  await test.step("the game ends for both when nobody stands", async () => {
+    await host.evaluate(() => {
+      const { state } = window.__forestTest.testSim()!;
+      state.player.hp = state.companions[0]!.hp = 0;
+    });
+    await expect(host.locator("#death-menu")).toBeVisible();
+    await expect(guest.locator("#death-menu")).toBeVisible();
+  });
+  expect(errors).toEqual([]);
+});
+test("a guest keeps the own save and hears when the host leaves", async ({
+  context,
+}) => {
+  test.setTimeout(120000);
+  const errors: string[] = [];
+  const { host, code } = await hostGame(context, errors);
+  const guest = await openMenu(context, errors);
+  await joinGame(guest, { name: "Ona", code: "ZZZZZZ" });
+  await expect(guest.locator("#party-status")).toContainText("nėra", {
+    timeout: 10000,
+  });
+  await joinGame(guest, { name: "Ona", code });
+  await expect(guest.locator("#hud")).toBeVisible({ timeout: 60000 });
+  await host.keyboard.press("KeyP");
+  await host.locator("#save-exit").click();
+  await expect(guest.locator("#menu")).toBeVisible({ timeout: 15000 });
+  await expect(guest.locator("#party-status")).toContainText("Šeimininkas");
+  const save = await guest.evaluate(
+    () => JSON.parse(localStorage.getItem("forest99:save:v1")!) as State,
+  );
+  expect(save.player.name).toBe("Jonas");
+  expect(save.companions.map(({ name }) => name)).toEqual(["Ona"]);
+  expect(errors).toEqual([]);
+});

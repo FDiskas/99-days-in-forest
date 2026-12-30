@@ -1,0 +1,136 @@
+@font-face {
+  font-family: ForestUI;
+  src: local("Segoe UI");
+  font-display: swap;
+}
+:root {
+  font-family: ForestUI, "Segoe UI", system-ui, sans-serif;
+  color: #eee9d9;
+  background: #152019;
+  --ivory: #eee9d9;
+  --muted: #a9b5a8;
+  --gold: #ebb65e;
+  --line: #b8c5ac30;
+  --panel: #17211ce8;
+  --green: #99be8a;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#game {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+#game {
+  position: relative;
+  isolation: isolate;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  user-select: none;
+  text-shadow: 0 2px 6px #000b;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  color: inherit;
+}
+button:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+button:hover:not(:disabled) {
+  filter: brightness(1.13);
+}
+[hidden] {
+  display: none !important;
+}
+.eyebrow {
+  font-size: 0.68rem;
+  letter-spacing: 0.22em;
+  font-weight: 750;
+  color: var(--gold);
+  margin: 0 0 7px;
+}
+.small {
+  color: var(--muted);
+  font-size: 0.71rem;
+  margin: 5px 0;
+  letter-spacing: 0.035em;
+}
+.icon {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+}
+.icon svg {
+  width: 100%;
+  height: 100%;
+  stroke: currentColor;
+  fill: currentColor;
+}
+.health {
+  color: #d67668;
+}
+.fire {
+  color: var(--gold);
+}
+svg {
+  stroke: currentColor;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ui-button {
+  display: block;
+  min-height: 44px;
+  background: #1a261fe8;
+  border: 1px solid #c0cdb54d;
+  color: var(--ivory);
+  padding: 10px 20px;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  font-size: 0.84rem;
+  border-radius: 4px;
+  box-shadow: 0 6px 20px #0002;
+}
+.ui-button.primary {
+  background: #d9a64e;
+  color: #1b2017;
+  border-color: #efc37a;
+}
+.ui-button.compact {
+  font-size: 0.7rem;
+  min-height: 36px;
+  padding: 8px 11px;
+}
+.loading {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: grid;
+  place-items: center;
+  background: #111b17;
+  color: #e3c18a;
+  font-size: 1.2rem;
+  letter-spacing: 0.16em;
+}
