@@ -48,6 +48,8 @@ Vaizdą piešia WebGPU. Visos vaizdo plokštės programos (shaders) parašytos T
 
 Vilkus ir meškas kuria [procedural-animals](https://github.com/majidmanzarpour/threejs-procedural-animals) (MIT, užfiksuotas konkretus commit). Laukinių žmonių ir veikėjo kūnai, kailiai, kaukolės ir judesiai yra šio projekto procedūrinis kodas.
 
+Medžius augina [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT) iš patch bloko [tree-generator](https://patch.gg/patch/tree-generator); kodas yra src/vendor/ez-tree. Pušies, eglės ir beržo nustatymai (aukštis, šakų kampai, lapų kiekis ir spalva) yra src/render/tree-species.ts. Vėjas perrašytas TSL kalba (src/render/tree-materials.ts). Pasodinta sėkla auga matomai: apie 0,9 m daigas, po paros apie 3 m, po 2 parų apie 7 m, po 3 parų – 13 m pušis, kurią galima kirsti.
+
 Žaidimo fizika naudoja Rapier charakterio valdiklį, reljefo trimesh ir medžių bei skrynių koliderius. Variklis ir simuliacija atskirti. Pasaulis atkuriamas iš seed; localStorage saugomi tik būsenos pokyčiai, veikėjas ir priešai.
 
 Bendrame žaidime simuliacija vyksta tik šeimininko naršyklėje. Ji 15 kartų per sekundę siunčia būseną, o svečiai siunčia savo padėtį ir veiksmus. Tinklo kodas yra src/net.

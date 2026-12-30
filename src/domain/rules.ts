@@ -9,15 +9,17 @@ import {
   MAX_HP,
   MAX_STAMINA,
   NO_PLANT_RADIUS,
+  PLANT_GROWTH_SECONDS,
   RESOURCE_NAMES,
   SPEAR_DAMAGE,
   TOOL_NAMES,
 } from "./constants";
-import { radius } from "./math";
+import { clamp, radius } from "./math";
 import type {
   EnemyKind,
   Level,
   Loot,
+  Plant,
   Player,
   ResourceKind,
   State,
@@ -34,6 +36,9 @@ export const safeAt = (p: Vec2, fuel: number) =>
   fuel > 0 && radius(p) <= fireRadius(fuel);
 export const canPlant = (p: Vec2, fuel: number) =>
   radius(p) > NO_PLANT_RADIUS && !safeAt(p, fuel);
+/** 0 for a seed that was just planted, 1 for a full-grown tree. */
+export const growthOf = ({ plantedAt }: Plant, elapsed: number) =>
+  clamp((elapsed - plantedAt) / PLANT_GROWTH_SECONDS, 0, 1);
 export const capacity = (level: Level) => BAG_CAPACITY[level];
 export const canPickup = ({ inventory, bag }: Player) =>
   inventory.length < capacity(bag);

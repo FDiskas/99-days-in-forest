@@ -222,7 +222,6 @@ export class PropsView {
     string,
     { group: THREE.Group; lid: THREE.Group; loot?: THREE.Group }
   >();
-  private plants = new Map<string, THREE.Mesh>();
   constructor(
     private scene: THREE.Scene,
     private sim: Simulation,
@@ -283,20 +282,6 @@ export class PropsView {
         model.group.remove(model.loot);
         model.loot = undefined;
       }
-    }
-    for (const plant of this.sim.state.plants) {
-      if (!this.plants.has(plant.id)) {
-        const sapling = mesh(
-          new THREE.ConeGeometry(0.28, 0.65, 7),
-          forestMaterial({ color: "#80ac53", roughness: 1 }),
-        );
-        this.locate(sapling, plant.position);
-        sapling.position.y += 0.32;
-        this.scene.add(sapling);
-        this.plants.set(plant.id, sapling);
-      }
-      this.plants.get(plant.id)!.visible =
-        this.sim.state.elapsed - plant.plantedAt < 360;
     }
   }
 }

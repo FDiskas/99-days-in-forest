@@ -4,6 +4,13 @@ export const NIGHT_SECONDS = DAY_SECONDS - DAYLIGHT_SECONDS;
 export const WORLD_RADIUS = 420;
 export const NO_PLANT_RADIUS = 12;
 export const PLANT_GROWTH_SECONDS = 3 * DAY_SECONDS;
+/** What a planted seed becomes. */
+export const PLANTED_TREE = {
+  kind: "pine",
+  scale: 1,
+  large: false,
+  hp: 45,
+} as const;
 export const MAX_HP = 100;
 export const FIRE_HEALING_PER_SECOND = 0.35;
 export const PLAYER_SPEED = 4.4;

@@ -1,1 +1,1 @@
-- [project/](project/INDEX.md) — game direction, multiplayer, rendering and sound decisions. tags: horror, balance, difficulty, day length, models, multiplayer, webgpu, fire, audio
+- [project/](project/INDEX.md) — game direction, multiplayer, rendering, trees and sound decisions. tags: trees, planting, horror, balance, difficulty, day length, models, multiplayer, webgpu, fire, audio

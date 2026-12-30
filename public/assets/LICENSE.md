@@ -8,7 +8,12 @@ Textures and the axe model: Poly Haven, CC0 (https://polyhaven.com/license).
 - https://polyhaven.com/a/fern_02 (leaf color and alpha only)
 - https://polyhaven.com/a/wooden_axe_02 (1K glTF)
 
-Tree placement, tree geometry, terrain, and simulation are procedural and original.
+Tree placement, terrain, and simulation are procedural and original.
+
+Tree geometry and leaf textures (pine-leaves.png, aspen-leaves.png): ez-tree by
+Dan Greenheck (MIT), https://github.com/dgreenheck/ez-tree, taken from the patch
+block https://patch.gg/patch/tree-generator. License text: src/vendor/ez-tree/LICENSE
+and below.
 
 - https://polyhaven.com/a/forest_leaves_02
 - https://polyhaven.com/a/rock_04
@@ -42,6 +47,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+ez-tree: MIT License, Copyright (c) 2024 Daniel Greenheck, with the same terms as above.
 
 Wild people, the player's body, hands and skull masks are original and procedural.
 

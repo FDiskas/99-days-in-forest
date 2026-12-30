@@ -4,10 +4,10 @@ Tested in headless Chrome on one computer with an RTX 4080 SUPER. No other devic
 
 ## Results
 - `bun run typecheck`, `bun run lint`, `bun run build` passed.
-- `bun run test`: 95 tests, 499 assertions passed.
-- Browser scenarios with WebGPU: 10 of 10 passed, without page or shader errors.
-- Browser scenarios without a graphics card (WebGL 2 in software): 8 of 9 passed in an earlier version. The long survival scenario failed, because the page needed more than 30 s to load again. This was not repeated after the changes of sound, wheel and spectator camera.
-- Production build: 25 MB, main script 5.98 MB raw (about 2.18 MB gzip). The Vite large-chunk warning remains.
+- `bun run test`: 115 tests, 587 assertions passed.
+- Browser scenarios with WebGPU: 11 of 11 passed, without page or shader errors.
+- Browser scenarios without a graphics card (WebGL 2 in software): 8 of 9 passed in an earlier version. The long survival scenario failed, because the page needed more than 30 s to load again. This was not repeated after the changes of sound, wheel and spectator camera. With the new trees only planting and all ages of planted trees were checked this way, without errors.
+- Production build: 25 MB, main script 6.14 MB raw (about 2.21 MB gzip). The Vite large-chunk warning remains.
 
 ## Browser scenarios
 1. A wolf, a bear and a wild human each charge, hurt the player and are hurt by real mouse clicks (3 scenarios).
@@ -18,6 +18,7 @@ Tested in headless Chrome on one computer with an RTX 4080 SUPER. No other devic
 6. Two players: join by code, walk, take a log, feed the shared fire, fall, revive with E, menu without a pause, common end.
 7. A guest keeps the own save and is told when the host leaves.
 8. The mouse wheel changes the tool once for each notch. Sideways and tiny movements change nothing.
+9. A seed planted with F is seen at every age, becomes a tree after 3 days and is felled with the mouse.
 
 Scenarios 6 and 7 connect two tabs without the internet.
 
@@ -57,6 +58,20 @@ Frame times without the 60 Hz limit, 2560×1440, high quality, 240 frames each. 
 - WebGL 2 on the same card also runs at 16.7 ms.
 - Without a graphics card a frame takes about 260 ms (360 ms before). That is not playable.
 - The worst case is heavy for weak graphics cards. The K key selects the fast mode. No weak card was tested.
+
+### New trees
+Forest by day at 1600×900 without the 60 Hz limit, 300 frames each, before and after the trees of ez-tree:
+
+| View | Triangles before / after | Median before / after | p95 before / after |
+|---|---|---|---|
+| Dense forest | 765k / 1102k | 2.9 / 3.1 ms | 3.8 / 4.1 ms |
+| Dense forest, camera up | 470k / 1156k | 3.4 / 3.5 ms | 4.4 / 4.6 ms |
+| Clearing | 446k / 652k | 3.0 / 3.1 ms | 3.8 / 3.9 ms |
+| Edge of the dense forest | 411k / 600k | 2.9 / 2.9 ms | 3.8 / 3.7 ms |
+
+- The longest frame while the first seed is planted was 18 ms, at 60 Hz.
+- The other tables on this page were measured with the old trees.
+- A weak graphics card has more work than before. None was tested.
 
 ## Balance, simulated
 A scripted player with perfect aim fought 24 times per case. Real players will do worse.

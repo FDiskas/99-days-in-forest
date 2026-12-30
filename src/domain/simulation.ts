@@ -4,7 +4,7 @@ import {
   MAX_FUEL,
   MAX_HP,
   MAX_STAMINA,
-  PLANT_GROWTH_SECONDS,
+  PLANTED_TREE,
   PLAYER_SPEED,
   RUN_SPEED,
   SPRINT_COST_PER_SECOND,
@@ -35,6 +35,7 @@ import {
   createState,
   dayFrom,
   fireRadius,
+  growthOf,
   isNight,
   lootName,
   takeItem,
@@ -65,6 +66,7 @@ import type {
   GameEvent,
   GeneratedWorld,
   Loot,
+  Plant,
   Player,
   Resource,
   State,
@@ -133,6 +135,10 @@ export class Simulation {
   }
   treeAlive(tree: Tree) {
     return (this.state.treeHp[tree.id] ?? tree.hp) > 0;
+  }
+  /** A plant stands until the tree that it became is felled. */
+  plantAlive({ id }: Plant) {
+    return (this.state.treeHp[id] ?? PLANTED_TREE.hp) > 0;
   }
   /** Tells something to everyone. */
   emit(message: string, tone: GameEvent["tone"] = "info") {
@@ -243,16 +249,13 @@ export class Simulation {
   private growPlants() {
     for (const plant of this.state.plants) {
       if (
-        this.state.elapsed - plant.plantedAt >= PLANT_GROWTH_SECONDS &&
+        growthOf(plant, this.state.elapsed) === 1 &&
         !this.grown.has(plant.id)
       ) {
         const tree: Tree = {
           id: plant.id,
           position: plant.position,
-          kind: "pine",
-          scale: 1,
-          large: false,
-          hp: 45,
+          ...PLANTED_TREE,
         };
         this.grown.add(plant.id);
         this.world.trees.push(tree);

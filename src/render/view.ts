@@ -112,6 +112,7 @@ export class GameView {
     this.clock += dt;
     this.adjustQuality(dt);
     this.characters.moveCompanions(dt);
+    this.forest.blow(this.clock);
     const carrier = this.carrier(frame);
     this.atmosphere.update(elapsed, carrier.position);
     this.view.update(

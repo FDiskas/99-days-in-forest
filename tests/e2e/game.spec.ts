@@ -1,6 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import { AUDIO_FILES } from "../../src/audio/sound-files";
-import { DAYLIGHT_SECONDS } from "../../src/domain/constants";
+import {
+  DAYLIGHT_SECONDS,
+  PLANT_GROWTH_SECONDS,
+} from "../../src/domain/constants";
 import { spawnEnemy } from "../../src/domain/enemies";
 import { createState } from "../../src/domain/rules";
 import type { EnemyKind, State } from "../../src/domain/types";
@@ -86,6 +89,51 @@ test("the wheel changes the tool once for each notch", async ({ page }) => {
   expect(await slot()).toBe(2);
   await page.mouse.wheel(0, -100);
   await expect.poll(slot).toBe(1);
+});
+test("a planted seed grows in sight for three days and can be felled", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const errors = collectErrors(page);
+  const state = createState(18321);
+  Object.assign(state, { elapsed: 60, nextHuntAt: 1e9 });
+  Object.assign(state.player, {
+    position: { x: 25, z: 20 },
+    yaw: 1,
+    axe: 3,
+    inventory: ["seed"],
+  });
+  await continueFrom(page, state);
+  await page.keyboard.press("KeyF");
+  const plants = () =>
+    page.evaluate(() => window.__forestTest.testState()!.plants);
+  await expect.poll(async () => (await plants()).length).toBe(1);
+  const [plant] = await plants();
+  const { x, z } = plant!.position;
+  await page.evaluate(
+    ([x, z]) => window.__forestTest.testPose({ x: x!, z: z! }, 1),
+    [x - Math.sin(1) * 2.4, z - Math.cos(1) * 2.4],
+  );
+  for (const part of [0, 0.33, 0.66, 1]) {
+    await page.evaluate(
+      (elapsed) => (window.__forestTest.testSim()!.state.elapsed = elapsed),
+      plant!.plantedAt + part * PLANT_GROWTH_SECONDS,
+    );
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `test-results/plant-${part * 100}.png` });
+  }
+  const treeHp = () =>
+    page.evaluate(
+      (id) => window.__forestTest.testState()!.treeHp[id],
+      plant!.id,
+    );
+  await page.mouse.move(400, 300);
+  await page.mouse.down();
+  await expect.poll(treeHp, { timeout: 20000 }).toBe(0);
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "test-results/plant-felled.png" });
+  expect(errors).toEqual([]);
 });
 test("sprinting drains stamina and rest restores it", async ({ page }) => {
   test.setTimeout(90000);
