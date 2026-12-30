@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { RUN_SPEED } from "../domain/constants";
 import { heightAt } from "../domain/math";
 import type { Simulation } from "../domain/simulation";
+import type { Vec2 } from "../domain/types";
 const EYE_HEIGHT = 1.66;
 /** A fallen player looks up from the ground. */
 const FALLEN_EYE_HEIGHT = 0.42;
@@ -12,7 +13,13 @@ const SPRINT_FOV = 79;
 const SHAKE_DECAY = 1.9;
 const REDUCED_MOTION_FACTOR = 0.2;
 const { lerp } = THREE.MathUtils;
-export type CameraFrame = { groundY: number; speed: number; dt: number };
+export type CameraFrame = {
+  /** The feet that carry the camera: the own ones or those of a watched friend. */
+  position: Vec2;
+  groundY: number;
+  speed: number;
+  dt: number;
+};
 /** Follows the player's head and passes on the weight of every blow. */
 export class PlayerCamera {
   readonly camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.08, 250);
@@ -33,7 +40,7 @@ export class PlayerCamera {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
   }
-  update({ groundY, speed, dt }: CameraFrame, viewDistance: number) {
+  update({ position, groundY, speed, dt }: CameraFrame, viewDistance: number) {
     this.time += dt;
     this.stride += speed * dt * 1.75;
     this.trauma = Math.max(0, this.trauma - SHAKE_DECAY * dt);
@@ -45,9 +52,9 @@ export class PlayerCamera {
     const eyeHeight = lerp(EYE_HEIGHT, FALLEN_EYE_HEIGHT, this.fall);
     const bob = Math.min(1, speed / RUN_SPEED) * this.motionScale;
     const eye = new THREE.Vector3(
-      player.position.x,
+      position.x,
       groundY + eyeHeight - Math.abs(Math.sin(this.stride)) * 0.07 * bob,
-      player.position.z,
+      position.z,
     );
     const gaze = new THREE.Vector3(
       Math.sin(player.yaw) * Math.cos(player.pitch),

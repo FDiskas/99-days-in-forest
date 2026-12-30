@@ -4,11 +4,12 @@ import {
   RETURN_HP,
   REVIVE_SECONDS,
 } from "./domain/constants";
-import { distance } from "./domain/math";
-import { MAX_PLAYERS, playerById, standingPlayers } from "./domain/players";
+import { distance, screenBearing } from "./domain/math";
+import { isUp, MAX_PLAYERS, playerById, watchedFriend } from "./domain/players";
 import type { Player, State } from "./domain/types";
 import { MAX_NAME_LENGTH } from "./net/protocol";
 import { cleanRoomCode, isRoomCode } from "./net/room-code";
+import { ICONS } from "./ui";
 export type PartyHandlers = {
   createRoom: (name: string) => void;
   joinRoom: (name: string, code: string) => void;
@@ -34,6 +35,7 @@ const PAUSE_PANEL = `
     <div id="room-info" hidden><p class="small">KAMBARIO KODAS</p><strong id="room-code"></strong><button class="ui-button compact" id="copy-link">Kopijuoti nuorodą</button></div>
     <p id="room-status" class="party-status" role="status"></p>
   </div>`;
+const RESCUE_PANEL = `<div id="rescue" class="rescue" hidden></div>`;
 const HUD_PANELS = `
   <div id="team" class="team" hidden></div>
   <div id="fallen" class="fallen" hidden><strong id="fallen-title"></strong><p id="fallen-text"></p><div class="meter"><div id="fallen-bar"></div></div></div>`;
@@ -51,6 +53,7 @@ export class PartyUI {
       .insertAdjacentHTML("afterend", MENU_PANEL);
     el("save-exit").insertAdjacentHTML("beforebegin", PAUSE_PANEL);
     el("hud").insertAdjacentHTML("beforeend", HUD_PANELS);
+    el("compass").insertAdjacentHTML("beforeend", RESCUE_PANEL);
     const nameInput = el<HTMLInputElement>("player-name");
     const codeInput = el<HTMLInputElement>("room-code-input");
     nameInput.value = name;
@@ -86,7 +89,19 @@ export class PartyUI {
   }
   update(state: State) {
     this.updateTeam(state);
+    this.updateRescue(state);
     this.updateFallen(state);
+  }
+  /** Leads to every fallen friend, just like the compass above leads to the fire. */
+  private updateRescue({ player, companions }: State) {
+    const fallen = companions.filter(
+      ({ isConnected, condition }) => isConnected && condition === "down",
+    );
+    const rows = isUp(player)
+      ? fallen.map((friend) => rescueRow(friend, player))
+      : [];
+    el("rescue").hidden = !rows.length;
+    el("rescue").replaceChildren(...rows);
   }
   private updateTeam({ player, companions }: State) {
     const friends = companions.filter((companion) => companion.isConnected);
@@ -137,7 +152,7 @@ function fallenNotice(player: Player, state: State): Notice {
   if (player.condition === "out")
     return {
       title: "Lauki aušros",
-      text: `Grįši auštant su ${RETURN_HP} sveikatos, jei degs laužas. Stebi: ${standingPlayers(state)[0]?.name ?? "–"}.`,
+      text: `Grįši auštant su ${RETURN_HP} sveikatos, jei degs laužas. Stebi: ${watchedFriend(state)?.name ?? "–"}.`,
       share: 0,
     };
   const helper = player.helperId && playerById(state, player.helperId);
@@ -148,23 +163,42 @@ function fallenNotice(player: Player, state: State): Notice {
     share: player.downTime / DOWN_SECONDS,
   };
 }
-const CONDITIONS = { up: "", down: "PARKRITO", out: "laukia aušros" } as const;
-function teamRow(friend: Player, { position }: Player) {
+const metresTo = (friend: Player, { position }: Player) =>
+  Math.round(distance(friend.position, position)) + " m";
+/** Points where the player has to turn: up is straight ahead. */
+function arrowTo(friend: Player, { position, yaw }: Player) {
+  const arrow = document.createElement("i");
+  arrow.className = "friend-arrow";
+  arrow.innerHTML = ICONS.compass;
+  arrow.style.transform = `rotate(${screenBearing(position, friend.position, yaw)}rad)`;
+  return arrow;
+}
+function rescueRow(friend: Player, player: Player) {
+  const row = document.createElement("div");
+  row.className = "rescue-row";
+  const text = document.createElement("span");
+  text.textContent = `✚ ${friend.name} · ${metresTo(friend, player)} · ${Math.ceil(friend.downTime)} s`;
+  row.append(arrowTo(friend, player), text);
+  return row;
+}
+function placeOf(friend: Player, player: Player) {
+  const place = document.createElement("small");
+  if (friend.condition === "out") place.textContent = "laukia aušros";
+  else place.append(metresTo(friend, player), arrowTo(friend, player));
+  return place;
+}
+function teamRow(friend: Player, player: Player) {
   const row = document.createElement("div");
   row.className = "team-member " + friend.condition;
   const name = document.createElement("span");
   name.textContent = friend.name;
-  const place = document.createElement("small");
-  place.textContent =
-    CONDITIONS[friend.condition] ||
-    Math.round(distance(friend.position, position)) + " m";
   const meter = document.createElement("div");
   meter.className = "meter";
   const health = document.createElement("div");
   health.className = "health-bar";
   health.style.width = (friend.hp / MAX_HP) * 100 + "%";
   meter.append(health);
-  row.append(name, place, meter);
+  row.append(name, placeOf(friend, player), meter);
   return row;
 }
 function note(text: string) {

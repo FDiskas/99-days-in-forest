@@ -1,6 +1,6 @@
 import { BackgroundTicker } from "./background-ticker";
 import { perform, refTo, type Action } from "./domain/actions";
-import { standingPlayers } from "./domain/players";
+import { watchedFriend } from "./domain/players";
 import { combatDamage } from "./domain/rules";
 import { Simulation } from "./domain/simulation";
 import {
@@ -477,7 +477,7 @@ export class Game {
   /** A player who is out sees the forest over the shoulder of a friend. */
   private watchFriend(sim: Simulation) {
     this.speed = 0;
-    const [friend] = standingPlayers(sim.state);
+    const friend = watchedFriend(sim.state);
     if (friend) sim.move({ ...friend.position });
   }
   /** The rules can move the player, for example to the fire at dawn. */

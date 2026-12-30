@@ -43,4 +43,19 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-Wild people, the player's body, hands, skull masks and all sounds are original and procedural.
+Wild people, the player's body, hands and skull masks are original and procedural.
+
+# Sound credits
+
+Cut from recordings by these authors. The file names have the form that Pixabay
+gives to downloads (https://pixabay.com/service/license-summary/).
+- fire.mp3: prem_adhikary, "Warm camp fire high quality" (176816)
+- day.mp3, night.mp3: freesound_community, "Canadian forest ambiance" (19410)
+- heart.mp3: freesound_community, "Heartbeat with deep breaths" (55210)
+- howl.mp3: Dragon-Studio, "Wolf howl 2" (359870)
+- snarl-*.mp3: freesound_community, "Very angry dog" (101287)
+- growl-*.mp3: ScottishPerson, "Dog barking and growling 03" (367318)
+- breath-*.mp3: RibhavAgrawal, "Heavy breathing sound effect type 02" (294195)
+- whoosh.mp3: Dragon-Studio, "Whoosh effect" (382717)
+
+All WAV files are original and procedural.

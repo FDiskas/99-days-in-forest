@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { LOOPS, SHOTS } from "../../src/audio/sound-bank";
+import { AUDIO_FILES } from "../../src/audio/sound-files";
 import { DAYLIGHT_SECONDS } from "../../src/domain/constants";
 import { spawnEnemy } from "../../src/domain/enemies";
 import { createState } from "../../src/domain/rules";
@@ -70,6 +70,23 @@ for (const kind of ["wolf", "bear", "human"] as const)
     await page.mouse.up();
     expect(errors).toEqual([]);
   });
+test("the wheel changes the tool once for each notch", async ({ page }) => {
+  test.setTimeout(90000);
+  const state = createState(18321);
+  state.nextHuntAt = 9999;
+  await continueFrom(page, state);
+  const slot = async () => (await playerOf(page)).slot;
+  await page.mouse.move(400, 300);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(slot).toBe(2);
+  await page.waitForTimeout(200);
+  await page.mouse.wheel(100, 0);
+  await page.mouse.wheel(0, 4);
+  await page.waitForTimeout(200);
+  expect(await slot()).toBe(2);
+  await page.mouse.wheel(0, -100);
+  await expect.poll(slot).toBe(1);
+});
 test("sprinting drains stamina and rest restores it", async ({ page }) => {
   test.setTimeout(90000);
   const state = createState(18321);
@@ -127,7 +144,7 @@ test("browser survival loop, keyboard, camera, wood, fire, save, resume", async 
   await expect(page.locator("#day")).toHaveText("1");
   await expect
     .poll(() => audioFiles.size, { timeout: 15000 })
-    .toBe(LOOPS.length + SHOTS.length);
+    .toBe(AUDIO_FILES.length);
   await expect(page.locator("#fuel")).toHaveText("UŽGESĘS");
   const initialPose = await page.evaluate(
     () => window.__forestTest.testState()!.player,
@@ -385,11 +402,13 @@ test("full bag recovery and visible chest contents through keyboard controls", a
   });
   console.log("Frame stats: " + JSON.stringify(frameStats));
 });
+/** Length of whoosh.mp3. No other sound is this long. */
+const WHOOSH_SECONDS = 0.45;
 test("ordinary entry point captures pointer and swings with real mouse", async ({
   page,
 }) => {
   test.setTimeout(90000);
-  await page.addInitScript(() => {
+  await page.addInitScript((whooshSeconds) => {
     const original = AudioBufferSourceNode.prototype.start;
     Object.defineProperty(window, "__swings", { value: 0, writable: true });
     AudioBufferSourceNode.prototype.start = function (
@@ -397,7 +416,7 @@ test("ordinary entry point captures pointer and swings with real mouse", async (
     ) {
       if (
         this.buffer?.duration &&
-        Math.abs(this.buffer.duration - 0.26) < 0.015
+        Math.abs(this.buffer.duration - whooshSeconds) < 0.03
       )
         Reflect.set(
           window,
@@ -406,7 +425,7 @@ test("ordinary entry point captures pointer and swings with real mouse", async (
         );
       return original.apply(this, args);
     };
-  });
+  }, WHOOSH_SECONDS);
   await page.goto("/");
   await expect(page.locator("#loading")).toBeHidden({ timeout: 60000 });
   await page.locator("#new-game").click();

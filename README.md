@@ -17,7 +17,7 @@ Atidarykite http://127.0.0.1:5180. Nereikia serverio paskyros ar API rakto. Po p
 - Pelė – dairytis ir kirsti / durti; palaikius mygtuką kartojama kas 0,5 s.
 - E – paimti daiktą, atidaryti skrynią, paimti radinį arba įdėti kuro į laužą.
 - Q – papildyti arba užkurti laužą, F – sodinti sėklą. G – išmesti pasirinktą daiktą. K – grafikos kokybė (Auto / Greita / Aukšta).
-- 1, 2, 3 – kirvis, ietis, maišas. R – pasirinkti kitą kuro vienetą. Pelės ratukas keičia įrankį arba maišo pasirinkimą.
+- 1, 2, 3 – kirvis, ietis, maišas. R – pasirinkti kitą kuro vienetą. Pelės ratukas keičia įrankį arba maišo pasirinkimą: vienas piršto judesys – vienas žingsnis. Greitai sukant vaizdą ratukas neveikia, kad ginklas nepasikeistų netyčia.
 - C – kamera; P / Esc – pauzė.
 - Užgesusį laužą užkuria bet kuris kuras: malka, anglis, degalai ar sėkla. R parenka kurą, Q jį sunaudoja.
 
@@ -27,7 +27,7 @@ Atidarykite http://127.0.0.1:5180. Nereikia serverio paskyros ar API rakto. Po p
 - Draugai meniu įrašo kodą ir spaudžia „Prisijungti“. Visų žaidimo versija turi būti ta pati.
 - Miškas, laužas ir dienos bendri. Maišas – kiekvieno savas. Skrynioje rastas įrankio patobulinimas tenka visai komandai. Draugų sužeisti negalima.
 - Gaujos ir užpuolikų būriai didėja pagal žaidėjų skaičių.
-- Netekęs sveikatos žaidėjas parkrenta. Draugas per 60 s gali jį pakelti: prieik ir spausk E. Nepakeltas žaidėjas grįžta auštant, jei dega laužas. Žaidimas baigiasi, kai niekas nebestovi.
+- Netekęs sveikatos žaidėjas parkrenta. Draugas per 60 s gali jį pakelti: prieik ir spausk E. Kryptį, atstumą ir likusį laiką rodo raudona rodyklė po kompasu, o parkritusiojo vardas matomas ir pro medžius. Nepakeltas žaidėjas grįžta auštant, jei dega laužas. Žaidimas baigiasi, kai niekas nebestovi.
 - Bendras žaidimas per pauzę nesustoja. Pasaulis veikia šeimininko naršyklėje ir išsaugomas tik pas jį: kai šeimininkas išeina, žaidimas baigiasi visiems.
 - Naršyklės jungiasi tiesiogiai (WebRTC). Kambario kodui rasti naudojamas viešas nemokamas PeerJS serveris. Žaidėjai mato vienas kito IP adresą, kaip ir kitose tiesioginėse jungtyse. Kai kurie griežti įmonių ar mobilieji tinklai tokį ryšį blokuoja.
 
@@ -52,7 +52,7 @@ Vilkus ir meškas kuria [procedural-animals](https://github.com/majidmanzarpour/
 
 Bendrame žaidime simuliacija vyksta tik šeimininko naršyklėje. Ji 15 kartų per sekundę siunčia būseną, o svečiai siunčia savo padėtį ir veiksmus. Tinklo kodas yra src/net.
 
-Garsai yra originalūs procedūriškai sugeneruoti WAV mėginiai public/audio, ne lauko įrašai ar muzika. Juos galima atkurti vykdant bun run samples. Laužas, staugimas, urzgimas, puolimas ir priešo žingsniai poziciniai; miško fonas, širdies plakimas ir veikėjo garsai – nekryptiniai. Kai priešas medžioja, miškas nutyla.
+Laužo, miško, staugimo, urzgimo, kvėpavimo, širdies ir mosto garsai iškirpti iš įrašų, kurių originalai yra audio-sources (šaltiniai – audio-sources/CREDITS.md). Iškirpti iš naujo: bun run recordings (reikia ffmpeg). Kiti garsai – žingsniai, meškos, žmonės, smūgiai – yra originalūs ir procedūriniai: bun run samples. Failų sąrašas yra src/audio/sound-files.ts. Laužas, staugimas, urzgimas, puolimas ir priešo žingsniai poziciniai; miško fonas, širdies plakimas ir veikėjo garsai – nekryptiniai. Kai priešas medžioja, miškas nutyla.
 
 ## Testai ir build
 

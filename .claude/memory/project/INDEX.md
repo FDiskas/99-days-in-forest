@@ -1,2 +1,3 @@
 - [game-direction](game-direction.md) — violent-attack horror, tense-but-fair, 10-minute days, procedural animals. tags: horror, balance, models
 - [multiplayer-and-webgpu](multiplayer-and-webgpu.md) — P2P co-op rules, WebGPU/TSL rendering, simulated fire, freeze traps. tags: multiplayer, peerjs, webgpu, tsl, fire
+- [sound](sound.md) — recordings in audio-sources, cutting script, ruled-out sources. tags: audio, mp3, footsteps, envato

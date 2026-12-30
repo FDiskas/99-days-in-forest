@@ -116,6 +116,13 @@ test("two players share one forest, help each other and lose together", async ({
     await changeGuest(host, { hp: 0 });
     await expect(guest.locator("#fallen-title")).toHaveText("Tu parkritai");
     await expect(host.locator("#target")).toContainText("Padėti atsikelti");
+    await expect(host.locator("#rescue")).toContainText("Ona · 2 m");
+    await expect(guest.locator("#rescue")).toBeHidden();
+    // The host looks at the friend, so the arrow points straight up.
+    await expect(host.locator("#rescue .friend-arrow")).toHaveCSS(
+      "transform",
+      /matrix\((1|0\.99)/,
+    );
     await host.screenshot({ path: "test-results/coop-friend-down.png" });
     await guest.screenshot({ path: "test-results/coop-fallen.png" });
     await host.keyboard.press("KeyE");
@@ -126,6 +133,7 @@ test("two players share one forest, help each other and lose together", async ({
       })
       .toBe("up");
     await expect(guest.locator("#fallen")).toBeHidden();
+    await expect(host.locator("#rescue")).toBeHidden();
   });
 
   await test.step("the world goes on while the host reads the menu", async () => {

@@ -12,7 +12,8 @@
     "e2e": "bun scripts/e2e.ts",
     "format": "prettier --write src tests scripts",
     "lint": "eslint src tests scripts",
-    "samples": "bun scripts/create-samples.ts"
+    "samples": "bun scripts/create-samples.ts",
+    "recordings": "bun scripts/cut-recordings.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

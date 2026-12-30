@@ -2,6 +2,7 @@ import { clamp } from "./domain/math";
 import type { Simulation } from "./domain/simulation";
 import type { Vec2 } from "./domain/types";
 import { isTestPage } from "./test-mode";
+import { WheelSteps } from "./wheel-steps";
 export type InputHandlers = {
   getSim: () => Simulation | null;
   playing: () => boolean;
@@ -20,6 +21,7 @@ export class Input {
   held = false;
   private canvas: HTMLCanvasElement | null = null;
   private hadLock = false;
+  private readonly wheel = new WheelSteps();
   constructor(private handlers: InputHandlers) {
     window.addEventListener("keydown", (event) => {
       const sim = handlers.getSim();
@@ -73,6 +75,7 @@ export class Input {
         document.pointerLockElement !== this.canvas
       )
         return;
+      this.wheel.trackMouse(event);
       sim.state.player.yaw -= event.movementX * 0.00235;
       sim.state.player.pitch = clamp(
         sim.state.player.pitch - event.movementY * 0.00235,
@@ -109,16 +112,14 @@ export class Input {
         if (!this.handlers.playing()) return;
         event.preventDefault();
         const sim = this.handlers.getSim();
-        if (!sim) return;
+        const step = this.wheel.take(event);
+        if (!sim || !step) return;
         const p = sim.state.player;
         if (p.slot === 3 && p.inventory.length)
           this.handlers.select(
-            (p.selected + (event.deltaY > 0 ? 1 : -1) + p.inventory.length) %
-              p.inventory.length,
+            (p.selected + step + p.inventory.length) % p.inventory.length,
           );
-        else
-          p.slot = (((p.slot + (event.deltaY > 0 ? 0 : 1)) % 3) + 1) as
-            1 | 2 | 3;
+        else p.slot = (((p.slot + step + 2) % 3) + 1) as 1 | 2 | 3;
       },
       { passive: false },
     );

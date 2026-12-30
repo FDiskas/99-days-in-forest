@@ -84,13 +84,11 @@ export class CharactersView {
       if (isMissing && this.isNear(enemy)) void this.appear(enemy);
     }
     this.player.sync(player);
-    this.syncCompanions(frame);
+    this.poseCompanions(frame);
   }
-  private syncCompanions({ dt, camera }: ActorFrame) {
-    const { companions } = this.sim.state;
-    const present = new Map(
-      companions.filter((c) => c.isConnected).map((c) => [c.id, c]),
-    );
+  /** Moves the friends. It runs before the camera, which can ride along with one. */
+  moveCompanions(dt: number) {
+    const present = this.presentCompanions();
     for (const [id, body] of this.companions)
       if (!present.has(id)) {
         body.dispose();
@@ -101,8 +99,22 @@ export class CharactersView {
         this.companions.get(id) ?? new CompanionBody(companion, this.ground);
       this.companions.set(id, body);
       if (!body.object.parent) this.scene.add(body.object);
-      body.sync(companion, { dt, camera });
+      body.follow(companion, dt);
     }
+  }
+  /** Where the body of a friend is drawn. */
+  companionPlace(id: string) {
+    return this.companions.get(id)?.object.position;
+  }
+  private presentCompanions() {
+    const { companions } = this.sim.state;
+    return new Map(
+      companions.filter((c) => c.isConnected).map((c) => [c.id, c]),
+    );
+  }
+  private poseCompanions({ dt, camera }: ActorFrame) {
+    for (const [id, companion] of this.presentCompanions())
+      this.companions.get(id)?.sync(companion, { dt, camera });
   }
   react(cue: EnemyCue) {
     this.actors.get(cue.enemyId)?.react(cue);

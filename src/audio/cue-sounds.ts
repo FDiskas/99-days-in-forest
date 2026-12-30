@@ -35,7 +35,7 @@ export function soundsFor(cue: EnemyCue): Shot[] {
       return [
         enemyKind === "human" || enemyKind === "bear"
           ? at({ ...throat.charge, reach: HOWL_REACH })
-          : at({ name: "howl", volume: 1, reach: HOWL_REACH }),
+          : at({ name: "howl", volume: 1, reach: HOWL_REACH, echo: true }),
       ];
     case "charge":
       return [at(throat.charge)];

@@ -44,14 +44,16 @@ const TWILIGHT = mood(["#5a4338", "#2b2c3a", "#d9703a"], {
   fogNear: 5,
   fogFar: 95,
 });
-const NIGHT = mood(["#0b1218", "#04070c", "#7f9cc4"], {
-  lightIntensity: 0.42,
-  fillIntensity: 0.24,
+const NIGHT = mood(["#121d29", "#070c15", "#9db8dc"], {
+  lightIntensity: 1.5,
+  fillIntensity: 0.5,
   fogNear: 2,
   fogFar: NIGHT_VISIBILITY,
 });
 const SUN_OFFSET = new THREE.Vector3(-38, 50, 25);
 const MOON_OFFSET = new THREE.Vector3(40, 44, -34);
+/** From the player to the moon, so that the moon in the sky matches its shadows. */
+export const MOON_DIRECTION = MOON_OFFSET.clone().normalize();
 const FOG_CURVE = 1.7;
 const createFogUniforms = () => ({
   color: uniform(DAY.sky.clone()),

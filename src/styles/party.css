@@ -109,6 +109,49 @@
 .team-member small {
   color: var(--muted);
 }
+.friend-arrow {
+  display: inline-flex;
+  width: 13px;
+  height: 13px;
+  margin-left: 6px;
+  color: #e8bc78;
+  vertical-align: -2px;
+}
+.friend-arrow svg {
+  width: 100%;
+  height: 100%;
+}
+.team-member.down .friend-arrow,
+.rescue .friend-arrow {
+  color: #ff9d80;
+}
+.rescue {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+}
+/* Leaves room for the warning about a predator. */
+#hud:has(#danger:not([hidden])) .rescue {
+  margin-top: 48px;
+}
+.rescue-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 13px;
+  font-size: 0.8rem;
+  font-weight: 750;
+  color: #ffd9cc;
+  background: #3a1712d9;
+  border: 1px solid #ff9d8088;
+  border-radius: 3px;
+}
+.rescue .friend-arrow {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
 .team-member .meter {
   grid-column: 1 / -1;
   height: 4px;

@@ -8,7 +8,7 @@ import {
 } from "../../src/domain/constants";
 import { spawnEnemy, updateEnemy } from "../../src/domain/enemies";
 import { distance } from "../../src/domain/math";
-import { preyFor } from "../../src/domain/players";
+import { preyFor, watchedFriend } from "../../src/domain/players";
 import { createPlayer, createState } from "../../src/domain/rules";
 import { Simulation } from "../../src/domain/simulation";
 import {
@@ -223,5 +223,17 @@ describe("saves", () => {
     expect(loaded.companions.map((c) => c.isConnected)).toEqual([false]);
     expect(loaded.player.condition).toBe("up");
     expect(loaded.player.hp).toBe(REVIVED_HP);
+  });
+});
+describe("watching a friend", () => {
+  test("only a player who is out watches a standing friend", () => {
+    const { state, host, friend } = team();
+    expect(watchedFriend(state)).toBeUndefined();
+    host.condition = "down";
+    expect(watchedFriend(state)).toBeUndefined();
+    host.condition = "out";
+    expect(watchedFriend(state)).toBe(friend);
+    friend.condition = "down";
+    expect(watchedFriend(state)).toBeUndefined();
   });
 });

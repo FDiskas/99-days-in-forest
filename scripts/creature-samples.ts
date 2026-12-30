@@ -6,30 +6,9 @@ const throat = (scale: number) => [
   { hz: 1350 * scale, q: 3.5, gain: 0.5 },
   { hz: 2600 * scale, q: 3, gain: 0.28 },
 ];
-const howlVoice = (seed: number, pitch: number, seconds: number) =>
-  speak({
-    seconds,
-    seed,
-    pitch: curve(
-      [0, pitch * 0.62],
-      [0.14, pitch],
-      [0.6, pitch * 1.04],
-      [0.85, pitch * 0.86],
-      [1, pitch * 0.6],
-    ),
-    loudness: curve([0, 0], [0.12, 0.8], [0.55, 1], [0.85, 0.5], [1, 0]),
-    breath: 0.1,
-    roughness: 0.08,
-    flutterHz: 5.5,
-    formants: [
-      { hz: pitch, q: 5, gain: 1.2 },
-      { hz: pitch * 2, q: 5, gain: 0.45 },
-      { hz: 1150, q: 4, gain: 0.18 },
-    ],
-  });
-/** Every one-shot sound of the game except footsteps. All of them are synthesized. */
+/** The one-shot sounds that no recording covers. All of them are synthesized. */
 export const creatureSamples = {
-  growl: () =>
+  mutter: () =>
     speak({
       seconds: 2.1,
       seed: 301,
@@ -40,23 +19,6 @@ export const creatureSamples = {
       flutterHz: 27,
       formants: throat(0.85),
     }),
-  snarl: () =>
-    speak({
-      seconds: 0.95,
-      seed: 302,
-      pitch: curve([0, 95], [0.3, 185], [0.7, 150], [1, 80]),
-      loudness: curve([0, 0], [0.08, 1], [0.6, 0.9], [1, 0]),
-      breath: 0.45,
-      roughness: 0.75,
-      flutterHz: 36,
-      formants: throat(1.25),
-    }),
-  howl: () =>
-    mix(
-      { at: 0, samples: howlVoice(303, 410, 4.2) },
-      { at: 1.1, samples: howlVoice(304, 345, 4) },
-      { at: 1.9, samples: howlVoice(305, 520, 3.1) },
-    ),
   roar: () =>
     speak({
       seconds: 2,
@@ -156,27 +118,6 @@ export const creatureSamples = {
         { hz: 560, q: 5, gain: 1 },
         { hz: 1050, q: 5, gain: 0.7 },
         { hz: 2450, q: 5, gain: 0.25 },
-      ],
-    }),
-  breath: () =>
-    speak({
-      seconds: 1.5,
-      seed: 314,
-      pitch: curve([0, 90], [1, 80]),
-      loudness: curve(
-        [0, 0],
-        [0.2, 0.55],
-        [0.4, 0],
-        [0.48, 0],
-        [0.62, 1],
-        [1, 0],
-      ),
-      breath: 0.97,
-      roughness: 0.1,
-      flutterHz: 9,
-      formants: [
-        { hz: 780, q: 1.8, gain: 1 },
-        { hz: 1900, q: 2.2, gain: 0.6 },
       ],
     }),
   twig: () =>

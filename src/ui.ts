@@ -10,7 +10,7 @@ import { screenBearing, headingLabel, radius } from "./domain/math";
 import type { Simulation } from "./domain/simulation";
 import { lootName } from "./domain/rules";
 import type { ResourceKind, Target } from "./domain/types";
-const ICONS = {
+export const ICONS = {
   axe: '<svg viewBox="0 0 32 32"><path d="M7 27 23 7" stroke-width="4"/><path d="m18 4 9 2 3 6-7 5-7-6z" fill="currentColor"/></svg>',
   spear:
     '<svg viewBox="0 0 32 32"><path d="M6 28 24 8" stroke-width="3"/><path d="m19 5 10-3-3 10-5 2z" fill="currentColor"/></svg>',
@@ -123,7 +123,7 @@ export class UI {
    <div id="hud" hidden>
     <div id="vignette"></div><div id="hurt"></div>
     <div class="top-left"><p class="eyebrow">IŠGYVENIMAS</p><div class="day-row"><span id="day">1</span><div><strong>DIENA</strong><small id="phase">Diena</small></div></div><div class="daytrack"><span id="day-progress"></span><i></i></div><p class="small" id="day-time">0:00</p></div>
-    <div class="compass"><div class="compass-heading"><span class="compass-icon" id="compass-arrow">${ICONS.compass}</span><span id="camp-distance">LAUŽAS · 5 m</span></div><div id="compass-label">N · E · S · W</div></div>
+    <div class="compass" id="compass"><div class="compass-heading"><span class="compass-icon" id="compass-arrow">${ICONS.compass}</span><span id="camp-distance">LAUŽAS · 5 m</span></div><div id="compass-label">N · E · S · W</div></div>
     <div class="top-right"><button class="ui-button compact" id="audio-toggle" aria-label="Įjungti arba išjungti garsą">Garsas</button><button class="ui-button compact" id="pause" aria-label="Pauzė">Pauzė · P</button><button class="ui-button compact" id="quality" title="K - keisti grafikos kokybe">Grafika: Auto</button><div id="fps"></div></div>
     <div id="danger" hidden>PLĖŠRŪNAS UŽUODŽIA TAVE</div><div class="crosshair"><i></i><i></i></div><div id="target" class="target"></div><div id="loot-preview" class="loot-preview" hidden></div>
     <div class="messages" id="messages" aria-live="polite"></div>

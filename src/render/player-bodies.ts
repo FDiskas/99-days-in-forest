@@ -9,12 +9,12 @@ import { createHumanRig, PLAYER_OUTFIT, type Outfit } from "./actors/human-rig";
 import { ToolSet } from "./held-tool";
 import { forestMaterial } from "./materials";
 import { NameTag } from "./name-tag";
+import { SmoothFollow } from "./smooth-follow";
 const SWING_SECONDS = 0.45;
 const COLLAPSE_SECONDS = 0.6;
-const POSITION_SMOOTHING = 14;
 const TURN_SMOOTHING = 12;
-/** A friend who moved further than this in one frame came back at dawn. */
-const TELEPORT_DISTANCE = 6;
+/** Tilts a tool out of the bent forearm until it stands upright. */
+const GRIP_TILT = 1.35;
 /** Friends wear other coats, so that everyone can tell who is who. */
 const COMPANION_OUTFITS: Outfit[] = ["#7a3b2e", "#31506b", "#8a6a2c"].map(
   (coat) => ({ ...PLAYER_OUTFIT, coat, sleeves: coat }),
@@ -31,8 +31,9 @@ class Survivor {
   constructor(outfit: Outfit) {
     this.rig = createHumanRig(outfit);
     this.motion = new HumanMotion(this.rig, 0);
-    this.tools.axe.rotation.set(1.35, 0, 0);
-    this.tools.spear.rotation.set(1.35, 0, 0);
+    // Half a turn around the handle points the blade away from the face.
+    this.tools.axe.rotation.set(GRIP_TILT, Math.PI, 0);
+    this.tools.spear.rotation.set(GRIP_TILT, 0, 0);
     this.tools.sack.position.y = -0.4;
     this.rig.grip.add(this.tools.group);
     this.rig.joints.chest.add(backpack());
@@ -87,7 +88,7 @@ export class CompanionBody {
   private readonly body: Survivor;
   private readonly tag: NameTag;
   readonly object: THREE.Object3D;
-  private speed = 0;
+  private readonly path: SmoothFollow;
   private collapse = 0;
   constructor(
     { id, name, position, yaw }: Player,
@@ -96,7 +97,7 @@ export class CompanionBody {
     const outfit = Number(id.slice(1)) % COMPANION_OUTFITS.length;
     this.body = new Survivor(COMPANION_OUTFITS[outfit]!);
     this.object = this.body.object;
-    this.object.position.set(position.x, 0, position.z);
+    this.path = new SmoothFollow(position);
     this.object.rotation.y = yaw;
     this.tag = new NameTag(name);
     this.object.add(this.tag.object);
@@ -106,25 +107,22 @@ export class CompanionBody {
   }
   sync(player: Player, { dt, camera }: { dt: number; camera: THREE.Camera }) {
     this.object.visible = player.condition !== "out";
-    this.follow(player, dt);
     const isDown = player.condition === "down";
     const fall = (isDown ? dt : -dt) / COLLAPSE_SECONDS;
     this.collapse = clamp(this.collapse + fall, 0, 1);
-    this.body.sync(player, { speed: this.speed, collapse: this.collapse, dt });
+    this.body.sync(player, {
+      speed: this.path.speed,
+      collapse: this.collapse,
+      dt,
+    });
     this.tag.sync(player, camera.position.distanceTo(this.object.position));
   }
-  private follow({ position: goal, yaw }: Player, dt: number) {
+  /** Moves the body. A camera that follows it must read the position after this. */
+  follow({ position: goal, yaw }: Player, dt: number) {
     const { position, rotation } = this.object;
-    const gap = Math.hypot(goal.x - position.x, goal.z - position.z);
-    const blend =
-      gap > TELEPORT_DISTANCE ? 1 : 1 - Math.exp(-POSITION_SMOOTHING * dt);
-    position.x += (goal.x - position.x) * blend;
-    position.z += (goal.z - position.z) * blend;
-    position.y = this.ground(position.x, position.z);
-    if (dt > 0) {
-      const speed = gap > TELEPORT_DISTANCE ? 0 : (gap * blend) / dt;
-      this.speed += (speed - this.speed) * Math.min(1, dt * 10);
-    }
+    this.path.update(goal, dt);
+    const { x, z } = this.path.position;
+    position.set(x, this.ground(x, z), z);
     rotation.y +=
       angleDelta(yaw, rotation.y) * (1 - Math.exp(-TURN_SMOOTHING * dt));
   }

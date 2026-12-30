@@ -4,19 +4,20 @@ Tested in headless Chrome on one computer with an RTX 4080 SUPER. No other devic
 
 ## Results
 - `bun run typecheck`, `bun run lint`, `bun run build` passed.
-- `bun run test`: 74 tests, 342 assertions passed.
-- Browser scenarios with WebGPU: 9 of 9 passed, without page or shader errors. An earlier run repeated each of them twice: 18 of 18.
-- Browser scenarios without a graphics card (WebGL 2 in software): 8 of 9 passed. The long survival scenario fails, because the page needs more than 30 s to load again.
-- Production build: 27 MB, main script 5.98 MB raw (about 2.18 MB gzip). The Vite large-chunk warning remains.
+- `bun run test`: 95 tests, 499 assertions passed.
+- Browser scenarios with WebGPU: 10 of 10 passed, without page or shader errors.
+- Browser scenarios without a graphics card (WebGL 2 in software): 8 of 9 passed in an earlier version. The long survival scenario failed, because the page needed more than 30 s to load again. This was not repeated after the changes of sound, wheel and spectator camera.
+- Production build: 25 MB, main script 5.98 MB raw (about 2.18 MB gzip). The Vite large-chunk warning remains.
 
 ## Browser scenarios
 1. A wolf, a bear and a wild human each charge, hurt the player and are hurt by real mouse clicks (3 scenarios).
 2. Sprinting drains stamina and rest restores it.
-3. New game, movement, both cameras, axe swing, tree felling, pickup, fire, pause, reload, continue and night. All 16 sound files load.
+3. New game, movement, both cameras, axe swing, tree felling, pickup, fire, pause, reload, continue and night. Every sound file loads.
 4. Full bag, fuel selection, chest loot, upgrade and the three quality modes.
 5. The ordinary entry page with real pointer lock and a held mouse button.
 6. Two players: join by code, walk, take a log, feed the shared fire, fall, revive with E, menu without a pause, common end.
 7. A guest keeps the own save and is told when the host leaves.
+8. The mouse wheel changes the tool once for each notch. Sideways and tiny movements change nothing.
 
 Scenarios 6 and 7 connect two tabs without the internet.
 
@@ -30,6 +31,15 @@ Two separate browser profiles on one computer, connected through the public Peer
 | Host tab in the background for 12 s | the world went on for 12.0 s |
 | Host tab is killed | the guest is told after 10.4 s |
 | Longest frame of the host when a friend appears | 258 ms, once per friend |
+
+Camera of a player who is out and watches a running friend, two tabs, 2.5 s at 60 frames per second:
+
+| Camera speed (the friend runs 7.4 m/s) | Mean | Standard deviation |
+|---|---|---|
+| Host watches a simulated 20 Hz friend, before the change | 7.42 m/s | 10.51 m/s |
+| The same, after the change | 7.41 m/s | 0.39 m/s |
+| Host watches a guest | 7.36 m/s | 0.46 m/s |
+| Guest watches the host | 7.47 m/s | 1.10 m/s |
 
 Two different networks, three or four real players and slow connections were not tested.
 
@@ -62,7 +72,29 @@ A scripted player with perfect aim fought 24 times per case. Real players will d
 With a fire that never goes out, a player who never fights died on day 3 in 3 of 3 worlds. A player who fights with the axe survived to day 12 in 3 of 3 worlds.
 
 ## Sound
-Signal measured in the game during 7 s: −32.9 dB RMS in a quiet night and −12.4 to −17.8 dB RMS in fights, with peaks up to −0.9 dBFS. The master volume was lowered from 0.80 to 0.72 after this measurement. Nobody has listened to the mix.
+Signal measured in the game after the limiter during 8 s, with the recordings:
+
+| Scene | RMS | Peak |
+|---|---|---|
+| Quiet day at the camp | −33.8 dB | −13.0 dBFS |
+| Quiet night at the camp | −31.3 dB | −13.7 dBFS |
+| Sprint by day | −26.4 dB | −8.1 dBFS |
+| Fight with 3 wolves | −12.4 dB | −1.1 dBFS |
+| Fight with a bear and 2 humans | −13.5 dB | −2.0 dBFS |
+
+The parts of the recordings were chosen by spectrogram and level. Nobody has listened to the mix.
+
+## Moonlight
+Mean brightness (0–255) of the middle of a 1280×720 picture in the same world, 2 minutes after sunset:
+
+| Scene | Before | With the moon |
+|---|---|---|
+| Forest, no fire | 9.2 | 21.2 |
+| Camp, fire is out, away from the moon | 8.6 | 20.6 |
+| Camp with a fire | 24.2 | 34.9 |
+| Day, for comparison | 64.1 | 64.1 |
+
+The moon was checked with WebGPU and with WebGL 2 in software. The distance of view at night is still 46 m. The frame times above were not measured again without the 60 Hz limit.
 
 ## Limits
 - No complete 99-day playthrough by a person.

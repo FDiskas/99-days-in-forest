@@ -1,10 +1,17 @@
 import * as THREE from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { Fn, float, mix, positionLocal, uniform, vec2, vec3 } from "three/tsl";
-import type { Atmosphere } from "./atmosphere";
+import { MOON_DIRECTION, type Atmosphere } from "./atmosphere";
 import { daylight } from "./materials";
 import { beforeToneMapping } from "./tone";
 type Vec2Node = Node<"vec2">;
+/** Radians. About six times the real moon, so that it is easy to find between the trees. */
+const MOON_RADIUS = 0.03;
+const MOON_EDGE = 0.04;
+const MOON_COLOR = vec3(0.86, 0.89, 0.92);
+const HALO_COLOR = vec3(0.42, 0.55, 0.75);
+const MOON_RIGHT = new THREE.Vector3(0, 1, 0).cross(MOON_DIRECTION).normalize();
+const MOON_UP = MOON_DIRECTION.clone().cross(MOON_RIGHT);
 const hash = /*@__PURE__*/ Fn(([p]: [Vec2Node]) =>
   p.dot(vec2(127.1, 311.7)).sin().mul(43758.5453).fract(),
 );
@@ -19,9 +26,39 @@ const noise = /*@__PURE__*/ Fn(([p]: [Vec2Node]) => {
     u.y,
   );
 });
+/** Adds the moon with dark seas and a soft halo to the colour of the sky behind it. */
+const withMoon = /*@__PURE__*/ Fn(
+  ([sky, direction, strength]: [Node<"vec3">, Node<"vec3">, Node<"float">]) => {
+    const radii = direction
+      .sub(uniform(MOON_DIRECTION))
+      .length()
+      .div(MOON_RADIUS)
+      .toVar();
+    const face = vec2(
+      direction.dot(uniform(MOON_RIGHT)),
+      direction.dot(uniform(MOON_UP)),
+    ).div(MOON_RADIUS);
+    const seas = noise(face.mul(1.7).add(7.3))
+      .mul(0.7)
+      .add(noise(face.mul(4.5).add(2.1)).mul(0.3))
+      .smoothstep(float(0.42), float(0.7));
+    const surface = MOON_COLOR.mul(seas.mul(0.32).oneMinus());
+    const disc = radii
+      .smoothstep(float(1 - MOON_EDGE), float(1 + MOON_EDGE))
+      .oneMinus();
+    const halo = radii
+      .mul(-0.55)
+      .exp()
+      .mul(0.45)
+      .add(radii.mul(-0.12).exp().mul(0.1));
+    const glowing = sky.add(HALO_COLOR.mul(halo).mul(strength));
+    return mix(glowing, surface, disc.mul(strength));
+  },
+);
 export class SkyView {
   private readonly horizon = uniform(new THREE.Color("#b5cad8"));
   private readonly zenith = uniform(new THREE.Color("#7198be"));
+  private readonly moonlight = uniform(0);
   private readonly mesh: THREE.Mesh;
   constructor(scene: THREE.Scene) {
     const material = new MeshBasicNodeMaterial({
@@ -49,12 +86,14 @@ export class SkyView {
         .mul(height.smoothstep(float(0.03), float(0.4)))
         .mul(daylight)
         .mul(0.7);
-      return beforeToneMapping(mix(gradient, vec3(0.72, 0.75, 0.75), cover));
+      const clouded = mix(gradient, vec3(0.72, 0.75, 0.75), cover);
+      return beforeToneMapping(withMoon(clouded, direction, this.moonlight));
     })();
   }
-  update(position: THREE.Vector3, { sky, zenith }: Atmosphere) {
+  update(position: THREE.Vector3, { sky, zenith, darkness }: Atmosphere) {
     this.mesh.position.copy(position);
     this.horizon.value.copy(sky);
     this.zenith.value.copy(zenith);
+    this.moonlight.value = darkness;
   }
 }

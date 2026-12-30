@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { distance, heightAt } from "../domain/math";
+import { watchedFriend } from "../domain/players";
 import type { Simulation } from "../domain/simulation";
 import type { Cue } from "../domain/types";
 import { Atmosphere } from "./atmosphere";
@@ -110,8 +111,13 @@ export class GameView {
     const { camera } = this.view;
     this.clock += dt;
     this.adjustQuality(dt);
-    this.atmosphere.update(elapsed, player.position);
-    this.view.update(frame, this.atmosphere.viewDistance + 2);
+    this.characters.moveCompanions(dt);
+    const carrier = this.carrier(frame);
+    this.atmosphere.update(elapsed, carrier.position);
+    this.view.update(
+      { ...carrier, speed, dt },
+      this.atmosphere.viewDistance + 2,
+    );
     this.sky.update(camera.position, this.atmosphere);
     if (this.clock >= this.nextSync) {
       this.forest.sync();
@@ -137,6 +143,18 @@ export class GameView {
         SHADOW_INTERVAL[this.device.isSoftware ? "software" : "hardware"];
     }
     this.composer.render();
+  }
+  /**
+   * Who carries the camera. A watched friend must be taken from the drawn body:
+   * the position in the world jumps with every network message.
+   */
+  private carrier({ groundY }: ViewFrame) {
+    const { state } = this.sim;
+    const friend = watchedFriend(state);
+    const place = friend && this.characters.companionPlace(friend.id);
+    return place
+      ? { position: place, groundY: place.y }
+      : { position: state.player.position, groundY };
   }
   react(cue: Cue) {
     if (cue.kind === "swing") {

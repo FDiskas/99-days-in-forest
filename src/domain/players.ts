@@ -12,6 +12,9 @@ export const activePlayers = ({ player, companions }: State) => [
 ];
 export const standingPlayers = (state: State) =>
   activePlayers(state).filter(isUp);
+/** The friend whom a player without a body follows until dawn. */
+export const watchedFriend = (state: State) =>
+  state.player.condition === "out" ? standingPlayers(state)[0] : undefined;
 export const playerById = (state: State, id: string) =>
   activePlayers(state).find((player) => player.id === id);
 export const isExposed = (player: Player, state: State) =>

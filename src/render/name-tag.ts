@@ -9,7 +9,10 @@ const SIZE_PER_METRE = 0.035;
 const SMALLEST_DISTANCE = 6;
 const VISIBLE_DISTANCE = 60;
 const COLORS = { up: "#f3ecd9", down: "#ff8f70", out: "#f3ecd9" } as const;
-/** The name of a friend above the head. It turns red when the friend needs help. */
+/**
+ * The name of a friend above the head. When the friend needs help, it turns red
+ * and shows through trees and hills.
+ */
 export class NameTag {
   private readonly canvas = document.createElement("canvas");
   private readonly texture = new THREE.CanvasTexture(this.canvas);
@@ -28,8 +31,10 @@ export class NameTag {
   }
   sync({ condition }: Player, distance: number) {
     if (condition !== this.shown) this.draw(condition);
-    this.object.visible = distance < VISIBLE_DISTANCE;
-    this.object.position.y = condition === "down" ? FALLEN_HEIGHT : HEAD_HEIGHT;
+    const isDown = condition === "down";
+    this.object.visible = isDown || distance < VISIBLE_DISTANCE;
+    this.material.depthTest = !isDown;
+    this.object.position.y = isDown ? FALLEN_HEIGHT : HEAD_HEIGHT;
     const height = Math.max(distance, SMALLEST_DISTANCE) * SIZE_PER_METRE;
     this.object.scale.set((height * WIDTH) / HEIGHT, height, 1);
   }
