@@ -65,6 +65,7 @@ export function createPlayer(id: string, name: string): Player {
     helperId: null,
     placements: 0,
     position: { x: 0, z: CAMP_RING },
+    altitude: 0,
     yaw: Math.PI,
     pitch: 0,
     hp: MAX_HP,
@@ -74,6 +75,8 @@ export function createPlayer(id: string, name: string): Player {
     spear: 0,
     bag: 1,
     inventory: [],
+    kits: { fence: 0, torch: 0, tower: 0 },
+    kit: "fence",
     slot: 1,
     selected: 0,
     thirdPerson: false,
@@ -82,8 +85,9 @@ export function createPlayer(id: string, name: string): Player {
 }
 export function createState(seed: number): State {
   return {
-    version: 3,
+    version: 4,
     seed,
+    daySeconds: DAY_SECONDS,
     elapsed: 0,
     fuel: 0,
     player: createPlayer(HOST_ID, ""),
@@ -95,6 +99,9 @@ export function createState(seed: number): State {
     openedChests: [],
     lootedChests: [],
     plants: [],
+    tableLogs: 0,
+    planks: 0,
+    structures: [],
     enemies: [],
     randomCounter: 0,
     raidDay: 0,

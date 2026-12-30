@@ -109,6 +109,7 @@ export class GuestSession {
     this.untilPose = POSE_SECONDS;
     const {
       position,
+      altitude,
       yaw,
       pitch,
       stamina,
@@ -121,6 +122,7 @@ export class GuestSession {
       type: "pose",
       pose: {
         position,
+        altitude,
         yaw,
         pitch,
         stamina,

@@ -9,7 +9,7 @@ import { distance, polar } from "../domain/math";
 import type { Simulation } from "../domain/simulation";
 import type { Enemy, EnemyCue, SwingResult, Vec2 } from "../domain/types";
 import { soundsFor } from "./cue-sounds";
-import { SoundBank, type Loop } from "./sound-bank";
+import { SoundBank, type Loop, type Shot } from "./sound-bank";
 import type { LoopName } from "./sound-files";
 const MASTER_VOLUME = 0.72;
 const THREAT_DISTANCE = 45;
@@ -101,8 +101,11 @@ export class ForestAudio {
     this.breathe(sim);
     this.snapTwig(sim);
   }
+  play(shot: Shot) {
+    this.mixer?.bank.play(shot);
+  }
   react(cue: EnemyCue) {
-    for (const shot of soundsFor(cue)) this.mixer?.bank.play(shot);
+    for (const shot of soundsFor(cue)) this.play(shot);
   }
   private gap(sim: Simulation, enemy: Enemy) {
     return distance(enemy.position, sim.state.player.position);
@@ -119,7 +122,7 @@ export class ForestAudio {
     const { listener } = this.mixer!.context;
     const { position, yaw } = sim.state.player;
     listener.positionX.value = position.x;
-    listener.positionY.value = 1.65;
+    listener.positionY.value = 1.65 + sim.state.player.altitude;
     listener.positionZ.value = position.z;
     listener.forwardX.value = Math.sin(yaw);
     listener.forwardY.value = 0;

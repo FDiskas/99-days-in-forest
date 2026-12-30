@@ -21,7 +21,7 @@ function shape(
   mesh.castShadow = true;
   return mesh;
 }
-/** The three tools of the player. Only the selected one is visible. */
+/** The three tools of the player. Only the selected one is visible, and none while building. */
 export class ToolSet {
   readonly group = new THREE.Group();
   readonly axe = new THREE.Group();

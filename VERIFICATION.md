@@ -4,9 +4,9 @@ Tested in headless Chrome on one computer with an RTX 4080 SUPER. No other devic
 
 ## Results
 - `bun run typecheck`, `bun run lint`, `bun run build` passed.
-- `bun run test`: 120 tests, 598 assertions passed.
-- Browser scenarios with WebGPU: 11 of 11 passed, without page or shader errors.
-- Browser scenarios without a graphics card (WebGL 2 in software): 8 of 9 passed in an earlier version. The long survival scenario failed, because the page needed more than 30 s to load again. This was not repeated after the changes of sound, wheel and spectator camera. With the new trees only planting and all ages of planted trees were checked this way, without errors.
+- `bun run test`: 158 tests, 2884 assertions passed.
+- Browser scenarios with WebGPU: 14 of 14 passed, without page or shader errors.
+- Browser scenarios without a graphics card (WebGL 2 in software): 8 of 9 passed in an earlier version. The long survival scenario failed, because the page needed more than 30 s to load again. This was not repeated after the changes of sound, wheel and spectator camera. With the new trees only planting and all ages of planted trees were checked this way, without errors. The workshop scenario (number 10) also passed this way.
 - Production build: 25 MB, main script 6.14 MB raw (about 2.21 MB gzip). The Vite large-chunk warning remains.
 
 ## Day length
@@ -25,6 +25,12 @@ One day lasts 5 minutes: 3 of daylight and 2 of night. Checked in Chrome with We
 7. A guest keeps the own save and is told when the host leaves.
 8. The mouse wheel changes the tool once for each notch. Sideways and tiny movements change nothing.
 9. A seed planted with F is seen at every age, becomes a tree after 3 days and is felled with the mouse.
+
+10. Logs thrown into the blueprint build the table and the saw. The saw makes planks. A fence, a torch and a tower are crafted, previewed and built with the mouse, and X takes the fence back.
+11. W climbs the ladder of a tower, the state keeps the height, S goes down.
+12. A wolf cannot hurt a player on a tower for 4 s. A wild human climbs up and hurts the player.
+
+Scenario 6 also covers the workshop: the guest saws, crafts and builds a torch, and the host takes it down.
 
 Scenarios 6 and 7 connect two tabs without the internet.
 
@@ -79,6 +85,17 @@ Forest by day at 1600×900 without the 60 Hz limit, 300 frames each, before and 
 - The other tables on this page were measured with the old trees.
 - A weak graphics card has more work than before. None was tested.
 
+### Closed camp with structures
+Night, burning fire, 7 wolves and 6 wild humans, 1280×720, without the 60 Hz limit, 8 s each. The camp has 26 fences in a closed ring, 12 torches and 4 towers.
+
+| Scene | Draw calls | Median / p95 | Longest frame |
+|---|---|---|---|
+| Without structures | 155 | 3.6 / 4.8 ms | 8.7 ms |
+| With structures | 347 | 3.4 / 4.7 ms | 9.3 ms |
+
+- After about 10 s the player who stood still had 3 HP without the fences and 100 HP behind them. No enemy came through the ring.
+- Only the 4 torches nearest to the player light the ground. The others show only the flame.
+
 ## Balance, simulated
 A scripted player with perfect aim fought 24 times per case. Real players will do worse.
 
@@ -118,6 +135,8 @@ Mean brightness (0–255) of the middle of a 1280×720 picture in the same world
 The moon was checked with WebGPU and with WebGL 2 in software. The distance of view at night is still 46 m. The frame times above were not measured again without the 60 Hz limit.
 
 ## Limits
+- A closed ring of fences makes the camp fully safe, because nothing breaks a fence. The balance table does not include structures.
+- The sounds of the saw and the hammer were not listened to by a person.
 - No complete 99-day playthrough by a person.
 - The balance table is for one player. The balance for two to four players has unit tests for the size of packs and raids, but no simulated fights.
 - The shared game depends on the free public PeerJS server and has no relay (TURN) server of its own, so some strict networks cannot connect.

@@ -16,6 +16,7 @@ updated: 2026-12-30
 The owner found the earlier version not scary, unrealistic and unbalanced.
 
 ### How to apply
+- All balance numbers live in `src/config.ts`. Put new ones there, not in the domain files.
 - Keep every enemy blow announced by a wind-up that can be dodged.
 - After a change of reach, speed, damage or health, simulate fights with `tests/unit/fighter.ts` at several dodge chances. A careful player should survive, a passive one should not.
 - The library draws with GLSL, which WebGPURenderer ignores. `src/render/actors/animal-coat/` replaces its materials with TSL. Check that folder after each update of the library or three.js.

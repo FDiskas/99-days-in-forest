@@ -1,4 +1,5 @@
-import type { Action, TargetRef } from "../domain/actions";
+import type { Action, PlaceKind, TargetRef } from "../domain/actions";
+import { STRUCTURE_KINDS } from "../domain/structures";
 import type {
   AttackPhase,
   Cue,
@@ -10,15 +11,17 @@ import type {
   Player,
   Slot,
   State,
+  StructureKind,
   Vec2,
 } from "../domain/types";
 /** Raise this number with every change of the messages or of the rules. */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 export const MAX_NAME_LENGTH = 16;
 /** What a guest decides alone: movement and the choice of tools. */
 export type Pose = Pick<
   Player,
   | "position"
+  | "altitude"
   | "yaw"
   | "pitch"
   | "stamina"
@@ -44,6 +47,7 @@ export type EnemyTuple = [
   phase: AttackPhase,
   phaseTime: number,
   deadTime: number,
+  altitude: number,
 ];
 /** Parts of the world that change rarely. They are sent only after a change. */
 export const WORLD_KEYS = [
@@ -53,6 +57,9 @@ export const WORLD_KEYS = [
   "openedChests",
   "lootedChests",
   "plants",
+  "tableLogs",
+  "planks",
+  "structures",
 ] as const;
 export type WorldPart = Partial<Pick<State, (typeof WORLD_KEYS)[number]>>;
 export type Snapshot = {
@@ -73,8 +80,25 @@ export type HostMessage =
   | { type: "close" };
 const LARGEST_GUEST_MESSAGE = 2000;
 const LONGEST_KEY = 64;
-const ACTIONS: string[] = ["interact", "feed", "plant", "drop", "attack"];
-const TARGETS: string[] = ["tree", "resource", "chest", "enemy", "companion"];
+const ACTIONS: Action["kind"][] = [
+  "interact",
+  "feed",
+  "plant",
+  "drop",
+  "attack",
+  "craft",
+  "build",
+  "dismantle",
+];
+const PLACES: PlaceKind[] = ["fire", "table", "grinder"];
+const TARGETS: string[] = [
+  "tree",
+  "resource",
+  "chest",
+  "enemy",
+  "companion",
+  "structure",
+];
 type Fields = Record<string, unknown>;
 const isObject = (value: unknown): value is Fields =>
   typeof value === "object" && value !== null;
@@ -83,17 +107,19 @@ const isShortText = (value: unknown): value is string =>
 const isPoint = (value: unknown): value is Vec2 =>
   isObject(value) && Number.isFinite(value.x) && Number.isFinite(value.z);
 const isSlot = (value: unknown): value is Slot =>
-  value === 1 || value === 2 || value === 3;
+  value === 1 || value === 2 || value === 3 || value === 4;
 export const cleanName = (name: string) =>
   name.replace(/\s+/g, " ").trim().slice(0, MAX_NAME_LENGTH);
 function readPose(value: unknown): Pose | null {
   if (!isObject(value) || !isPoint(value.position) || !isSlot(value.slot))
     return null;
   const { position, slot, yaw, pitch, stamina, selected, placements } = value;
-  const numbers = [yaw, pitch, stamina, selected, placements];
+  const { altitude } = value;
+  const numbers = [altitude, yaw, pitch, stamina, selected, placements];
   if (!numbers.every(Number.isFinite)) return null;
   return {
     position: { x: position.x, z: position.z },
+    altitude: altitude as number,
     slot,
     yaw: yaw as number,
     pitch: pitch as number,
@@ -105,10 +131,21 @@ function readPose(value: unknown): Pose | null {
 }
 function readTarget(value: unknown): TargetRef | undefined {
   if (!isObject(value)) return undefined;
-  if (value.kind === "fire") return { kind: "fire" };
+  const place = PLACES.find((kind) => kind === value.kind);
+  if (place) return { kind: place };
   return TARGETS.includes(String(value.kind)) && isShortText(value.id)
     ? ({ kind: value.kind, id: value.id } as TargetRef)
     : undefined;
+}
+function readAction(value: unknown): Action | null {
+  if (!isObject(value)) return null;
+  const kind = ACTIONS.find((known) => known === value.kind);
+  if (!kind) return null;
+  const target = readTarget(value.target);
+  const item = STRUCTURE_KINDS.find(
+    (known): known is StructureKind => known === value.item,
+  );
+  return { kind, ...(target && { target }), ...(item && { item }) };
 }
 function readJoin({ version, name, key }: Fields): GuestMessage | null {
   if (typeof version !== "number" || typeof name !== "string") return null;
@@ -129,14 +166,8 @@ export function readGuestMessage(text: string): GuestMessage | null {
       return pose && { type: "pose", pose };
     }
     case "act": {
-      if (!isObject(value.action)) return null;
-      const kind = String(value.action.kind);
-      if (!ACTIONS.includes(kind)) return null;
-      const target = readTarget(value.action.target);
-      return {
-        type: "act",
-        action: { kind: kind as Action["kind"], ...(target && { target }) },
-      };
+      const action = readAction(value.action);
+      return action && { type: "act", action };
     }
     case "leave":
       return { type: "leave" };
@@ -185,15 +216,17 @@ export const packEnemy = (enemy: Enemy): EnemyTuple => [
   enemy.phase,
   round(enemy.phaseTime),
   round(enemy.deadTime),
+  round(enemy.altitude),
 ];
 export function unpackEnemy(tuple: EnemyTuple): Enemy {
-  const [id, kind, level, x, z, heading, hp, mode, phase, phaseTime, deadTime] =
-    tuple;
+  const [id, kind, level, x, z, heading, hp, mode, phase, ...rest] = tuple;
+  const [phaseTime, deadTime, altitude] = rest;
   return {
     id,
     kind,
     level,
     position: { x, z },
+    altitude,
     heading,
     hp,
     mode,

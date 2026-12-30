@@ -1,3 +1,4 @@
+import { CONFIG } from "../config";
 import { WORLD_RADIUS } from "./constants";
 import { cueFor, isPredator, randomStep, spawnEnemy } from "./enemies";
 import { activePlayers, standingPlayers } from "./players";
@@ -9,49 +10,38 @@ export type SpawnTick = {
   cues: Cue[];
   notify: (message: GameEvent["message"], tone: GameEvent["tone"]) => void;
 };
-const RAID_INTERVAL_DAYS = 5;
-const FIRST_RAID_SIZE = 2;
-const DAYS_PER_EXTRA_RAIDER = 20;
-const MAX_RAID_SIZE = 6;
-/** Every friend raises the size of a raid by half. */
-const RAID_SHARE_PER_FRIEND = 0.5;
-const MAX_SHARED_RAID_SIZE = 12;
-const FIRST_SCOUT_DAY = 3;
-const SECOND_SCOUT_DAY = 35;
-const MAX_HUNTERS = 7;
-const MAX_PACK_SIZE = 4;
-const HUNTERS_PER_FRIEND = 2;
-const MAX_SHARED_PACK_SIZE = 6;
-const DAYS_PER_EXTRA_WOLF = 6;
+const { raids, hunts } = CONFIG;
 const HUNTER_LOST_DISTANCE = 120;
 const CORPSE_SECONDS = 25;
-const isRaidDay = (day: number) => day % RAID_INTERVAL_DAYS === 0;
+const isRaidDay = (day: number) => day % raids.intervalDays === 0;
 export const raidSize = (day: number) =>
   Math.min(
-    MAX_RAID_SIZE,
-    FIRST_RAID_SIZE + Math.floor(day / DAYS_PER_EXTRA_RAIDER),
+    raids.maxSize,
+    raids.firstSize + Math.floor(day / raids.daysPerExtraRaider),
   );
 /** More players make bigger raids and packs. One player gets the original game. */
 export const sharedRaidSize = (size: number, players: number) =>
   Math.min(
-    MAX_SHARED_RAID_SIZE,
-    Math.ceil(size * (1 + RAID_SHARE_PER_FRIEND * (players - 1))),
+    raids.maxSharedSize,
+    Math.ceil(size * (1 + raids.sharePerFriend * (players - 1))),
   );
 export const sharedPackSize = (size: number, players: number) =>
-  Math.min(MAX_SHARED_PACK_SIZE, size + players - 1);
+  Math.min(hunts.maxSharedPackSize, size + players - 1);
 const levelForDay = (day: number): Level => (day < 20 ? 1 : day < 50 ? 2 : 3);
 const levelForDepth = (depth: number): Level =>
   depth > 0.7 ? 3 : depth > 0.36 ? 2 : 1;
 export const packSize = (day: number, luck: number) =>
   Math.max(
     1,
-    Math.min(MAX_PACK_SIZE, 1 + Math.floor(day / DAYS_PER_EXTRA_WOLF)) -
+    Math.min(hunts.maxPackSize, 1 + Math.floor(day / hunts.daysPerExtraWolf)) -
       Math.round(luck),
   );
-const huntInterval = (state: State) =>
-  isNight(state.elapsed)
-    ? 38 + randomStep(state) * 24
-    : 110 + randomStep(state) * 70;
+function huntInterval(state: State) {
+  const [shortest, longest] = isNight(state.elapsed)
+    ? hunts.pauseAtNight
+    : hunts.pauseByDay;
+  return shortest + randomStep(state) * (longest - shortest);
+}
 function spawnRaiders(state: State, size: number) {
   const count = sharedRaidSize(size, activePlayers(state).length);
   const day = dayFrom(state.elapsed);
@@ -82,12 +72,12 @@ function updateRaids({ state, notify }: SpawnTick) {
   }
   if (
     !isRaidDay(day) &&
-    day >= FIRST_SCOUT_DAY &&
+    day >= raids.firstScoutDay &&
     night &&
     state.scoutDay !== day
   ) {
     state.scoutDay = day;
-    spawnRaiders(state, day >= SECOND_SCOUT_DAY ? 2 : 1);
+    spawnRaiders(state, day >= raids.secondScoutDay ? 2 : 1);
     notify("Kažkas slenka link laužo…", "danger");
   }
   const isMorningAfter = !night && day > 1 && state.leftoverDay !== day;
@@ -104,7 +94,7 @@ function updateHunts({ state, cues }: SpawnTick) {
   const isFirstMorning = day === 1 && !isNight(state.elapsed);
   const hunters = state.enemies.filter((e) => e.hunter && e.hp > 0).length;
   const friends = activePlayers(state).length - 1;
-  const room = MAX_HUNTERS + friends * HUNTERS_PER_FRIEND - hunters;
+  const room = hunts.maxHunters + friends * hunts.huntersPerFriend - hunters;
   if (isFirstMorning || room <= 0) return;
   const den = bound(
     towards(

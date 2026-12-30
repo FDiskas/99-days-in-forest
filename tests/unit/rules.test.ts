@@ -10,6 +10,7 @@ import {
   isNight,
   safeAt,
 } from "../../src/domain/rules";
+import { Barriers } from "../../src/domain/barriers";
 import { generateWorld, Grid, starterChest } from "../../src/domain/world";
 import {
   canSee,
@@ -44,6 +45,7 @@ const noTrees = new Grid<Tree>([]);
 const tick = (state: State, trees = noTrees, dt = 0.1) => ({
   state,
   trees,
+  barriers: new Barriers(),
   cues: [],
   dt,
 });

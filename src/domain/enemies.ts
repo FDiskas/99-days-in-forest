@@ -1,3 +1,15 @@
+import { CONFIG } from "../config";
+import type { Barriers } from "./barriers";
+import {
+  climbUp,
+  descend,
+  isOnLadder,
+  isOnTop,
+  isSameLevel,
+  keepOnPlatform,
+  startClimb,
+  towerUnder,
+} from "./climbing";
 import { PREDATOR_SMELL, WORLD_RADIUS } from "./constants";
 import {
   angleDelta,
@@ -12,6 +24,7 @@ import {
 } from "./math";
 import { isExposed, isUp, preyFor, standingPlayers } from "./players";
 import { enemyStats, fireRadius, isNight, safeAt } from "./rules";
+import { isFenceBetween, ladderFoot } from "./structures";
 import type {
   Cue,
   Enemy,
@@ -21,6 +34,7 @@ import type {
   Level,
   Player,
   State,
+  Structure,
   Tree,
   Vec2,
 } from "./types";
@@ -39,55 +53,7 @@ type Behavior = {
   recoverSeconds: number;
   canBeInterrupted: boolean;
 };
-export const BEHAVIOR: Record<EnemyKind, Behavior> = {
-  wolf: {
-    fieldOfView: 2.2,
-    reach: 2.9,
-    standoff: 2.05,
-    chargeSpeed: 8.6,
-    trackSpeed: 4.1,
-    windupSeconds: 0.5,
-    lungeSpeed: 2.4,
-    recoverSeconds: 1.4,
-    canBeInterrupted: true,
-  },
-  alpha: {
-    fieldOfView: 2.45,
-    reach: 3.1,
-    standoff: 2.3,
-    chargeSpeed: 9,
-    trackSpeed: 4.3,
-    windupSeconds: 0.5,
-    lungeSpeed: 2.8,
-    recoverSeconds: 1.2,
-    canBeInterrupted: true,
-  },
-  bear: {
-    fieldOfView: 1.55,
-    reach: 4.2,
-    standoff: 3.1,
-    chargeSpeed: 7.8,
-    trackSpeed: 3.3,
-    windupSeconds: 1.2,
-    lungeSpeed: 0.4,
-    recoverSeconds: 1.7,
-    canBeInterrupted: false,
-  },
-  human: {
-    fieldOfView: 2.05,
-    reach: 2.5,
-    standoff: 1.55,
-    chargeSpeed: 5.9,
-    trackSpeed: 3.6,
-    windupSeconds: 0.6,
-    lungeSpeed: 1.4,
-    recoverSeconds: 1.4,
-    canBeInterrupted: true,
-  },
-};
-/** Only this many enemies strike at once. The others circle and wait. */
-export const MAX_SIMULTANEOUS_ATTACKERS = 3;
-const SIGHT = { day: 40, night: 22 } as const;
+export const BEHAVIOR: Record<EnemyKind, Behavior> = CONFIG.enemies;
 const FLEE_SPEED = 9.5;
 const ROAM_SPEED = 1.4;
 const CIRCLE_SPEED = 3.8;
@@ -102,6 +68,7 @@ const CAMPFIRE_BLOCK_RADIUS = 1.7;
 export type EnemyTick = {
   state: State;
   trees: Grid<Tree>;
+  barriers: Barriers;
   cues: Cue[];
   dt: number;
 };
@@ -121,6 +88,7 @@ export function createEnemy(spawn: EnemySpawn, id: string): Enemy {
     kind,
     level,
     position,
+    altitude: 0,
     hp: enemyStats(kind, level).hp,
     heading: Math.atan2(-position.x, -position.z),
     mode: spawn.mode ?? "roam",
@@ -171,7 +139,13 @@ export const cueFor = (
   enemy: Enemy,
 ): Cue => ({ kind, ...cueSource(enemy) });
 function isObstructed(enemy: Enemy, state: State, trees: Grid<Tree>) {
-  const player = preyFor(enemy, state).position;
+  const prey = preyFor(enemy, state);
+  const player = prey.position;
+  if (
+    isSameLevel(enemy, prey) &&
+    isFenceBetween(state.structures, enemy.position, player)
+  )
+    return true;
   const middle = {
     x: (player.x + enemy.position.x) / 2,
     z: (player.z + enemy.position.z) / 2,
@@ -186,13 +160,17 @@ function isObstructed(enemy: Enemy, state: State, trees: Grid<Tree>) {
         distance(t.position, enemy.position) > 1,
     );
 }
+const sightRange = ({ elapsed }: State) =>
+  isNight(elapsed)
+    ? CONFIG.senses.enemySightAtNight
+    : CONFIG.senses.enemySightByDay;
 export function canSee(enemy: Enemy, state: State, trees: Grid<Tree>) {
   const prey = preyFor(enemy, state);
   if (isPredator(enemy) && !isExposed(prey, state)) return false;
   const player = prey.position;
   const range = distance(enemy.position, player);
   if (enemy.mode === "attack" && range < RELENTLESS_DISTANCE) return true;
-  if (range > (isNight(state.elapsed) ? SIGHT.night : SIGHT.day)) return false;
+  if (range > sightRange(state)) return false;
   const bearing = angleDelta(angleTo(enemy.position, player), enemy.heading);
   const isAlert = enemy.mode !== "roam";
   if (!isAlert && Math.abs(bearing) > BEHAVIOR[enemy.kind].fieldOfView / 2)
@@ -211,9 +189,12 @@ export function smells(
     enemy.mode !== "flee"
   );
 }
-function walk(enemy: Enemy, move: Move, tick: EnemyTick) {
-  enemy.heading = angleTo(enemy.position, move.target);
-  slide(enemy, move, tick);
+/** Walks to the target, around everything that players have built. */
+function walk(enemy: Enemy, { target: goal, speed }: Move, tick: EnemyTick) {
+  const target =
+    enemy.altitude > 0 ? goal : tick.barriers.detour(enemy.position, goal);
+  enemy.heading = angleTo(enemy.position, target);
+  slide(enemy, { target, speed }, tick);
 }
 /** Moves without a change of heading, so an animal can circle and still face its prey. */
 function slide(
@@ -223,6 +204,10 @@ function slide(
 ) {
   const step = Math.min(speed * dt, distance(enemy.position, target));
   let next = towards(enemy.position, angleTo(enemy.position, target), step);
+  if (enemy.altitude > 0) {
+    enemy.position = next;
+    return;
+  }
   const trunk = trees
     .near(next, 2)
     .find(
@@ -292,8 +277,22 @@ export function updateEnemy(enemy: Enemy, tick: EnemyTick) {
     continueAttack(enemy, tick);
     return;
   }
+  if (enemy.altitude > 0) {
+    actOnTower(enemy, tick);
+    return;
+  }
   changeMode(enemy, chooseMode(enemy, tick), tick.cues);
   ACT[enemy.mode](enemy, tick);
+}
+/** Fights on the platform, or goes down when nobody is left there. */
+function actOnTower(enemy: Enemy, tick: EnemyTick) {
+  const { state, dt } = tick;
+  const tower = towerUnder(enemy, state);
+  const prey = preyFor(enemy, state);
+  const isPreyThere = tower && isUp(prey) && towerUnder(prey, state) === tower;
+  if (!isPreyThere) descend(enemy, tower, dt);
+  else if (isOnTop(enemy)) pressAttack(enemy, tick);
+  else climbUp(enemy, tower, dt);
 }
 const ACT: Record<EnemyMode, (enemy: Enemy, tick: EnemyTick) => void> = {
   attack: pressAttack,
@@ -317,15 +316,27 @@ function pressAttack(enemy: Enemy, tick: EnemyTick) {
   const player = prey.position;
   const { reach, chargeSpeed, windupSeconds } = BEHAVIOR[enemy.kind];
   const range = distance(enemy.position, player);
+  const refuge = isSameLevel(enemy, prey) ? undefined : towerUnder(prey, state);
+  if (refuge) {
+    besiege(enemy, refuge, tick);
+    return;
+  }
+  const isBehindFence = isFenceBetween(
+    state.structures,
+    enemy.position,
+    player,
+  );
   const attackers = state.enemies.filter(
     (e) =>
       e.hp > 0 &&
       (e.phase === "windup" || e.phase === "recover") &&
       preyFor(e, state) === prey,
   ).length;
-  if (attackers >= MAX_SIMULTANEOUS_ATTACKERS && range < CIRCLE_DISTANCE + 1.5)
-    circlePlayer(enemy, tick);
-  else if (range > reach * 0.85)
+  const isCrowded =
+    attackers >= CONFIG.maxSimultaneousAttackers &&
+    range < CIRCLE_DISTANCE + 1.5;
+  if (isCrowded && !isBehindFence) circlePlayer(enemy, tick);
+  else if (range > reach * 0.85 || isBehindFence)
     walk(enemy, { target: player, speed: chargeSpeed }, tick);
   else {
     enemy.phase = "windup";
@@ -333,6 +344,16 @@ function pressAttack(enemy: Enemy, tick: EnemyTick) {
     enemy.heading = angleTo(enemy.position, player);
     cues.push(cueFor("windup", enemy));
   }
+}
+/** Wild people climb after the player. Animals wait below. */
+function besiege(enemy: Enemy, tower: Structure, tick: EnemyTick) {
+  if (isPredator(enemy)) {
+    circlePlayer(enemy, tick);
+    return;
+  }
+  const speed = BEHAVIOR[enemy.kind].chargeSpeed;
+  walk(enemy, { target: ladderFoot(tower), speed }, tick);
+  startClimb(enemy, tower, tick.state);
 }
 function circlePlayer(enemy: Enemy, tick: EnemyTick) {
   const player = preyFor(enemy, tick.state).position;
@@ -369,6 +390,8 @@ function strike(enemy: Enemy, { state, cues }: EnemyTick) {
   const player = preyFor(enemy, state);
   const isInReach =
     isUp(player) &&
+    isSameLevel(enemy, player) &&
+    !isFenceBetween(state.structures, enemy.position, player.position) &&
     distance(enemy.position, player.position) <= BEHAVIOR[enemy.kind].reach;
   const isProtected = isPredator(enemy) && !isExposed(player, state);
   if (!isInReach || isProtected) {
@@ -457,6 +480,7 @@ const PERSONAL_SPACE = 1.1;
 export function separate(enemies: Enemy[]) {
   enemies.forEach((a, i) => {
     for (const b of enemies.slice(i + 1)) {
+      if (!isSameLevel(a, b) || isOnLadder(a) || isOnLadder(b)) continue;
       const gap = distance(a.position, b.position);
       if (gap >= PERSONAL_SPACE) continue;
       const push = (PERSONAL_SPACE - gap) / 2;
@@ -467,14 +491,27 @@ export function separate(enemies: Enemy[]) {
   });
 }
 /** Nobody can stand inside the player: the player's body pushes them back. */
-export function keepStandoff(enemies: Enemy[], player: Vec2) {
+export function keepStandoff(enemies: Enemy[], player: Player) {
   for (const enemy of enemies) {
+    if (!isSameLevel(enemy, player) || isOnLadder(enemy)) continue;
     const { standoff } = BEHAVIOR[enemy.kind];
-    if (distance(enemy.position, player) < standoff)
+    if (distance(enemy.position, player.position) < standoff)
       enemy.position = towards(
-        player,
-        angleTo(player, enemy.position),
+        player.position,
+        angleTo(player.position, enemy.position),
         standoff,
       );
   }
+}
+/** Ends a tick: whatever moved the enemy, it stays outside of walls and on its platform. */
+export function settle(
+  enemy: Enemy,
+  before: Vec2,
+  { state, barriers }: Pick<EnemyTick, "state" | "barriers">,
+) {
+  const tower = towerUnder(enemy, state);
+  if (tower && isOnTop(enemy))
+    enemy.position = keepOnPlatform(tower, enemy.position);
+  else if (!enemy.altitude)
+    enemy.position = barriers.stop(before, enemy.position);
 }

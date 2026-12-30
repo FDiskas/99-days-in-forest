@@ -1,16 +1,32 @@
 import type { Simulation } from "./simulation";
-import type { Player, Target } from "./types";
+import type { Player, StructureKind, Target } from "./types";
 /** A target by name. Only this small form travels to another computer. */
+export type PlaceKind = "fire" | "table" | "grinder";
 export type TargetRef =
-  { kind: "fire" } | { kind: Exclude<Target["kind"], "fire">; id: string };
+  | { kind: PlaceKind }
+  | { kind: Exclude<Target["kind"], PlaceKind>; id: string };
 export type Action = {
-  kind: "interact" | "feed" | "plant" | "drop" | "attack";
+  kind:
+    | "interact"
+    | "feed"
+    | "plant"
+    | "drop"
+    | "attack"
+    | "craft"
+    | "build"
+    | "dismantle";
   target?: TargetRef;
+  /** What to craft or to build. */
+  item?: StructureKind;
 };
 export function refTo(target: Target): TargetRef {
   switch (target.kind) {
     case "fire":
-      return { kind: "fire" };
+    case "table":
+    case "grinder":
+      return { kind: target.kind };
+    case "structure":
+      return { kind: "structure", id: target.structure.id };
     case "tree":
       return { kind: "tree", id: target.tree.id };
     case "resource":
@@ -26,7 +42,7 @@ export function refTo(target: Target): TargetRef {
 /** Does what a player asked for. Every player of a shared game goes through here. */
 export function perform(
   sim: Simulation,
-  { kind, target }: { kind: Action["kind"]; target: Target | null },
+  { kind, target, item }: Omit<Action, "target"> & { target: Target | null },
   player: Player = sim.state.player,
 ) {
   switch (kind) {
@@ -40,5 +56,14 @@ export function perform(
       return sim.plant(player);
     case "drop":
       return sim.dropSelected(player);
+    case "craft":
+      return item && sim.workshop.craft(item, player);
+    case "build":
+      return item && sim.workshop.build(item, player);
+    case "dismantle":
+      return (
+        target?.kind === "structure" &&
+        sim.workshop.dismantle(target.structure, player)
+      );
   }
 }

@@ -41,6 +41,7 @@ const campSpot = (index: number) =>
 /** Moves a player to the fire. The counter tells the player's computer to follow. */
 export function placeAtCamp(player: Player, index: number) {
   player.position = campSpot(index);
+  player.altitude = 0;
   player.yaw = Math.atan2(-player.position.x, -player.position.z);
   player.placements++;
 }

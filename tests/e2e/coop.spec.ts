@@ -1,10 +1,13 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { TABLE_LOGS } from "../../src/domain/constants";
 import { createState } from "../../src/domain/rules";
+import { GRINDER, TABLE, type Place } from "../../src/domain/structures";
 import type { Player, State } from "../../src/domain/types";
+import { freePlace, placeBefore, SEED } from "./places";
 const TAB_NETWORK_PAGE = "/?test=1&net=tabs";
 /** Daylight, a burning fire and no hunts, so that only the players act. */
 function quietCamp() {
-  const state = createState(18321);
+  const state = createState(SEED);
   Object.assign(state, { elapsed: 30, fuel: 900, nextHuntAt: 1e6 });
   state.enemies = [];
   return state;
@@ -43,6 +46,11 @@ async function joinGame(guest: Page, { name, code }: Record<string, string>) {
 }
 const stateOf = (page: Page) =>
   page.evaluate(() => window.__forestTest.testState()!);
+const standAt = (page: Page, place: Place) =>
+  page.evaluate(
+    ({ position, yaw }) => window.__forestTest.testPose(position, yaw),
+    place,
+  );
 /** The body of the only guest, as the host knows it. */
 const guestOnHost = async (host: Page) => (await stateOf(host)).companions[0]!;
 const changeGuest = (host: Page, change: Partial<Player>) =>
@@ -104,6 +112,45 @@ test("two players share one forest, help each other and lose together", async ({
     await guest.keyboard.press("KeyQ");
     await expect(guest.locator("#bag-count")).toHaveText("0 / 5");
     expect((await stateOf(host)).fuel).toBeGreaterThan(fuel);
+  });
+
+  await test.step("the guest saws, crafts and builds, the host takes it back", async () => {
+    await host.evaluate((tableLogs) => {
+      window.__forestTest.testSim()!.state.tableLogs = tableLogs;
+    }, TABLE_LOGS);
+    await changeGuest(host, { inventory: ["log", "coal"] });
+    await standAt(guest, placeBefore(GRINDER));
+    await expect(guest.locator("#target")).toContainText("lentpjūvę");
+    await guest.keyboard.press("KeyE");
+    await expect(guest.locator("#plank-count")).toHaveText("2");
+    await expect(host.locator("#plank-count")).toHaveText("2");
+    await standAt(guest, placeBefore(TABLE));
+    await expect(guest.locator("#target")).toHaveText("E · Gaminti");
+    await guest.keyboard.press("KeyE");
+    await expect(guest.locator('[data-recipe="torch"]')).toBeEnabled();
+    await guest.keyboard.press("Digit2");
+    await expect(host.locator("#plank-count")).toHaveText("0");
+    await guest.keyboard.press("KeyE");
+    await guest.keyboard.press("Digit4");
+    const place = freePlace("torch", 9);
+    await standAt(guest, place);
+    await expect(guest.locator("#target")).toContainText("Pastatyti");
+    await guest.mouse.move(400, 300);
+    await guest.mouse.down();
+    await guest.mouse.up();
+    await expect
+      .poll(async () => (await stateOf(host)).structures.length)
+      .toBe(1);
+    await standAt(guest, { position: { x: 0, z: 3 }, yaw: Math.PI });
+    await standAt(host, place);
+    await expect(host.locator("#target")).toContainText("X · Išardyti");
+    await host.screenshot({ path: "test-results/coop-torch.png" });
+    await host.keyboard.press("KeyX");
+    await expect
+      .poll(async () => (await stateOf(guest)).structures.length)
+      .toBe(0);
+    expect((await stateOf(host)).player.kits.torch).toBe(1);
+    await guest.keyboard.press("Digit1");
   });
 
   await test.step("the guest falls and the host helps with E", async () => {

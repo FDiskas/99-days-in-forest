@@ -3,7 +3,8 @@ export type Vec2 = { x: number; z: number };
 export type Level = 1 | 2 | 3;
 export type ResourceKind = keyof typeof FUEL_SECONDS;
 export type ToolKind = "axe" | "spear" | "bag";
-export type Slot = 1 | 2 | 3;
+/** Axe, spear, bag and the things to build. */
+export type Slot = 1 | 2 | 3 | 4;
 export type TreeKind = "pine" | "spruce" | "birch";
 export type Tree = {
   id: string;
@@ -18,6 +19,14 @@ export type Loot =
   | { kind: "resource"; resource: ResourceKind }
   | { kind: "upgrade"; tool: ToolKind; level: Level };
 export type Chest = { id: string; position: Vec2; loot: Loot };
+export type StructureKind = "fence" | "torch" | "tower";
+export type Structure = {
+  id: string;
+  kind: StructureKind;
+  position: Vec2;
+  /** Direction of the front. The ladder of a tower is there. */
+  yaw: number;
+};
 export type EnemyKind = "wolf" | "alpha" | "bear" | "human";
 export type EnemyMode = "roam" | "track" | "attack" | "flee" | "raid" | "prowl";
 /** Every bite or blow is announced by a wind-up that the player can dodge or interrupt. */
@@ -27,6 +36,8 @@ export type Enemy = {
   kind: EnemyKind;
   level: Level;
   position: Vec2;
+  /** Height of the feet above the ground. Only towers lift a body. */
+  altitude: number;
   hp: number;
   heading: number;
   mode: EnemyMode;
@@ -56,6 +67,8 @@ export type Player = {
   /** Counts how often the rules moved this player, for example to the fire at dawn. */
   placements: number;
   position: Vec2;
+  /** Height of the feet above the ground. */
+  altitude: number;
   yaw: number;
   pitch: number;
   hp: number;
@@ -65,14 +78,20 @@ export type Player = {
   spear: Level | 0;
   bag: Level;
   inventory: ResourceKind[];
+  /** Finished things that wait to be built. */
+  kits: Record<StructureKind, number>;
+  /** The kit that the next click builds. */
+  kit: StructureKind;
   slot: Slot;
   selected: number;
   thirdPerson: boolean;
   attackCooldown: number;
 };
 export type State = {
-  version: 3;
+  version: 4;
   seed: number;
+  /** Length of a day when the game was saved. The configuration can change it. */
+  daySeconds: number;
   elapsed: number;
   fuel: number;
   /** The player of this computer. */
@@ -86,6 +105,12 @@ export type State = {
   openedChests: string[];
   lootedChests: string[];
   plants: Plant[];
+  /** Logs that already lie in the blueprint of the crafting table. */
+  tableLogs: number;
+  /** Planks at the table. They belong to the whole team. */
+  planks: number;
+  /** Replaced, never changed in place, so that readers notice every change. */
+  structures: Structure[];
   enemies: Enemy[];
   randomCounter: number;
   raidDay: number;
@@ -107,7 +132,10 @@ export type Target =
   | { kind: "chest"; chest: Chest }
   | { kind: "enemy"; enemy: Enemy }
   | { kind: "companion"; player: Player }
-  | { kind: "fire" };
+  | { kind: "structure"; structure: Structure }
+  | { kind: "fire" }
+  | { kind: "table" }
+  | { kind: "grinder" };
 export type GameEvent = {
   id: number;
   message: string;
@@ -117,6 +145,7 @@ export type GameEvent = {
   playerId?: string;
 };
 export type SwingResult = "wood" | "hit" | "air";
+export type WorkSound = "saw" | "hammer";
 /** Momentary happenings for sound, camera and animation. They are never saved. */
 export type Cue =
   | {
@@ -134,5 +163,6 @@ export type Cue =
       damage: number;
       playerId: string;
     }
-  | { kind: "swing"; playerId: string; position: Vec2; result: SwingResult };
-export type EnemyCue = Exclude<Cue, { kind: "swing" }>;
+  | { kind: "swing"; playerId: string; position: Vec2; result: SwingResult }
+  | { kind: "work"; work: WorkSound; position: Vec2 };
+export type EnemyCue = Exclude<Cue, { kind: "swing" | "work" }>;

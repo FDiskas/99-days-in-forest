@@ -55,6 +55,8 @@ const bodyOfPlayer = ({ id, position, yaw }: Player): Body => ({
 /** What the guest decides alone, and the host only repeats back to it. */
 const ownChoices = ({
   position,
+  altitude,
+  kit,
   yaw,
   pitch,
   stamina,
@@ -65,6 +67,8 @@ const ownChoices = ({
   attackCooldown,
 }: Player) => ({
   position,
+  altitude,
+  kit,
   yaw,
   pitch,
   stamina,

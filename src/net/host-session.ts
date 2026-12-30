@@ -1,6 +1,8 @@
 import { perform, type Action, type TargetRef } from "../domain/actions";
-import { MAX_STAMINA, WORLD_RADIUS } from "../domain/constants";
-import { bound, clamp, distance } from "../domain/math";
+import { MAX_STAMINA } from "../domain/constants";
+import { clamp, distance } from "../domain/math";
+import { towerUnder } from "../domain/climbing";
+import { GRINDER, TABLE, TOWER_HEIGHT } from "../domain/structures";
 import {
   isUp,
   MAX_PLAYERS,
@@ -30,6 +32,8 @@ const ENEMY_RANGE = 150;
 /** A guest acts on a picture that is a little old, so the host accepts a bit more. */
 const LAG_REACH = 1.6;
 const USUAL_REACH = 5.2;
+/** The ground under a tower can be uneven, so its top is not always the same height. */
+const HIGHEST_ALTITUDE = TOWER_HEIGHT + 1.5;
 const LAG_COOLDOWN_SECONDS = 0.15;
 type JoinRequest = Extract<GuestMessage, { type: "join" }>;
 type Guest = {
@@ -164,7 +168,10 @@ export class HostSession {
   private applyPose(player: Player, pose: Pose) {
     if (pose.placements !== player.placements || player.condition === "down")
       return;
-    this.sim.move(bound(pose.position, WORLD_RADIUS - 2), player);
+    this.sim.move(
+      { ...pose.position, altitude: this.altitudeOf(pose) },
+      player,
+    );
     player.yaw = pose.yaw;
     player.pitch = pose.pitch;
     player.stamina = clamp(pose.stamina, 0, MAX_STAMINA);
@@ -176,11 +183,17 @@ export class HostSession {
       Math.max(0, player.inventory.length - 1),
     );
   }
-  private act(player: Player, { kind, target }: Action) {
+  /** Only a tower lifts a player, whatever the guest says. */
+  private altitudeOf(pose: Pose) {
+    return towerUnder(pose, this.sim.state)
+      ? Math.min(pose.altitude, HIGHEST_ALTITUDE)
+      : 0;
+  }
+  private act(player: Player, { kind, target, item }: Action) {
     if (kind === "attack" && player.attackCooldown < LAG_COOLDOWN_SECONDS)
       player.attackCooldown = 0;
     const found = target ? this.find(target, player) : null;
-    perform(this.sim, { kind, target: found }, player);
+    perform(this.sim, { kind, target: found, ...(item && { item }) }, player);
   }
   /** Finds what the guest pointed at, unless it is gone or out of reach. */
   private find(ref: TargetRef, player: Player): Target | null {
@@ -193,7 +206,7 @@ export class HostSession {
   }
   private lookUp(ref: TargetRef): Target | null {
     const { sim } = this;
-    if (ref.kind === "fire") return { kind: "fire" };
+    if (!("id" in ref)) return { kind: ref.kind };
     const isWanted = ({ id }: { id: string }) => id === ref.id;
     switch (ref.kind) {
       case "tree": {
@@ -212,6 +225,10 @@ export class HostSession {
         const enemy = sim.state.enemies.find((e) => isWanted(e) && e.hp > 0);
         return enemy ? { kind: "enemy", enemy } : null;
       }
+      case "structure": {
+        const structure = sim.state.structures.find(isWanted);
+        return structure ? { kind: "structure", structure } : null;
+      }
       case "companion": {
         const player = playerById(sim.state, ref.id);
         return player ? { kind: "companion", player } : null;
@@ -226,6 +243,12 @@ export class HostSession {
     switch (target.kind) {
       case "fire":
         return { position: { x: 0, z: 0 }, reach };
+      case "table":
+        return { position: TABLE.position, reach };
+      case "grinder":
+        return { position: GRINDER.position, reach };
+      case "structure":
+        return { position: target.structure.position, reach };
       case "tree":
         return { position: target.tree.position, reach };
       case "resource":

@@ -78,7 +78,9 @@ test("a version 1 save keeps its day, time of day and equipment", () => {
   };
   store.setItem(SAVE_KEY, JSON.stringify(old));
   const state = readSave(store)!;
-  expect(state.version).toBe(3);
+  expect(state.version).toBe(4);
+  expect(state.enemies[0]!.altitude).toBe(0);
+  expect(state.structures).toEqual([]);
   expect(dayFrom(state.elapsed)).toBe(12);
   expect(isNight(state.elapsed)).toBe(true);
   expect(state.player.axe).toBe(2);
@@ -126,8 +128,31 @@ describe("a version 2 save with 10-minute days", () => {
     expect(readSave(store)).toEqual(state);
   });
 });
+describe("a save of a game with another day length", () => {
+  const reload = (changes: Record<string, unknown>) => {
+    const store = memory();
+    const save = { ...createState(7), ...changes };
+    store.setItem(SAVE_KEY, JSON.stringify(save));
+    return readSave(store)!;
+  };
+  test("keeps its day, hour and the wait for the next hunt", () => {
+    const state = reload({ daySeconds: 100, elapsed: 1150, nextHuntAt: 1160 });
+    expect(state.elapsed).toBe(DAY_SECONDS * 11.5);
+    expect(state.nextHuntAt - state.elapsed).toBe(10);
+    expect(state.daySeconds).toBe(DAY_SECONDS);
+  });
+  test("version 3 always had 5-minute days and gets an empty workshop", () => {
+    const old: Record<string, unknown> = { ...createState(7), version: 3 };
+    for (const added of ["daySeconds", "tableLogs", "planks", "structures"])
+      delete old[added];
+    const state = reload({ ...old, version: 3, elapsed: 300 * 4 });
+    expect(dayFrom(state.elapsed)).toBe(5);
+    expect(state.planks).toBe(0);
+    expect(state.player.kits).toEqual({ fence: 0, torch: 0, tower: 0 });
+  });
+});
 test("a save from an unknown version is ignored", () => {
   const store = memory();
-  store.setItem(SAVE_KEY, JSON.stringify({ ...createState(1), version: 4 }));
+  store.setItem(SAVE_KEY, JSON.stringify({ ...createState(1), version: 5 }));
   expect(readSave(store)).toBe(null);
 });

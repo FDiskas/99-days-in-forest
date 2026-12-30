@@ -423,3 +423,78 @@
   line-height: 1.4;
   margin-top: 8px;
 }
+.planks {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0 0;
+  font-size: 0.72rem;
+  color: #c7d2c2;
+}
+.planks strong {
+  color: var(--gold);
+}
+.crafting {
+  position: absolute;
+  top: 130px;
+  left: calc(50% + 60px);
+  width: min(400px, calc(50vw - 70px));
+  padding: 14px;
+  background: #101914f2;
+  border: 1px solid #d5bb78;
+  border-radius: 6px;
+  box-shadow: 0 6px 24px #0008;
+}
+.crafting header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+}
+.crafting header span {
+  color: var(--gold);
+  letter-spacing: 0;
+}
+.recipe {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 52px;
+  margin-bottom: 6px;
+  padding: 7px 10px;
+  text-align: left;
+  background: #1f2b22;
+  border: 1px solid #c0cdb540;
+  border-radius: 4px;
+}
+.recipe svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  color: #e7c68e;
+}
+.recipe span {
+  flex: 1;
+}
+.recipe strong,
+.recipe small {
+  display: block;
+}
+.recipe strong {
+  font-size: 0.86rem;
+}
+.recipe small {
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+.recipe em {
+  font-style: normal;
+  font-size: 0.72rem;
+  color: #f0d7a2;
+}
+.crafting kbd {
+  color: #ffe3a3;
+}

@@ -4,7 +4,13 @@ import { foliageMaterial } from "./assets";
 
 import { heightAt, radius, rng } from "../domain/math";
 import type { Simulation } from "../domain/simulation";
+import { GRINDER, isInside, TABLE } from "../domain/structures";
 const SIZE = 16;
+const WORKSHOP_MARGIN = 0.6;
+/** Nothing grows on the trodden ground of the camp and its workshop. */
+const isTrodden = (x: number, z: number) =>
+  radius({ x, z }) < 6 ||
+  [TABLE, GRINDER].some((box) => isInside(box, { x, z }, WORKSHOP_MARGIN));
 const dummy = new THREE.Object3D();
 /** Low plants take their light from the sky above, like the ground they cover. */
 function faceUp(geometry: THREE.BufferGeometry) {
@@ -81,7 +87,7 @@ export class Undergrowth {
             const wx = (x + random()) * SIZE,
               wz = (z + random()) * SIZE;
             if (
-              radius({ x: wx, z: wz }) < 6 ||
+              isTrodden(wx, wz) ||
               random() < 0.23 + 0.14 * Math.sin(wx * 0.23) * Math.cos(wz * 0.21)
             )
               continue;

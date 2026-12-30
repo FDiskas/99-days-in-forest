@@ -21,6 +21,8 @@ updated: 2026-12-30
 - Do not add GLSL or `onBeforeCompile`: WebGPURenderer ignores both.
 - Do not switch `castShadow` or light visibility during play: each change rebuilds every shader (freeze of 1–1.5 s). Set the intensity to 0 instead.
 - Do not calculate noise inside a ray loop: software WebGL 2 hangs on it. Use `src/render/fire/noise-texture.ts`.
+- Do not add or remove lights during play, for the same reason. Torches share a fixed pool of 4 lights (`src/render/structures/torches.ts`).
+- Start Playwright from PowerShell in `C:\...` with a capital drive letter. From Git Bash with `c:` it fails with "did not expect test() to be called here".
 - `vite preview` holds a lock: stop other previews of this project before `bun run e2e`.
 - Attach a camera to a friend only through `companionPlace` (the drawn body). The position in the state jumps with every network message.
 - Tool upgrades from chests go to the whole team, other loot to the finder. This was an implementation choice, not an answer of the owner.

@@ -1,6 +1,6 @@
 import { clamp } from "./domain/math";
 import type { Simulation } from "./domain/simulation";
-import type { Vec2 } from "./domain/types";
+import type { Slot, Vec2 } from "./domain/types";
 import { isTestPage } from "./test-mode";
 import { WheelSteps } from "./wheel-steps";
 export type InputHandlers = {
@@ -13,6 +13,10 @@ export type InputHandlers = {
   feed: () => void;
   plant: () => void;
   drop: () => void;
+  dismantle: () => void;
+  slot: (slot: Slot) => void;
+  /** Picks the next thing in the bag or the next kit. */
+  next: () => void;
   quality: () => void;
   select: (n: number) => void;
 };
@@ -52,15 +56,13 @@ export class Input {
       if (event.code === "KeyQ") handlers.feed();
       if (event.code === "KeyF") handlers.plant();
       if (event.code === "KeyG") handlers.drop();
+      if (event.code === "KeyX") handlers.dismantle();
+      if (event.code === "KeyR") handlers.next();
       if (event.code === "KeyK") handlers.quality();
       if (event.code === "KeyC")
         sim.state.player.thirdPerson = !sim.state.player.thirdPerson;
-      if (["Digit1", "Digit2", "Digit3"].includes(event.code))
-        sim.state.player.slot = Number(event.code.at(-1)) as 1 | 2 | 3;
-      if (event.code === "KeyR" && sim.state.player.inventory.length)
-        handlers.select(
-          (sim.state.player.selected + 1) % sim.state.player.inventory.length,
-        );
+      if (/^Digit[1-4]$/.test(event.code))
+        handlers.slot(Number(event.code.at(-1)) as Slot);
     });
     window.addEventListener("keyup", (event) => this.keys.delete(event.code));
     addEventListener("blur", () => {
@@ -119,7 +121,11 @@ export class Input {
           this.handlers.select(
             (p.selected + step + p.inventory.length) % p.inventory.length,
           );
-        else p.slot = (((p.slot + step + 2) % 3) + 1) as 1 | 2 | 3;
+        else {
+          const hasKits = Object.values(p.kits).some((count) => count > 0);
+          const slots = hasKits ? 4 : 3;
+          p.slot = (((p.slot - 1 + step + slots) % slots) + 1) as Slot;
+        }
       },
       { passive: false },
     );

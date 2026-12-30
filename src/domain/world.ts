@@ -1,4 +1,4 @@
-import { WORLD_RADIUS } from "./constants";
+import { LARGE_TREE_HP, TREE_HP, WORLD_RADIUS } from "./constants";
 import { distance, polar, radius, rng } from "./math";
 import type {
   Chest,
@@ -56,7 +56,7 @@ export function generateWorld(seed: number): GeneratedWorld {
       kind: KINDS[Math.floor(random() * KINDS.length)]!,
       scale: (large ? 1.35 : 1) * (0.78 + random() * 0.42),
       large,
-      hp: large ? 90 : 45,
+      hp: large ? LARGE_TREE_HP : TREE_HP,
     });
   };
   for (let i = 0; i < 20; i++)
@@ -113,7 +113,7 @@ export function generateWorld(seed: number): GeneratedWorld {
       kind: KINDS[Math.floor(dense() * KINDS.length)]!,
       scale: 0.72 + dense() * 0.55,
       large: false,
-      hp: 45,
+      hp: TREE_HP,
     };
     trees.push(tree);
     local.add(tree);

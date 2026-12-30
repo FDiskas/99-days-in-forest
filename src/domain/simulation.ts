@@ -1,12 +1,16 @@
 import {
   ATTACK_COOLDOWN,
+  AXE_REACH,
   FIRE_HEALING_PER_SECOND,
   MAX_FUEL,
   MAX_HP,
   MAX_STAMINA,
+  LOGS_PER_TREE,
+  PLANT_GROWTH_DAYS,
   PLANTED_TREE,
   PLAYER_SPEED,
   RUN_SPEED,
+  SPEAR_REACH,
   SPRINT_COST_PER_SECOND,
   SPRINT_RECOVERY_STAMINA,
   STAMINA_REGEN_PER_SECOND,
@@ -48,6 +52,16 @@ import {
   standingPlayers,
 } from "./players";
 import { offerHelp, updateRecovery } from "./recovery";
+import { Barriers } from "./barriers";
+import { descend, isOnTop, isSameLevel, towerUnder } from "./climbing";
+import {
+  GRINDER,
+  isFenceBetween,
+  isTableBuilt,
+  nearestPointOf,
+  TABLE,
+} from "./structures";
+import { Workshop } from "./workshop";
 import { Grid, generateWorld } from "./world";
 import {
   BEHAVIOR,
@@ -56,6 +70,7 @@ import {
   interruptAttack,
   keepStandoff,
   separate,
+  settle,
   smells,
   updateEnemy,
 } from "./enemies";
@@ -76,12 +91,26 @@ import type {
   Vec2,
 } from "./types";
 const FIRE_REACH = 5.2;
-const AXE_REACH = 3.1;
-const SPEAR_REACH = 5;
+const USUAL_TOUCH = 1.6;
+const TABLE_REACH = 3.2;
+const GRINDER_REACH = 2.8;
+const STRUCTURE_REACH = 2.6;
+/** Things next to a structure are more important than the structure. */
+const STRUCTURE_HANDICAP = 1.5;
 /** Depth of the chest and head that stand in front of an enemy's centre. */
 const BODY_DEPTH = 0.7;
 const REMEMBERED_EVENTS = 12;
 const BAG_IS_FULL = "Maišas pilnas. R – pasirink, G – išmesk daiktą.";
+type Candidate = {
+  target: Target;
+  position: Vec2;
+  reach: number;
+  /** Largest angle between the gaze and the target. */
+  angle?: number;
+  /** Up to this distance the target may also be beside or behind the player. */
+  touch?: number;
+  handicap?: number;
+};
 type ToolUpgrade = Extract<Loot, { kind: "upgrade" }>;
 /** Large animals are hit on the muzzle, well before their centre is in reach. */
 export const strikingDistance = (enemy: Enemy, slot: State["player"]["slot"]) =>
@@ -94,6 +123,8 @@ export class Simulation {
   readonly world: GeneratedWorld;
   readonly trees: Grid<Tree>;
   readonly events: GameEvent[] = [];
+  readonly workshop: Workshop;
+  private readonly barriers = new Barriers();
   private cues: Cue[] = [];
   private nextEventId = 1;
   private grown = new Set<string>();
@@ -101,6 +132,11 @@ export class Simulation {
     this.state = saved || createState(seed);
     this.world = generateWorld(this.state.seed);
     this.trees = new Grid(this.world.trees);
+    this.workshop = new Workshop(this, {
+      tell: (player, message, tone) => this.tell(player, message, tone),
+      emit: (message, tone) => this.emit(message, tone),
+      cue: (cue) => this.cues.push(cue),
+    });
     if (!saved) initialEnemies(this.state);
     this.growPlants();
   }
@@ -229,22 +265,37 @@ export class Simulation {
       player.hp = Math.min(MAX_HP, player.hp + dt * FIRE_HEALING_PER_SECOND);
   }
   private updateEnemies(dt: number) {
-    const { state, trees, cues } = this;
+    const { state, trees, cues, barriers } = this;
+    barriers.sync(state);
     updateSpawns({
       state,
       cues,
       notify: (message, tone) => this.emit(message, tone),
     });
     const living = state.enemies.filter((enemy) => enemy.hp > 0);
-    for (const enemy of living) updateEnemy(enemy, { state, trees, cues, dt });
+    const before = living.map(({ position }) => position);
+    for (const enemy of living)
+      updateEnemy(enemy, { state, trees, barriers, cues, dt });
     separate(living);
-    for (const { position } of standingPlayers(state))
-      keepStandoff(living, position);
-    for (const enemy of state.enemies) if (enemy.hp <= 0) enemy.deadTime += dt;
+    for (const player of standingPlayers(state)) keepStandoff(living, player);
+    living.forEach((enemy, i) =>
+      settle(enemy, before[i]!, { state, barriers }),
+    );
+    for (const enemy of state.enemies)
+      if (enemy.hp <= 0) this.updateCorpse(enemy, dt);
     removeGoneEnemies(state);
   }
-  move(position: Vec2, player = this.state.player) {
-    player.position = bound(position, WORLD_RADIUS - 2);
+  private updateCorpse(enemy: Enemy, dt: number) {
+    enemy.deadTime += dt;
+    const tower = towerUnder(enemy, this.state);
+    if (!tower || !isOnTop(enemy)) descend(enemy, tower, dt);
+  }
+  move(
+    { x, z, altitude = 0 }: Vec2 & { altitude?: number },
+    player = this.state.player,
+  ) {
+    player.position = bound({ x, z }, WORLD_RADIUS - 2);
+    player.altitude = altitude;
   }
   private growPlants() {
     for (const plant of this.state.plants) {
@@ -270,38 +321,111 @@ export class Simulation {
   }
   target(player = this.state.player): Target | null {
     if (!isUp(player)) return null;
-    const p = player.position;
-    const candidates: { target: Target; score: number }[] = [];
-    const add = (target: Target, position: Vec2, max: number, angle = 0.8) => {
+    const isOnGround = isSameLevel(player, { ...player, altitude: 0 });
+    const candidates = [
+      ...this.beings(player),
+      ...(isOnGround ? this.things(player) : []),
+    ];
+    const { position: p, yaw } = player;
+    let best: { target: Target; score: number } | null = null;
+    for (const candidate of candidates) {
+      const { target, position, reach, angle = 0.8 } = candidate;
+      const { touch = USUAL_TOUCH, handicap = 0 } = candidate;
       const d = distance(p, position);
-      const delta = Math.abs(angleDelta(player.yaw, angleTo(p, position)));
-      if (d <= max && (d < 1.6 || delta < angle))
-        candidates.push({ target, score: d + delta * 0.7 });
+      const delta = Math.abs(angleDelta(yaw, angleTo(p, position)));
+      const score = d + delta * 0.7 + handicap;
+      const isInView = d <= reach && (d < touch || delta < angle);
+      if (isInView && (!best || score < best.score)) best = { target, score };
+    }
+    return best?.target ?? null;
+  }
+  private beings(player: Player): Candidate[] {
+    const enemies = this.state.enemies
+      .filter((enemy) => enemy.hp > 0 && this.canStrike(player, enemy))
+      .map((enemy) => ({
+        target: { kind: "enemy", enemy } as const,
+        position: enemy.position,
+        reach: strikingDistance(enemy, player.slot),
+        angle: 0.95,
+      }));
+    const fallen = activePlayers(this.state)
+      .filter((friend) => friend.condition === "down")
+      .map((friend) => ({
+        target: { kind: "companion", player: friend } as const,
+        position: friend.position,
+        reach: 3,
+        angle: 1.3,
+      }));
+    return [...enemies, ...fallen];
+  }
+  private things({ position: p }: Player): Candidate[] {
+    const { state, world } = this;
+    const isClose = ({ position }: { position: Vec2 }) =>
+      distance(p, position) < 5;
+    return [
+      ...this.trees
+        .near(p, 4.7)
+        .filter((tree) => this.treeAlive(tree))
+        .map((tree) => ({
+          target: { kind: "tree", tree } as const,
+          position: tree.position,
+          reach: 3.4 + tree.scale * 0.5,
+        })),
+      ...this.activeResources.filter(isClose).map((resource) => ({
+        target: { kind: "resource", resource } as const,
+        position: resource.position,
+        reach: 3.1,
+        angle: 1.1,
+      })),
+      ...world.chests
+        .filter((c) => isClose(c) && !state.lootedChests.includes(c.id))
+        .map((chest) => ({
+          target: { kind: "chest", chest } as const,
+          position: chest.position,
+          reach: 3.7,
+          angle: 1,
+        })),
+      ...state.structures.filter(isClose).map((structure) => ({
+        target: { kind: "structure", structure } as const,
+        position: nearestPointOf(structure, p),
+        reach: STRUCTURE_REACH,
+        touch: 0,
+        handicap: STRUCTURE_HANDICAP,
+      })),
+      ...this.campThings(p),
+    ];
+  }
+  private campThings(p: Vec2): Candidate[] {
+    const table: Candidate = {
+      target: { kind: "table" },
+      position: TABLE.position,
+      reach: TABLE_REACH,
+      angle: 1,
     };
-    for (const tree of this.trees.near(p, 4.7))
-      if (this.treeAlive(tree))
-        add({ kind: "tree", tree }, tree.position, 3.4 + tree.scale * 0.5);
-    for (const resource of this.activeResources)
-      if (distance(p, resource.position) < 5)
-        add({ kind: "resource", resource }, resource.position, 3.1, 1.1);
-    for (const chest of this.world.chests)
-      if (!this.state.lootedChests.includes(chest.id))
-        add({ kind: "chest", chest }, chest.position, 3.7, 1);
-    for (const enemy of this.state.enemies)
-      if (enemy.hp > 0)
-        add(
-          { kind: "enemy", enemy },
-          enemy.position,
-          strikingDistance(enemy, player.slot),
-          0.95,
-        );
-    for (const friend of activePlayers(this.state))
-      if (friend.condition === "down")
-        add({ kind: "companion", player: friend }, friend.position, 3, 1.3);
-    if (radius(p) < FIRE_REACH)
-      add({ kind: "fire" }, { x: 0, z: 0 }, FIRE_REACH, 1.6);
-    candidates.sort((a, b) => a.score - b.score);
-    return candidates[0]?.target || null;
+    const grinder: Candidate = {
+      target: { kind: "grinder" },
+      position: GRINDER.position,
+      reach: GRINDER_REACH,
+      angle: 1,
+    };
+    const fire: Candidate = {
+      target: { kind: "fire" },
+      position: { x: 0, z: 0 },
+      reach: FIRE_REACH,
+      angle: 1.6,
+    };
+    return [
+      table,
+      ...(isTableBuilt(this.state) ? [grinder] : []),
+      ...(radius(p) < FIRE_REACH ? [fire] : []),
+    ];
+  }
+  /** Blows do not pass a high fence and do not reach up or down a tower. */
+  private canStrike(player: Player, enemy: Enemy) {
+    return (
+      isSameLevel(player, enemy) &&
+      !isFenceBetween(this.state.structures, player.position, enemy.position)
+    );
   }
   /** Uses the thing in front of the player. */
   interact(target = this.target(), player = this.state.player) {
@@ -321,6 +445,15 @@ export class Simulation {
         break;
       case "companion":
         offerHelp(player, target.player);
+        break;
+      case "table":
+        this.workshop.supplyTable(player);
+        break;
+      case "grinder":
+        this.workshop.saw(player);
+        break;
+      case "structure":
+        this.tell(player, "Išardyti: spausk X.");
         break;
       case "tree":
         this.tell(player, "Kirsti: pasirink kirvį (1) ir spausk pelę.");
@@ -402,7 +535,11 @@ export class Simulation {
     }
     takeItem(player, index);
     s.plants.push({ id: "P" + s.nextId++, position, plantedAt: s.elapsed });
-    this.tell(player, "Sėkla pasodinta. Išaugs per 3 dienas.", "success");
+    this.tell(
+      player,
+      `Sėkla pasodinta. Dienų iki medžio: ${PLANT_GROWTH_DAYS}.`,
+      "success",
+    );
     return true;
   }
   openChest(id: string, player = this.state.player) {
@@ -447,7 +584,7 @@ export class Simulation {
   }
   /** Swings the tool in hand. Returns whether the blow landed on something. */
   attack(target = this.target(), player = this.state.player) {
-    if (!isUp(player) || player.attackCooldown > 0 || player.slot === 3)
+    if (!isUp(player) || player.attackCooldown > 0 || player.slot > 2)
       return false;
     if (!combatDamage(player)) {
       this.tell(player, "Ieties dar neturi.");
@@ -464,7 +601,8 @@ export class Simulation {
       return this.chop(target.tree, choppingDamage(player), player)
         ? "wood"
         : "air";
-    if (target?.kind !== "enemy") return "air";
+    if (target?.kind !== "enemy" || !this.canStrike(player, target.enemy))
+      return "air";
     this.hitEnemy(target.enemy, combatDamage(player), player);
     return "hit";
   }
@@ -483,18 +621,22 @@ export class Simulation {
     treeHp[tree.id] = hp;
     if (!hp) {
       this.scatterWood(tree);
-      this.tell(player, "Medis nukirstas: 3 malkos ir sėkla.", "success");
+      this.tell(
+        player,
+        `Medis nukirstas: malkų – ${LOGS_PER_TREE} ir sėkla.`,
+        "success",
+      );
     }
     return true;
   }
   private scatterWood({ position }: Tree) {
     const s = this.state;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i <= LOGS_PER_TREE; i++) {
       const offset = polar(1.05 + i * 0.13, (i * Math.PI) / 2 + 0.5);
       s.drops.push({
         id: "D" + s.nextId++,
         position: { x: position.x + offset.x, z: position.z + offset.z },
-        kind: i === 3 ? "seed" : "log",
+        kind: i === LOGS_PER_TREE ? "seed" : "log",
       });
     }
   }

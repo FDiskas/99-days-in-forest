@@ -8,6 +8,7 @@ import { HumanMotion, type HumanPose } from "./human-motion";
 import { createHumanRig, WILD_OUTFIT } from "./human-rig";
 import { createAntlers, createSkullMask } from "./skull-mask";
 const POSITION_SMOOTHING = 20;
+const HEIGHT_SMOOTHING = 14;
 const STRIKE_SECONDS = 0.45;
 const STAGGER_SECONDS = 0.6;
 const COLLAPSE_SECONDS = 0.75;
@@ -26,10 +27,12 @@ export class HumanActor implements EnemyActor {
   private sinceStrike = Infinity;
   private sinceStagger = Infinity;
   private speed = 0;
+  private altitude: number;
   constructor(
     enemy: Enemy,
     private readonly ground: GroundHeight,
   ) {
+    this.altitude = enemy.altitude;
     const individual = Number(enemy.id.slice(1));
     this.motion = new HumanMotion(this.rig, individual * 1.7);
     this.rig.joints.head.add(createSkullMask());
@@ -47,7 +50,9 @@ export class HumanActor implements EnemyActor {
     this.sinceStagger += dt;
     if (dt > 0 && enemy.hp > 0) this.followBody(enemy, dt);
     const { position } = this.object;
-    position.y = this.ground(position.x, position.z);
+    this.altitude +=
+      (enemy.altitude - this.altitude) * (1 - Math.exp(-HEIGHT_SMOOTHING * dt));
+    position.y = this.ground(position.x, position.z) + this.altitude;
     this.motion.update(this.poseFor(enemy), dt);
   }
   private followBody({ position: target, heading }: Enemy, dt: number) {

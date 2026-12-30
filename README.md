@@ -1,6 +1,6 @@
 # 99 dienos miške
 
-Naršyklinis 3D išgyvenimo žaidimas. Atsitiktinis baigtinis miškas, 5 minučių paros (3 min. dienos, 2 min. nakties), dinamiška laužo teritorija, ištekliai, tobulinami įrankiai, sėklos, plėšrūnai ir naktiniai laukinių žmonių užpuolimai. Po 99 dienų galima tęsti. Vienas išsaugojimas, mirtis jį panaikina, o rekordas išlieka. Galima žaisti vienam arba su draugais (iki 4 žaidėjų).
+Naršyklinis 3D išgyvenimo žaidimas. Atsitiktinis baigtinis miškas, 5 minučių paros (3 min. dienos, 2 min. nakties), dinamiška laužo teritorija, ištekliai, tobulinami įrankiai, gamybos stalas, tvoros ir bokštai, sėklos, plėšrūnai ir naktiniai laukinių žmonių užpuolimai. Po 99 dienų galima tęsti. Vienas išsaugojimas, mirtis jį panaikina, o rekordas išlieka. Galima žaisti vienam arba su draugais (iki 4 žaidėjų).
 
 ## Paleidimas Windows
 
@@ -15,11 +15,32 @@ Atidarykite http://127.0.0.1:5180. Nereikia serverio paskyros ar API rakto. Po p
 
 - W A S D – judėti; Shift – bėgti. Bėgimas eikvoja ištvermę: visiškai išsekęs veikėjas kurį laiką gali tik eiti.
 - Pelė – dairytis ir kirsti / durti; palaikius mygtuką kartojama kas 0,5 s.
-- E – paimti daiktą, atidaryti skrynią, paimti radinį arba įdėti kuro į laužą.
+- E – paimti daiktą, atidaryti skrynią, paimti radinį, įdėti kuro į laužą, mesti malką į stalo brėžinį ar lentpjūvę, atidaryti gamybos stalą.
 - Q – papildyti arba užkurti laužą, F – sodinti sėklą. G – išmesti pasirinktą daiktą. K – grafikos kokybė (Auto / Greita / Aukšta).
 - 1, 2, 3 – kirvis, ietis, maišas. R – pasirinkti kitą kuro vienetą. Pelės ratukas keičia įrankį arba maišo pasirinkimą: vienas piršto judesys – vienas žingsnis. Greitai sukant vaizdą ratukas neveikia, kad ginklas nepasikeistų netyčia.
+- 4 – statyba: pelės mygtukas pastato pagamintą daiktą, R parenka kitą. Žalias vaizdas – vieta tinka, raudonas – netinka. X – išardyti statinį ir atgauti jį visą.
+- Prie bokšto kopėčių W – lipti aukštyn, S – žemyn.
 - C – kamera; P / Esc – pauzė.
 - Užgesusį laužą užkuria bet kuris kuras: malka, anglis, degalai ar sėkla. R parenka kurą, Q jį sunaudoja.
+
+### Gamyba ir statyba
+
+- Šalia laužo stovi permatomas gamybos stalo brėžinys. Įmesk į jį 15 malkų (E) ir atsiras stalas su lentpjūve.
+- Lentpjūvė iš 1 malkos padaro 2 lentas. Lentos kaupiasi prie stalo ir yra bendros visiems žaidėjams.
+- Prie stalo spausk E, tada 1, 2 arba 3:
+
+| Daiktas | Kaina | Ką daro |
+|---|---|---|
+| Aukšta tvora (3 m) | 12 lentų | Niekas jos neperlipa ir nepralaužia, smūgiai pro ją nepraeina. Gretimų tvorų galai susijungia. |
+| Fakelas | 2 lentos ir 1 anglis | Šviečia visada, bet priešų nestabdo. |
+| Bokštas (4 m) | 24 lentos | Žvėrys viršuje nepasiekia. Laukiniai žmonės užlipa kopėčiomis ir puola viršuje. |
+
+- Vartų nėra: norėdamas išeiti iš aptvaro, išardyk vieną tvorą (X) ir pastatyk iš naujo.
+- Tvora ir bokštas statomi ne arčiau kaip 6,2 m nuo laužo, fakelas – 2,2 m.
+
+### Žaidimo skaičių keitimas
+
+Priešų sveikata ir žala, ginklų galia, paros trukmė, žaidėjo sveikata, kuro laikas, receptai ir užpuolimų dydis yra viename faile: src/config.ts. Pakeitus paros trukmę seni išsaugojimai išlaiko dienos numerį ir paros metą. Bendrame žaidime visų failas turi būti toks pat.
 
 ### Žaidimas su draugais
 
@@ -50,11 +71,11 @@ Vilkus ir meškas kuria [procedural-animals](https://github.com/majidmanzarpour/
 
 Medžius augina [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT) iš patch bloko [tree-generator](https://patch.gg/patch/tree-generator); kodas yra src/vendor/ez-tree. Pušies, eglės ir beržo nustatymai (aukštis, šakų kampai, lapų kiekis ir spalva) yra src/render/tree-species.ts. Vėjas perrašytas TSL kalba (src/render/tree-materials.ts). Pasodinta sėkla auga matomai: apie 0,9 m daigas, po paros apie 3 m, po 2 parų apie 7 m, po 3 parų – 13 m pušis, kurią galima kirsti.
 
-Žaidimo fizika naudoja Rapier charakterio valdiklį, reljefo trimesh ir medžių bei skrynių koliderius. Variklis ir simuliacija atskirti. Pasaulis atkuriamas iš seed; localStorage saugomi tik būsenos pokyčiai, veikėjas ir priešai.
+Žaidimo fizika naudoja Rapier charakterio valdiklį, reljefo trimesh ir medžių bei skrynių koliderius. Variklis ir simuliacija atskirti. Pasaulis atkuriamas iš seed; localStorage saugomi tik būsenos pokyčiai, statiniai, veikėjas ir priešai. Tvoras priešai apeina pagal atstumų lauką (src/domain/barriers.ts).
 
 Bendrame žaidime simuliacija vyksta tik šeimininko naršyklėje. Ji 15 kartų per sekundę siunčia būseną, o svečiai siunčia savo padėtį ir veiksmus. Tinklo kodas yra src/net.
 
-Laužo, miško, staugimo, urzgimo, kvėpavimo, širdies ir mosto garsai iškirpti iš įrašų, kurių originalai yra audio-sources (šaltiniai – audio-sources/CREDITS.md). Iškirpti iš naujo: bun run recordings (reikia ffmpeg). Kiti garsai – žingsniai, meškos, žmonės, smūgiai – yra originalūs ir procedūriniai: bun run samples. Failų sąrašas yra src/audio/sound-files.ts. Laužas, staugimas, urzgimas, puolimas ir priešo žingsniai poziciniai; miško fonas, širdies plakimas ir veikėjo garsai – nekryptiniai. Kai priešas medžioja, miškas nutyla.
+Laužo, miško, staugimo, urzgimo, kvėpavimo, širdies ir mosto garsai iškirpti iš įrašų, kurių originalai yra audio-sources (šaltiniai – audio-sources/CREDITS.md). Iškirpti iš naujo: bun run recordings (reikia ffmpeg). Kiti garsai – žingsniai, meškos, žmonės, smūgiai, lentpjūvė, plaktukas – yra originalūs ir procedūriniai: bun run samples. Failų sąrašas yra src/audio/sound-files.ts. Laužas, staugimas, urzgimas, puolimas ir priešo žingsniai poziciniai; miško fonas, širdies plakimas ir veikėjo garsai – nekryptiniai. Kai priešas medžioja, miškas nutyla.
 
 ## Testai ir build
 

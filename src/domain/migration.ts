@@ -1,11 +1,14 @@
-import { DAY_SECONDS, MAX_FUEL, MAX_STAMINA } from "./constants";
+import { DAY_SECONDS, MAX_FUEL, MAX_HP, MAX_STAMINA } from "./constants";
 import { isUp, revive } from "./players";
 import { createPlayer, enemyStats, HOST_ID } from "./rules";
 import type { Enemy, Plant, Player, State } from "./types";
 const V1_DAY_SECONDS = 120;
 const V2_DAY_SECONDS = 600;
+const V3_DAY_SECONDS = 300;
 const V1_TIME_SCALE = V2_DAY_SECONDS / V1_DAY_SECONDS;
-const V2_TIME_SCALE = DAY_SECONDS / V2_DAY_SECONDS;
+/** Towers came with version 4. Before, everybody stood on the ground. */
+type Grounded<Body> = Omit<Body, "altitude"> & { altitude?: number };
+type Added = "daySeconds" | "tableLogs" | "planks" | "structures";
 type EnemyV1 = Pick<
   Enemy,
   | "id"
@@ -25,6 +28,7 @@ export type StateV1 = Omit<
   | "companions"
   | "guestKeys"
   | "enemies"
+  | Added
   | "scoutDay"
   | "nextHuntAt"
 > & {
@@ -36,20 +40,23 @@ export type StateV1 = Omit<
 /** Saves from before the multiplayer game have no companions. */
 type StateV2 = Omit<
   State,
-  "version" | "player" | "companions" | "guestKeys"
+  "version" | "player" | "companions" | "guestKeys" | "enemies" | Added
 > & {
   version: 2;
   player: Partial<Player> & Pick<Player, "hp">;
-  companions?: Player[];
+  companions?: (Partial<Player> & Pick<Player, "id" | "name">)[];
+  enemies: Grounded<Enemy>[];
   guestKeys?: Record<string, string>;
 };
 type StateV3 = Omit<StateV2, "version"> & { version: 3 };
-export type StoredState = StateV3 | StateV2 | StateV1;
+type StateV4 = Omit<StateV3, "version"> & { version: 4 } & Pick<State, Added>;
+export type StoredState = StateV4 | StateV3 | StateV2 | StateV1;
 const migrateEnemy = (old: EnemyV1): Enemy => ({
   id: old.id,
   kind: old.kind,
   level: old.level,
   position: old.position,
+  altitude: 0,
   hp: enemyStats(old.kind, old.level).hp,
   heading: old.heading,
   mode: old.raid ? "raid" : "roam",
@@ -79,37 +86,72 @@ function migrateV1({ nightSpawnTime: _unused, ...old }: StateV1): StateV2 {
     nextHuntAt: elapsed,
   };
 }
-/** Version 2 days lasted 10 minutes. Fuel and the wait for the next hunt stay in seconds. */
-function migrateV2(old: StateV2): StateV3 {
-  const elapsed = old.elapsed * V2_TIME_SCALE;
+type Clock = Pick<State, "elapsed" | "fuel" | "plants" | "nextHuntAt">;
+/**
+ * Keeps the day number and the hour when a day gets another length.
+ * Fuel and the wait for the next hunt stay in seconds.
+ */
+function changeDayLength<Save extends Clock>(
+  old: Save,
+  from: number,
+  to: number,
+) {
+  if (from === to) return old;
+  const elapsed = (old.elapsed * to) / from;
   return {
     ...old,
-    version: 3,
     elapsed,
     fuel: Math.min(MAX_FUEL, old.fuel),
-    plants: scalePlants(old.plants, V2_TIME_SCALE),
+    plants: scalePlants(old.plants, to / from),
     nextHuntAt: elapsed + (old.nextHuntAt - old.elapsed),
   };
 }
+/** Version 2 days lasted 10 minutes. */
+const migrateV2 = (old: StateV2): StateV3 => ({
+  ...changeDayLength(old, V2_DAY_SECONDS, V3_DAY_SECONDS),
+  version: 3,
+});
+/** Version 3 had no crafting table, and its days always lasted 5 minutes. */
+const migrateV3 = (old: StateV3): StateV4 => ({
+  ...old,
+  version: 4,
+  daySeconds: V3_DAY_SECONDS,
+  tableLogs: 0,
+  planks: 0,
+  structures: [],
+});
 /** Friends join again by themselves, so a loaded game starts with one standing player. */
-function complete(stored: StateV3): State {
-  const player = { ...createPlayer(HOST_ID, ""), ...stored.player };
+function complete(stored: StateV4): State {
+  const save = changeDayLength(stored, stored.daySeconds, DAY_SECONDS);
+  const player = { ...createPlayer(HOST_ID, ""), ...save.player };
   if (!isUp(player)) revive(player);
-  const companions = (stored.companions ?? []).map((companion) => ({
+  player.hp = Math.min(MAX_HP, player.hp);
+  const companions = (save.companions ?? []).map((companion) => ({
+    ...createPlayer(companion.id, companion.name),
     ...companion,
     isConnected: false,
   }));
   return {
-    ...stored,
+    ...save,
+    daySeconds: DAY_SECONDS,
+    enemies: save.enemies.map((enemy) => ({ altitude: 0, ...enemy })),
     player,
     companions,
-    guestKeys: stored.guestKeys ?? {},
+    guestKeys: save.guestKeys ?? {},
   };
 }
 /** Returns the save in the current format, or null when the format is unknown. */
 export function migrateSave(stored: StoredState): State | null {
-  if (stored.version === 3) return complete(stored);
-  if (stored.version === 2) return complete(migrateV2(stored));
-  if (stored.version === 1) return complete(migrateV2(migrateV1(stored)));
-  return null;
+  switch (stored.version) {
+    case 4:
+      return complete(stored);
+    case 3:
+      return complete(migrateV3(stored));
+    case 2:
+      return complete(migrateV3(migrateV2(stored)));
+    case 1:
+      return complete(migrateV3(migrateV2(migrateV1(stored))));
+    default:
+      return null;
+  }
 }

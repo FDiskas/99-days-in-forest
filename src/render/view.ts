@@ -15,6 +15,7 @@ import { PlayerCamera } from "./player-camera";
 import { PropsView } from "./props";
 import { bestPixelRatio, type GraphicsDevice } from "./renderer";
 import { SkyView } from "./sky";
+import { StructuresView } from "./structures/structures-view";
 import { createTerrain } from "./terrain";
 import { Undergrowth } from "./undergrowth";
 const SHADOW_INTERVAL = { hardware: 1 / 30, software: 0.5 } as const;
@@ -41,6 +42,7 @@ export class GameView {
   private forest: ForestView;
   private fire: CampfireView;
   private props: PropsView;
+  private structures: StructuresView;
   private characters: CharactersView;
   private blood: BloodView;
   private tool: HeldTool;
@@ -80,6 +82,7 @@ export class GameView {
     });
     if (isSoftware) this.fire.setDetail("coarse");
     this.props = new PropsView(this.scene, sim);
+    this.structures = new StructuresView(this.scene, sim);
     this.characters = new CharactersView(this.scene, sim);
     this.blood = new BloodView(this.scene, (x, z) =>
       heightAt(x, z, sim.state.seed),
@@ -99,11 +102,13 @@ export class GameView {
   async warmUp() {
     await this.characters.prepare();
     this.fire.warmUp(this.renderer);
+    this.structures.prepare();
     await this.composer.compile();
     this.atmosphere.refreshShadow();
     this.composer.render();
     await nextFrame();
     this.characters.hideModels();
+    this.structures.hideModels();
   }
   render(frame: ViewFrame) {
     const { dt, speed } = frame;
@@ -124,12 +129,19 @@ export class GameView {
       this.forest.sync();
       this.undergrowth.sync();
       this.props.sync(this.clock);
+      this.structures.sync();
       this.nextSync = this.clock + 0.12;
     }
     this.fire.update(this.renderer, {
       time: this.clock,
       dt,
       fogAtFire: this.atmosphere.fogAfter(camera.position.length()),
+    });
+    this.structures.update({
+      time: this.clock,
+      dt,
+      viewer: carrier.position,
+      fogAfter: (metres) => this.atmosphere.fogAfter(metres),
     });
     this.characters.sync(
       { dt, camera, darkness: this.atmosphere.darkness },
@@ -160,6 +172,10 @@ export class GameView {
   react(cue: Cue) {
     if (cue.kind === "swing") {
       this.swing(cue.playerId);
+      return;
+    }
+    if (cue.kind === "work") {
+      if (cue.work === "saw") this.structures.sawLog();
       return;
     }
     this.characters.react(cue);

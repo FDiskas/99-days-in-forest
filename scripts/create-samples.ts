@@ -3,6 +3,7 @@ import { rng } from "../src/domain/math";
 import { creatureSamples, createCreatureSample } from "./creature-samples";
 import { createFootstep, FOOTSTEP_SEEDS } from "./footsteps";
 import { SAMPLE_RATE, wav } from "./synth";
+import { createHammering, createSawing } from "./workshop-samples";
 const DREAD_SECONDS = 12;
 const DREAD_SEED = 93;
 const EDGE_SECONDS = 0.35;
@@ -37,4 +38,8 @@ for (const name of Object.keys(
   creatureSamples,
 ) as (keyof typeof creatureSamples)[])
   await save(name, createCreatureSample(name));
-console.log("Created original, procedural drone, footsteps and creatures.");
+await save("saw", createSawing());
+await save("hammer", createHammering());
+console.log(
+  "Created original, procedural drone, footsteps, creatures and wood work.",
+);

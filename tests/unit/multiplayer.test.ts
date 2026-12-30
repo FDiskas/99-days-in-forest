@@ -6,6 +6,7 @@ import {
   REVIVE_SECONDS,
   REVIVED_HP,
 } from "../../src/domain/constants";
+import { Barriers } from "../../src/domain/barriers";
 import { spawnEnemy, updateEnemy } from "../../src/domain/enemies";
 import { distance } from "../../src/domain/math";
 import { preyFor, watchedFriend } from "../../src/domain/players";
@@ -171,7 +172,13 @@ describe("enemies against a team", () => {
       mode: "attack",
     });
     for (let t = 0; t < 3; t += TICK)
-      updateEnemy(wolf, { state, trees: sim.trees, cues: [], dt: TICK });
+      updateEnemy(wolf, {
+        state,
+        trees: sim.trees,
+        barriers: new Barriers(),
+        cues: [],
+        dt: TICK,
+      });
     expect(friend.hp).toBeLessThan(100);
     expect(host.hp).toBe(100);
   });

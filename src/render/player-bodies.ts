@@ -13,6 +13,7 @@ import { SmoothFollow } from "./smooth-follow";
 const SWING_SECONDS = 0.45;
 const COLLAPSE_SECONDS = 0.6;
 const TURN_SMOOTHING = 12;
+const HEIGHT_SMOOTHING = 14;
 /** Tilts a tool out of the bent forearm until it stands upright. */
 const GRIP_TILT = 1.35;
 /** Friends wear other coats, so that everyone can tell who is who. */
@@ -90,10 +91,12 @@ export class CompanionBody {
   readonly object: THREE.Object3D;
   private readonly path: SmoothFollow;
   private collapse = 0;
+  private altitude: number;
   constructor(
-    { id, name, position, yaw }: Player,
+    { id, name, position, yaw, altitude }: Player,
     private readonly ground: GroundHeight,
   ) {
+    this.altitude = altitude;
     const outfit = Number(id.slice(1)) % COMPANION_OUTFITS.length;
     this.body = new Survivor(COMPANION_OUTFITS[outfit]!);
     this.object = this.body.object;
@@ -118,11 +121,13 @@ export class CompanionBody {
     this.tag.sync(player, camera.position.distanceTo(this.object.position));
   }
   /** Moves the body. A camera that follows it must read the position after this. */
-  follow({ position: goal, yaw }: Player, dt: number) {
+  follow({ position: goal, yaw, altitude }: Player, dt: number) {
     const { position, rotation } = this.object;
     this.path.update(goal, dt);
     const { x, z } = this.path.position;
-    position.set(x, this.ground(x, z), z);
+    this.altitude +=
+      (altitude - this.altitude) * (1 - Math.exp(-HEIGHT_SMOOTHING * dt));
+    position.set(x, this.ground(x, z) + this.altitude, z);
     rotation.y +=
       angleDelta(yaw, rotation.y) * (1 - Math.exp(-TURN_SMOOTHING * dt));
   }

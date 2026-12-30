@@ -21,6 +21,8 @@ export const SHOT_FILES = {
   flesh: ["flesh.wav"],
   hurt: ["hurt.wav"],
   twig: ["twig.wav"],
+  saw: ["saw.wav"],
+  hammer: ["hammer.wav"],
 } as const;
 export type LoopName = keyof typeof LOOP_FILES;
 export type ShotName = keyof typeof SHOT_FILES;

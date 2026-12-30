@@ -1,4 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import type { Action } from "../../src/domain/actions";
+import { TABLE_LOGS } from "../../src/domain/constants";
+import { towards } from "../../src/domain/math";
+import { TABLE } from "../../src/domain/structures";
 import { spawnEnemy } from "../../src/domain/enemies";
 import { Simulation } from "../../src/domain/simulation";
 import { GuestSession } from "../../src/net/guest-session";
@@ -124,6 +128,43 @@ describe("playing", () => {
     expect(guest.sim.state.fuel).toBeCloseTo(sim.state.fuel, 0);
     expect(guest.sim.state.player.inventory).toEqual([]);
   });
+  test("the guest fills the blueprint, saws, crafts and builds for everyone", async () => {
+    const { sim, join, play } = openGame();
+    const guest = await join("Ona");
+    const [body] = sim.state.companions;
+    sim.state.tableLogs = TABLE_LOGS - 1;
+    body!.inventory = ["log", "log", "coal"];
+    const act = (action: Action) => {
+      guest.act(action);
+      play([guest], 0.2);
+    };
+    guest.sim.move(towards(TABLE.position, TABLE.yaw, 1.5));
+    act({ kind: "interact", target: { kind: "table" } });
+    act({ kind: "interact", target: { kind: "grinder" } });
+    expect(guest.sim.state.planks).toBe(2);
+    act({ kind: "craft", item: "torch" });
+    expect(guest.sim.state.player.kits.torch).toBe(1);
+    guest.sim.move({ x: -8.6, z: 0 });
+    guest.sim.state.player.yaw = 0;
+    act({ kind: "build", item: "torch" });
+    expect(sim.state.structures.map(({ kind }) => kind)).toEqual(["torch"]);
+    expect(guest.sim.state.structures).toEqual(sim.state.structures);
+    const [torch] = sim.state.structures;
+    act({ kind: "dismantle", target: { kind: "structure", id: torch!.id } });
+    expect(guest.sim.state.structures).toEqual([]);
+  });
+  test("only a tower lifts a guest", async () => {
+    const { sim, join, play } = openGame();
+    const guest = await join("Ona");
+    const [body] = sim.state.companions;
+    guest.sim.move({ x: 60, z: 60, altitude: 4 });
+    play([guest], 0.2);
+    expect(body!.altitude).toBe(0);
+    const position = { x: 60, z: 60 };
+    sim.state.structures = [{ id: "B1", kind: "tower", position, yaw: 0 }];
+    play([guest], 0.2);
+    expect(body!.altitude).toBe(4);
+  });
   test("things out of reach stay where they are", async () => {
     const { sim, join, play } = openGame();
     const guest = await join("Ona");
@@ -187,6 +228,7 @@ describe("playing", () => {
 describe("messages", () => {
   const pose = {
     position: { x: 1, z: 2 },
+    altitude: 0,
     yaw: 0,
     pitch: 0,
     stamina: 5,
