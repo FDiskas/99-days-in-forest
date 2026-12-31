@@ -13,8 +13,9 @@ import {
   RESOURCE_NAMES,
   SPEAR_DAMAGE,
   TOOL_NAMES,
+  TREE_HP,
 } from "./constants";
-import { clamp, radius } from "./math";
+import { clamp, radius, rng } from "./math";
 import type {
   EnemyKind,
   Level,
@@ -24,6 +25,7 @@ import type {
   ResourceKind,
   State,
   Tree,
+  TreeKind,
   Vec2,
 } from "./types";
 export const dayFrom = (elapsed: number) =>
@@ -39,6 +41,32 @@ export const canPlant = (p: Vec2, fuel: number) =>
 /** 0 for a seed that was just planted, 1 for a full-grown tree. */
 export const growthOf = ({ plantedAt }: Plant, elapsed: number) =>
   clamp((elapsed - plantedAt) / PLANT_GROWTH_SECONDS, 0, 1);
+const TREE_KINDS: TreeKind[] = ["pine", "spruce", "birch"];
+/** Smallest size of a planted tree, and the range above it. */
+const PLANTED_SCALE = { least: 0.78, spread: 0.44 } as const;
+/**
+ * Random numbers that belong to one plant. They come from its place and number,
+ * so a save needs no extra data and all players see the same tree.
+ */
+export const chanceOf = ({ id, position: { x, z } }: Plant, seed: number) =>
+  rng(
+    seed ^
+      Math.imul(Number(id.slice(1)), 0x9e3779b1) ^
+      Math.imul(Math.round(x * 100), 0x85ebca6b) ^
+      Math.imul(Math.round(z * 100), 0xc2b2ae35),
+  );
+/** What a planted seed becomes. */
+export function treeFrom(plant: Plant, seed: number): Tree {
+  const random = chanceOf(plant, seed);
+  return {
+    id: plant.id,
+    position: plant.position,
+    kind: TREE_KINDS[Math.floor(random() * TREE_KINDS.length)]!,
+    scale: PLANTED_SCALE.least + random() * PLANTED_SCALE.spread,
+    large: false,
+    hp: TREE_HP,
+  };
+}
 export const capacity = (level: Level) => BAG_CAPACITY[level];
 export const canPickup = ({ inventory, bag }: Player) =>
   inventory.length < capacity(bag);
@@ -58,6 +86,7 @@ export function createPlayer(id: string, name: string): Player {
   return {
     id,
     name,
+    look: "man",
     isConnected: true,
     condition: "up",
     downTime: 0,
@@ -71,6 +100,7 @@ export function createPlayer(id: string, name: string): Player {
     hp: MAX_HP,
     stamina: MAX_STAMINA,
     exhausted: false,
+    isCrouching: false,
     axe: 1,
     spear: 0,
     bag: 1,

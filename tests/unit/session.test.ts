@@ -3,11 +3,16 @@ import type { Action } from "../../src/domain/actions";
 import { TABLE_LOGS } from "../../src/domain/constants";
 import { towards } from "../../src/domain/math";
 import { TABLE } from "../../src/domain/structures";
+import type { Look } from "../../src/domain/types";
 import { spawnEnemy } from "../../src/domain/enemies";
 import { Simulation } from "../../src/domain/simulation";
 import { GuestSession } from "../../src/net/guest-session";
 import { HostSession } from "../../src/net/host-session";
-import { readGuestMessage, readHostMessage } from "../../src/net/protocol";
+import {
+  readGuestMessage,
+  readHostMessage,
+  readLook,
+} from "../../src/net/protocol";
 import {
   cleanRoomCode,
   createRoomCode,
@@ -22,8 +27,8 @@ function openGame() {
   sim.state.nextHuntAt = Infinity;
   const { room, connect } = loopbackRoom();
   const host = new HostSession(sim, room);
-  const join = (name: string, key = name) =>
-    GuestSession.join(connect(), { name, key });
+  const join = (name: string, key = name, look: Look = "man") =>
+    GuestSession.join(connect(), { name, look, key });
   const play = (guests: GuestSession[], seconds: number) => {
     for (let t = 0; t < seconds; t += TICK) {
       sim.step(TICK);
@@ -44,6 +49,19 @@ describe("joining", () => {
       "Jonas",
     ]);
     expect(sim.state.companions).toHaveLength(1);
+  });
+  test("everybody sees the look that the guest chose", async () => {
+    const { sim, join } = openGame();
+    const guest = await join("Ona", "Ona", "woman");
+    expect(guest.sim.state.player.look).toBe("woman");
+    expect(sim.state.companions[0]!.look).toBe("woman");
+    expect(guest.sim.state.companions[0]!.look).toBe("man");
+  });
+  test("a guest who returns can choose another look", async () => {
+    const { sim, join } = openGame();
+    (await join("Ona", "Ona", "man")).close();
+    await join("Ona", "Ona", "woman");
+    expect(sim.state.companions[0]!.look).toBe("woman");
   });
   test("a fifth player is refused", async () => {
     const { join } = openGame();
@@ -77,7 +95,11 @@ describe("joining", () => {
     const { connect, play } = openGame();
     const link = connect();
     const received: string[] = [];
-    const joining = GuestSession.join(link, { name: "Ona", key: "secret-1" });
+    const joining = GuestSession.join(link, {
+      name: "Ona",
+      look: "woman",
+      key: "secret-1",
+    });
     const guest = await joining;
     link.onText = (text) => received.push(text);
     play([guest], 0.5);
@@ -92,6 +114,16 @@ describe("playing", () => {
     guest.sim.move({ x: 7, z: 8 });
     play([guest], 0.2);
     expect(sim.state.companions[0]!.position).toEqual({ x: 7, z: 8 });
+  });
+  test("a crouch and a jump of the guest reach the host", async () => {
+    const { sim, join, play } = openGame();
+    const guest = await join("Ona");
+    guest.sim.state.player.isCrouching = true;
+    guest.sim.move({ x: 7, z: 8, altitude: 0.6 });
+    play([guest], 0.2);
+    const [body] = sim.state.companions;
+    expect(body!.isCrouching).toBe(true);
+    expect(body!.altitude).toBeCloseTo(0.6);
   });
   test("the guest sees enemies near it glide to their place", async () => {
     const { sim, join, play } = openGame();
@@ -183,13 +215,13 @@ describe("playing", () => {
     play([guest], 0.2);
     expect(guest.sim.state.player.kits).toMatchObject({ fence: 0, torch: 1 });
   });
-  test("only a tower lifts a guest", async () => {
+  test("only a tower lifts a guest higher than a jump", async () => {
     const { sim, join, play } = openGame();
     const guest = await join("Ona");
     const [body] = sim.state.companions;
     guest.sim.move({ x: 60, z: 60, altitude: 4 });
     play([guest], 0.2);
-    expect(body!.altitude).toBe(0);
+    expect(body!.altitude).toBeLessThan(2);
     const position = { x: 60, z: 60 };
     sim.state.structures = [{ id: "B1", kind: "tower", position, yaw: 0 }];
     play([guest], 0.2);
@@ -263,6 +295,7 @@ describe("messages", () => {
     pitch: 0,
     stamina: 5,
     exhausted: false,
+    isCrouching: false,
     slot: 1,
     selected: 0,
     placements: 0,
@@ -273,6 +306,11 @@ describe("messages", () => {
       type: "pose",
       pose: pose as never,
     });
+  });
+  test("an unknown look becomes the usual one", () => {
+    expect(readLook("woman")).toBe("woman");
+    expect(readLook("bear")).toBe("man");
+    expect(readLook(undefined)).toBe("man");
   });
   test.each([
     ["no JSON", "{"],

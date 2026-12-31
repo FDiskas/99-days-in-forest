@@ -1,5 +1,5 @@
 import type { Action } from "../domain/actions";
-import type { Cue } from "../domain/types";
+import type { Cue, Look } from "../domain/types";
 import { ConnectionError, type Link } from "./link";
 import {
   PROTOCOL_VERSION,
@@ -16,7 +16,7 @@ const REFUSALS: Record<RefusalReason, string> = {
   full: "Kambarys pilnas: žaidžia jau keturi.",
   version: "Žaidimo versijos skiriasi. Abu perkraukite puslapį.",
 };
-export type GuestIdentity = { name: string; key: string };
+export type GuestIdentity = { name: string; look: Look; key: string };
 /** Runs on the computer of a friend. It shows the host's world and asks for actions. */
 export class GuestSession {
   readonly isHost = false;
@@ -39,7 +39,10 @@ export class GuestSession {
     link.onText = (text) => this.receive(text);
     link.onClose = () => this.end();
   }
-  static join(link: Link, { name, key }: GuestIdentity): Promise<GuestSession> {
+  static join(
+    link: Link,
+    { name, look, key }: GuestIdentity,
+  ): Promise<GuestSession> {
     return new Promise((resolve, reject) => {
       const fail = (reason: string) => {
         clearTimeout(patience);
@@ -62,6 +65,7 @@ export class GuestSession {
         type: "join",
         version: PROTOCOL_VERSION,
         name,
+        look,
         key,
       };
       link.send(JSON.stringify(hello));
@@ -114,6 +118,7 @@ export class GuestSession {
       pitch,
       stamina,
       exhausted,
+      isCrouching,
       slot,
       selected,
       placements,
@@ -127,6 +132,7 @@ export class GuestSession {
         pitch,
         stamina,
         exhausted,
+        isCrouching,
         slot,
         selected,
         placements,

@@ -8,13 +8,11 @@ const TELEPORT_DISTANCE = 6;
  * (critically damped spring), so a camera can ride along without shaking.
  */
 export class SmoothFollow {
-  private velocity: Vec2 = { x: 0, z: 0 };
+  /** Metres per second. */
+  velocity: Vec2 = { x: 0, z: 0 };
   position: Vec2;
   constructor(start: Vec2) {
     this.position = { ...start };
-  }
-  get speed() {
-    return Math.hypot(this.velocity.x, this.velocity.z);
   }
   update(goal: Vec2, dt: number) {
     const gap = Math.hypot(goal.x - this.position.x, goal.z - this.position.z);

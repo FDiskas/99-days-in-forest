@@ -2,10 +2,11 @@ import * as THREE from "three";
 import { createEnemy } from "../domain/enemies";
 import { distance, heightAt, towards } from "../domain/math";
 import type { Simulation } from "../domain/simulation";
-import type { Enemy, EnemyCue, EnemyKind } from "../domain/types";
+import type { Enemy, EnemyCue, EnemyKind, SwingResult } from "../domain/types";
 import type { ActorFrame, EnemyActor } from "./actors/actor";
 import { AnimalActor } from "./actors/animal-actor";
 import { HumanActor } from "./actors/human-actor";
+import { terrainHeight } from "./terrain-data";
 import { CompanionBody, PlayerBody, type PlayerFrame } from "./player-bodies";
 /** Bodies exist only near the player. The gap between the limits prevents flicker. */
 const APPEAR_DISTANCE = { day: 120, night: 62 } as const;
@@ -24,11 +25,13 @@ export class CharactersView {
     private readonly scene: THREE.Scene,
     private readonly sim: Simulation,
   ) {
-    this.player = new PlayerBody(sim);
+    this.player = new PlayerBody(sim, this.drawnGround);
     scene.add(this.player.object);
   }
   private readonly ground = (x: number, z: number) =>
     heightAt(x, z, this.sim.state.seed);
+  private readonly drawnGround = (x: number, z: number) =>
+    terrainHeight(x, z, this.sim.state.seed);
   private isNear(enemy: Enemy, margin = 0) {
     const limit = APPEAR_DISTANCE[this.sim.night ? "night" : "day"] + margin;
     return distance(enemy.position, this.sim.state.player.position) < limit;
@@ -96,7 +99,11 @@ export class CharactersView {
       }
     for (const [id, companion] of present) {
       const body =
-        this.companions.get(id) ?? new CompanionBody(companion, this.ground);
+        this.companions.get(id) ??
+        new CompanionBody(companion, {
+          state: this.sim.state,
+          ground: this.drawnGround,
+        });
       this.companions.set(id, body);
       if (!body.object.parent) this.scene.add(body.object);
       body.follow(companion, dt);
@@ -126,9 +133,9 @@ export class CharactersView {
     this.actors.get(cue.enemyId)?.react(cue);
   }
   /** Shows the blow of the own player or of a friend. */
-  swing(playerId: string) {
+  swing(playerId: string, result: SwingResult) {
     const friend = this.companions.get(playerId);
-    (friend ?? this.player).swing();
+    (friend ?? this.player).swing(result);
   }
   dispose() {
     this.isDisposed = true;

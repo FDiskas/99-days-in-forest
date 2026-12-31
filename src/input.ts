@@ -15,6 +15,8 @@ export type InputHandlers = {
   drop: () => void;
   dismantle: () => void;
   slot: (slot: Slot) => void;
+  jump: () => void;
+  crouch: () => void;
   /** Picks the next thing in the bag or the next kit. */
   next: () => void;
   /** Goes through the finished kits, 1 forwards or -1 backwards. */
@@ -22,6 +24,21 @@ export type InputHandlers = {
   quality: () => void;
   select: (n: number) => void;
 };
+const MOVEMENT_KEYS = new Set([
+  "KeyW",
+  "KeyA",
+  "KeyS",
+  "KeyD",
+  "Space",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+]);
+const CROUCH_KEYS = ["ControlLeft", "ControlRight"];
+/** Letters that a person types into a field are no commands for the game. */
+const isTyping = ({ target }: Event) =>
+  target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
 export class Input {
   private keys = new Set<string>();
   held = false;
@@ -31,21 +48,10 @@ export class Input {
   constructor(private handlers: InputHandlers) {
     window.addEventListener("keydown", (event) => {
       const sim = handlers.getSim();
-      if (!sim) return;
-      if (
-        [
-          "KeyW",
-          "KeyA",
-          "KeyS",
-          "KeyD",
-          "Space",
-          "ArrowUp",
-          "ArrowDown",
-          "ArrowLeft",
-          "ArrowRight",
-        ].includes(event.code)
-      )
-        event.preventDefault();
+      if (!sim || isTyping(event)) return;
+      // Ctrl is a key of the game, so its shortcuts must not open anything.
+      const isBrowserKey = MOVEMENT_KEYS.has(event.code) || event.ctrlKey;
+      if (handlers.playing() && isBrowserKey) event.preventDefault();
       this.keys.add(event.code);
       if (event.repeat) return;
       if (event.code === "KeyP" || event.code === "Escape") {
@@ -54,6 +60,8 @@ export class Input {
         return;
       }
       if (!handlers.playing()) return;
+      if (event.code === "Space") handlers.jump();
+      if (CROUCH_KEYS.includes(event.code)) handlers.crouch();
       if (event.code === "KeyE") handlers.interact();
       if (event.code === "KeyQ") handlers.feed();
       if (event.code === "KeyF") handlers.plant();
@@ -151,6 +159,10 @@ export class Input {
     this.held = false;
     this.keys.clear();
     if (document.pointerLockElement) document.exitPointerLock();
+  }
+  /** Ctrl+W closes the tab, and no page can prevent it. */
+  get mayCloseByAccident() {
+    return CROUCH_KEYS.some((key) => this.keys.has(key));
   }
   get wantsSprint() {
     return this.keys.has("ShiftLeft") || this.keys.has("ShiftRight");

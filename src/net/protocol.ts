@@ -8,6 +8,7 @@ import type {
   EnemyMode,
   GameEvent,
   Level,
+  Look,
   Player,
   Slot,
   State,
@@ -15,7 +16,7 @@ import type {
   Vec2,
 } from "../domain/types";
 /** Raise this number with every change of the messages or of the rules. */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 export const MAX_NAME_LENGTH = 16;
 /** What a guest decides alone: movement and the choice of tools. */
 export type Pose = Pick<
@@ -26,12 +27,13 @@ export type Pose = Pick<
   | "pitch"
   | "stamina"
   | "exhausted"
+  | "isCrouching"
   | "slot"
   | "selected"
   | "placements"
 >;
 export type GuestMessage =
-  | { type: "join"; version: number; name: string; key: string }
+  | { type: "join"; version: number; name: string; look: Look; key: string }
   | { type: "pose"; pose: Pose }
   | { type: "act"; action: Action }
   | { type: "leave" };
@@ -129,6 +131,7 @@ function readPose(value: unknown): Pose | null {
     selected: Math.max(0, Math.floor(selected as number)),
     placements: placements as number,
     exhausted: value.exhausted === true,
+    isCrouching: value.isCrouching === true,
   };
 }
 function readTarget(value: unknown): TargetRef | undefined {
@@ -149,10 +152,19 @@ function readAction(value: unknown): Action | null {
   );
   return { kind, ...(target && { target }), ...(item && { item }) };
 }
-function readJoin({ version, name, key }: Fields): GuestMessage | null {
+/** Everything that is not a known look, also a damaged setting, is the first one. */
+export const readLook = (value: unknown): Look =>
+  value === "woman" ? "woman" : "man";
+function readJoin({ version, name, look, key }: Fields): GuestMessage | null {
   if (typeof version !== "number" || typeof name !== "string") return null;
   return isShortText(key)
-    ? { type: "join", version, name: cleanName(name), key }
+    ? {
+        type: "join",
+        version,
+        name: cleanName(name),
+        look: readLook(look),
+        key,
+      }
     : null;
 }
 /** Guests are other computers, so the host checks every field that it uses. */

@@ -1,3 +1,4 @@
+import { CONFIG } from "../config";
 import { DOWN_SECONDS, MAX_STAMINA, RETURN_HP, REVIVED_HP } from "./constants";
 import { distance, polar } from "./math";
 import { CAMP_RING, safeAt } from "./rules";
@@ -22,6 +23,9 @@ export const playerById = (state: State, id: string) =>
   activePlayers(state).find((player) => player.id === id);
 export const isExposed = (player: Player, state: State) =>
   !safeAt(player.position, state.fuel);
+/** The share of the usual distance from which enemies notice this player. */
+export const noticeShare = ({ isCrouching }: Player) =>
+  isCrouching ? CONFIG.senses.crouchNoticeShare : 1;
 const nearest = (players: Player[], position: Vec2) =>
   players.reduce((best, player) =>
     distance(player.position, position) < distance(best.position, position)
@@ -51,6 +55,7 @@ export function placeAtCamp(player: Player, index: number) {
 export function knockDown(player: Player) {
   player.condition = "down";
   player.hp = 0;
+  player.isCrouching = false;
   player.downTime = DOWN_SECONDS;
   player.revival = 0;
   player.helperId = null;

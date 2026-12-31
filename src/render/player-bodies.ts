@@ -1,87 +1,171 @@
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { isAtLadder } from "../domain/climbing";
 import { angleDelta } from "../domain/math";
 import type { Simulation } from "../domain/simulation";
-import type { Player } from "../domain/types";
+import type { Player, State, SwingResult, Vec2 } from "../domain/types";
+import { AdventurerMotion } from "./actors/adventurer-motion";
+import { createAdventurerRig, type Outfit } from "./actors/adventurer-rig";
 import type { GroundHeight } from "./actors/animal-actor";
-import { HumanMotion } from "./actors/human-motion";
-import { createHumanRig, PLAYER_OUTFIT, type Outfit } from "./actors/human-rig";
-import { ToolSet } from "./held-tool";
-import { forestMaterial } from "./materials";
+import type { Blow } from "./actors/tool-holds";
+import { SHADOW_ONLY_LAYER } from "./layers";
 import { NameTag } from "./name-tag";
 import { SmoothFollow } from "./smooth-follow";
-const SWING_SECONDS = 0.45;
+import { ToolSet } from "./tool-set";
 const COLLAPSE_SECONDS = 0.6;
 const TURN_SMOOTHING = 12;
 const HEIGHT_SMOOTHING = 14;
-/** Tilts a tool out of the bent forearm until it stands upright. */
-const GRIP_TILT = 1.35;
-/** Friends wear other coats, so that everyone can tell who is who. */
-const COMPANION_OUTFITS: Outfit[] = ["#7a3b2e", "#31506b", "#8a6a2c"].map(
-  (coat) => ({ ...PLAYER_OUTFIT, coat, sleeves: coat }),
-);
-const { smoothstep, clamp } = THREE.MathUtils;
-export type PlayerFrame = { groundY: number; speed: number; dt: number };
-type BodyFrame = { speed: number; collapse: number; dt: number };
-/** A person with a backpack and the three tools. */
+const RISE_SMOOTHING = 16;
+/** Faster changes of the height are jumps of the rules. */
+const FASTEST_RISE = 12;
+/** Feet on a slope go up or down from the middle of the body by at most this much. */
+const STEEPEST_STEP = 0.35;
+/** Friends wear other vests, so that everyone can tell who is who. */
+const COMPANION_VESTS = ["#7a3b2e", "#31506b", "#8a6a2c"];
+const { clamp } = THREE.MathUtils;
+export type PlayerFrame = { groundY: number; dt: number };
+type BodyFrame = {
+  /** Metres per second in the world. */
+  velocity: Vec2;
+  /** Height of the drawn feet above the ground. */
+  altitude: number;
+  collapse: number;
+  isOnLadder: boolean;
+  dt: number;
+};
+/** The main character with the three tools. */
 class Survivor {
   private readonly rig;
   private readonly motion;
   private readonly tools = new ToolSet();
-  private sinceSwing = Infinity;
-  constructor(outfit: Outfit) {
-    this.rig = createHumanRig(outfit);
-    this.motion = new HumanMotion(this.rig, 0);
-    // Half a turn around the handle points the blade away from the face.
-    this.tools.axe.rotation.set(GRIP_TILT, Math.PI, 0);
-    this.tools.spear.rotation.set(GRIP_TILT, 0, 0);
-    this.tools.sack.position.y = -0.4;
+  private blow: Blow = { sinceSwing: Infinity, result: "air" };
+  private altitude: number | null = null;
+  private rise = 0;
+  constructor(
+    outfit: Outfit,
+    private readonly ground: GroundHeight,
+  ) {
+    this.rig = createAdventurerRig(outfit);
+    this.motion = new AdventurerMotion(this.rig);
     this.rig.grip.add(this.tools.group);
-    this.rig.joints.chest.add(backpack());
   }
   get object() {
     return this.rig.group;
   }
-  swing() {
-    this.sinceSwing = 0;
+  swing(result: SwingResult) {
+    this.blow = { sinceSwing: 0, result };
   }
-  sync(player: Player, { speed, collapse, dt }: BodyFrame) {
-    this.sinceSwing += dt;
-    this.tools.show(player);
-    const isRaising = this.sinceSwing < 0.12;
+  /** The body of the own player leaves the picture, but keeps its shadow. */
+  showOnlyShadow(isHidden: boolean) {
+    this.object.traverse(({ layers }) =>
+      layers.set(isHidden ? SHADOW_ONLY_LAYER : 0),
+    );
+  }
+  sync(player: Player, frame: BodyFrame) {
+    const { velocity, altitude, collapse, isOnLadder, dt } = frame;
+    this.blow.sinceSwing += dt;
+    this.updateRise(altitude, dt);
+    const { y: yaw } = this.object.rotation;
+    const sin = Math.sin(yaw),
+      cos = Math.cos(yaw);
     this.motion.update(
       {
-        speed,
-        crouch: 0,
-        windup: isRaising ? 1 : 0,
-        strike: isRaising
-          ? 0
-          : 1 - smoothstep(this.sinceSwing, 0.24, SWING_SECONDS),
-        stagger: 0,
+        forward: velocity.x * sin + velocity.z * cos,
+        sideways: velocity.x * cos - velocity.z * sin,
+        rise: this.rise,
+        altitude,
+        yaw,
+        pitch: player.pitch,
+        slot: player.slot,
+        isCrouching: player.isCrouching,
+        isOnLadder,
         collapse,
+        ground: (x, z) => this.groundAt(x, z, altitude),
+        ...this.blow,
       },
       dt,
     );
+    this.tools.show(player);
+    this.tools.group.visible = collapse === 0;
+    this.stowTools(player);
   }
   dispose() {
     this.rig.dispose();
   }
-}
-/** The player of this computer. Only the camera behind the back shows this body. */
-export class PlayerBody {
-  private readonly body = new Survivor(PLAYER_OUTFIT);
-  readonly object = this.body.object;
-  constructor(private readonly sim: Simulation) {}
-  swing() {
-    this.body.swing();
+  /** The ground beside the feet. Everything that players climb on is flat. */
+  private groundAt(x: number, z: number, altitude: number) {
+    if (altitude > 0) return 0;
+    const { position, rotation } = this.object;
+    const sin = Math.sin(rotation.y),
+      cos = Math.cos(rotation.y);
+    const height = this.ground(
+      position.x + x * cos + z * sin,
+      position.z - x * sin + z * cos,
+    );
+    return clamp(height - position.y, -STEEPEST_STEP, STEEPEST_STEP);
   }
-  sync({ groundY, speed, dt }: PlayerFrame) {
+  private updateRise(altitude: number, dt: number) {
+    const last = this.altitude ?? altitude;
+    this.altitude = altitude;
+    if (!dt) return;
+    const rise = clamp((altitude - last) / dt, -FASTEST_RISE, FASTEST_RISE);
+    this.rise += (rise - this.rise) * (1 - Math.exp(-RISE_SMOOTHING * dt));
+  }
+  /** Both hands hold the ladder, so the tool hangs on the back. */
+  private stowTools({ slot }: Player) {
+    const { grip, holster } = this.rig;
+    const place = this.motion.isClimbing ? holster : grip;
+    if (this.tools.group.parent !== place) place.add(this.tools.group);
+    const { at, turn } = HOLSTERS[slot === 3 ? "sack" : "weapon"];
+    holster.position.set(...at);
+    holster.rotation.set(...turn);
+  }
+}
+/** Places of tools on the back, seen from the lower end of the chest. */
+const HOLSTERS: Record<
+  "weapon" | "sack",
+  { at: THREE.Vector3Tuple; turn: THREE.Vector3Tuple }
+> = {
+  weapon: { at: [-0.14, 0.02, -0.17], turn: [0, Math.PI / 2, -0.45] },
+  sack: { at: [0, 0.42, -0.34], turn: [0, 0, 0] },
+};
+/**
+ * The player of this computer. The camera behind the back shows this body,
+ * the first person view only its shadow.
+ */
+export class PlayerBody {
+  private readonly body: Survivor;
+  readonly object: THREE.Object3D;
+  /** The body stands exactly where the rules say. This only measures its velocity. */
+  private readonly path: SmoothFollow;
+  constructor(
+    private readonly sim: Simulation,
+    ground: GroundHeight,
+  ) {
+    const { look } = sim.state.player;
+    this.body = new Survivor({ look }, ground);
+    this.object = this.body.object;
+    this.path = new SmoothFollow(sim.state.player.position);
+  }
+  swing(result: SwingResult) {
+    this.body.swing(result);
+  }
+  sync({ groundY, dt }: PlayerFrame) {
     const { player } = this.sim.state;
-    this.object.visible = player.thirdPerson && player.condition === "up";
+    const { position, altitude, yaw } = player;
+    this.path.update(position, dt);
+    this.object.visible = player.condition === "up";
     if (!this.object.visible) return;
-    this.object.position.set(player.position.x, groundY, player.position.z);
-    this.object.rotation.y = player.yaw;
-    this.body.sync(player, { speed, collapse: 0, dt });
+    this.body.showOnlyShadow(!player.thirdPerson);
+    this.object.position.set(position.x, groundY, position.z);
+    this.object.rotation.y = yaw;
+    const { velocity } = this.path;
+    this.body.sync(player, {
+      velocity,
+      altitude,
+      collapse: 0,
+      isOnLadder: isAtLadder(player, this.sim.state),
+      dt,
+    });
   }
 }
 /** A friend on another computer. Its position arrives in small jumps and is smoothed. */
@@ -93,20 +177,23 @@ export class CompanionBody {
   private collapse = 0;
   private altitude: number;
   constructor(
-    { id, name, position, yaw, altitude }: Player,
-    private readonly ground: GroundHeight,
+    { id, name, look, position, yaw, altitude }: Player,
+    private readonly place: { state: State; ground: GroundHeight },
   ) {
     this.altitude = altitude;
-    const outfit = Number(id.slice(1)) % COMPANION_OUTFITS.length;
-    this.body = new Survivor(COMPANION_OUTFITS[outfit]!);
+    const vest = Number(id.slice(1)) % COMPANION_VESTS.length;
+    this.body = new Survivor(
+      { look, vest: COMPANION_VESTS[vest] },
+      place.ground,
+    );
     this.object = this.body.object;
     this.path = new SmoothFollow(position);
     this.object.rotation.y = yaw;
     this.tag = new NameTag(name);
     this.object.add(this.tag.object);
   }
-  swing() {
-    this.body.swing();
+  swing(result: SwingResult) {
+    this.body.swing(result);
   }
   sync(player: Player, { dt, camera }: { dt: number; camera: THREE.Camera }) {
     this.object.visible = player.condition !== "out";
@@ -114,8 +201,10 @@ export class CompanionBody {
     const fall = (isDown ? dt : -dt) / COLLAPSE_SECONDS;
     this.collapse = clamp(this.collapse + fall, 0, 1);
     this.body.sync(player, {
-      speed: this.path.speed,
+      velocity: this.path.velocity,
+      altitude: this.altitude,
       collapse: this.collapse,
+      isOnLadder: isAtLadder(player, this.place.state),
       dt,
     });
     this.tag.sync(player, camera.position.distanceTo(this.object.position));
@@ -127,7 +216,7 @@ export class CompanionBody {
     const { x, z } = this.path.position;
     this.altitude +=
       (altitude - this.altitude) * (1 - Math.exp(-HEIGHT_SMOOTHING * dt));
-    position.set(x, this.ground(x, z) + this.altitude, z);
+    position.set(x, this.place.ground(x, z) + this.altitude, z);
     rotation.y +=
       angleDelta(yaw, rotation.y) * (1 - Math.exp(-TURN_SMOOTHING * dt));
   }
@@ -136,32 +225,4 @@ export class CompanionBody {
     this.tag.dispose();
     this.body.dispose();
   }
-}
-function backpack() {
-  const canvas = forestMaterial({
-    color: "#5f5541",
-    roughness: 0.95,
-  });
-  const box = (size: THREE.Vector3Tuple, at: THREE.Vector3Tuple) => {
-    const mesh = new THREE.Mesh(
-      new RoundedBoxGeometry(...size, 4, 0.06),
-      canvas,
-    );
-    mesh.position.set(...at);
-    mesh.castShadow = mesh.receiveShadow = true;
-    return mesh;
-  };
-  const pack = new THREE.Group();
-  const roll = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.075, 0.3, 8, 18).rotateZ(Math.PI / 2),
-    canvas,
-  );
-  roll.position.set(0, 0.17, -0.24);
-  roll.castShadow = true;
-  pack.add(
-    box([0.34, 0.42, 0.2], [0, -0.08, -0.225]),
-    box([0.25, 0.18, 0.09], [0, -0.16, -0.35]),
-    roll,
-  );
-  return pack;
 }

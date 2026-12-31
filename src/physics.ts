@@ -5,7 +5,7 @@ import type {
   RigidBody,
   World,
 } from "@dimforge/rapier3d-compat";
-import { CLIMB_SPEED, WORLD_RADIUS } from "./domain/constants";
+import { CLIMB_SPEED, JUMP_HEIGHT, WORLD_RADIUS } from "./domain/constants";
 import { bound, heightAt, towards } from "./domain/math";
 import type { Simulation } from "./domain/simulation";
 import {
@@ -42,6 +42,14 @@ const CLIMB_DIRECTION = 0.3;
 const SLIDE_SPEED = 3;
 /** Lower steps are uneven ground and not a height. */
 const LOWEST_ALTITUDE = 0.35;
+const GRAVITY = 9.81;
+const FASTEST_FALL = 18;
+const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
+/** A jump still works this long after the feet have left the ground, in seconds. */
+const LATE_JUMP = 0.1;
+/** A jump that is asked for this long before the landing starts with the landing. */
+const EARLY_JUMP = 0.12;
+const GROUND_SNAP = 0.55;
 /** A solid box that stands on the ground, `lift` metres above its middle. */
 type Block = Box & { height: number; lift?: number };
 type Solid = { box: Box; top: number; blocks: Block[] };
@@ -94,8 +102,11 @@ export class Physics {
   private treeColliders = new Map<string, Collider>();
   private solidColliders = new Map<string, Collider[]>();
   private velocityY = 0;
+  private sinceGround = 0;
+  private sinceJumpWish = Infinity;
+  private isJumping = false;
   constructor(private sim: Simulation) {
-    this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+    this.world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
     const data = terrainData(sim.state.seed);
     this.world.createCollider(
       RAPIER.ColliderDesc.trimesh(data.positions, data.indices),
@@ -115,7 +126,7 @@ export class Physics {
     this.controller = this.world.createCharacterController(0.035);
     this.controller.setMaxSlopeClimbAngle(Math.PI * 0.43);
     this.controller.enableAutostep(0.45, 0.2, false);
-    this.controller.enableSnapToGround(0.55);
+    this.controller.enableSnapToGround(GROUND_SNAP);
     for (const chest of sim.world.chests) {
       const p = chest.position;
       this.world.createCollider(
@@ -252,14 +263,37 @@ export class Physics {
       ? CLIMB_SPEED
       : Math.max(-SLIDE_SPEED, this.velocityY);
   }
+  /** Jumps as soon as the feet are on the ground, if that is very soon. */
+  jump() {
+    this.sinceJumpWish = 0;
+  }
+  get isAirborne() {
+    return this.sinceGround > LATE_JUMP;
+  }
+  private leaveGround() {
+    this.velocityY = JUMP_SPEED;
+    this.isJumping = true;
+    this.sinceJumpWish = this.sinceGround = Infinity;
+    this.controller.disableSnapToGround();
+  }
+  private land() {
+    this.velocityY = this.sinceGround = 0;
+    if (!this.isJumping) return;
+    this.isJumping = false;
+    this.controller.enableSnapToGround(GROUND_SNAP);
+  }
   step(move: Vec2, dt: number) {
     this.swingGates();
+    this.sinceGround += dt;
+    this.sinceJumpWish += dt;
     const t = this.body.translation();
     const target = bound(
       { x: t.x + move.x, z: t.z + move.z },
       WORLD_RADIUS - 2,
     );
-    this.velocityY = Math.max(-18, this.velocityY - 9.81 * dt);
+    this.velocityY = Math.max(-FASTEST_FALL, this.velocityY - GRAVITY * dt);
+    const canJump = !this.isJumping && this.sinceGround <= LATE_JUMP;
+    if (canJump && this.sinceJumpWish <= EARLY_JUMP) this.leaveGround();
     const ladder = this.ladderAt(t);
     if (ladder) this.climb(ladder, move);
     this.controller.computeColliderMovement(this.collider, {
@@ -269,9 +303,12 @@ export class Physics {
     });
     const m = this.controller.computedMovement();
     const next = { x: t.x + m.x, y: t.y + m.y, z: t.z + m.z };
-    if (this.controller.computedGrounded()) this.velocityY = 0;
-    const min = heightAt(next.x, next.z, this.sim.state.seed) + CENTER - 0.2;
-    if (next.y < min) next.y = min;
+    const isRising = this.isJumping && this.velocityY > 0;
+    const lowest = this.heightOf(next) + CENTER - 0.2;
+    const isBelowGround = next.y < lowest;
+    if (isBelowGround) next.y = lowest;
+    if (!isRising && (isBelowGround || this.controller.computedGrounded()))
+      this.land();
     this.body.setNextKinematicTranslation(next);
     this.world.timestep = dt;
     this.world.step();
@@ -279,7 +316,10 @@ export class Physics {
     this.sim.move({
       x: next.x,
       z: next.z,
-      altitude: altitude > LOWEST_ALTITUDE ? altitude : 0,
+      altitude:
+        this.isJumping || altitude > LOWEST_ALTITUDE
+          ? Math.max(0, altitude)
+          : 0,
     });
   }
   teleport(position: Vec2, groundY: number) {
@@ -287,7 +327,7 @@ export class Physics {
       { x: position.x, y: groundY + CENTER + 0.1, z: position.z },
       true,
     );
-    this.velocityY = 0;
+    this.land();
     this.world.step();
     this.sim.move(position);
   }

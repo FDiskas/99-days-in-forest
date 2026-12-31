@@ -80,6 +80,12 @@
   .hotbar {
     bottom: 125px;
   }
+  .crouching {
+    bottom: 186px;
+    max-width: 94vw;
+    white-space: normal;
+    text-align: center;
+  }
   .top-right {
     top: 77px;
   }

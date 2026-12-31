@@ -1,11 +1,11 @@
-# Verification report – 2026-12-30 (Windows 11)
+# Verification report – 2026-12-31 (Windows 11)
 
 Tested in headless Chrome on one computer with an RTX 4080 SUPER. No other device or browser was tested, and nobody has played the shared game by hand.
 
 ## Results
 - `bun run typecheck`, `bun run lint`, `bun run build` passed.
-- `bun run test`: 158 tests, 2884 assertions passed.
-- Browser scenarios with WebGPU: 14 of 14 passed, without page or shader errors.
+- `bun run test`: 257 tests, 12829 assertions passed.
+- Browser scenarios with WebGPU: 24 of 24 passed in one run, without page or shader errors.
 - Browser scenarios without a graphics card (WebGL 2 in software): 8 of 9 passed in an earlier version. The long survival scenario failed, because the page needed more than 30 s to load again. This was not repeated after the changes of sound, wheel and spectator camera. With the new trees only planting and all ages of planted trees were checked this way, without errors. The workshop scenario (number 10) also passed this way.
 - Production build: 25 MB, main script 6.14 MB raw (about 2.21 MB gzip). The Vite large-chunk warning remains.
 
@@ -29,10 +29,28 @@ One day lasts 5 minutes: 3 of daylight and 2 of night. Checked in Chrome with We
 10. Logs thrown into the blueprint build the table and the saw. The saw makes planks. A fence, a torch and a tower are crafted, previewed and built with the mouse, and X takes the fence back.
 11. W climbs the ladder of a tower, the state keeps the height, S goes down.
 12. A wolf cannot hurt a player on a tower for 4 s. A wild human climbs up and hurts the player.
+13. The name and the room code accept every letter from the keyboard, also W, A, S, D, P and spaces.
+14. The woman is chosen in the menu, plays, and is still chosen after a reload. In scenario 6 the guest is a woman and the host sees it.
+15. Space jumps. Ctrl crouches until it is pressed again, and W is slow meanwhile.
+16. The browser asks before it closes a running game while Ctrl is held.
 
 Scenario 6 also covers the workshop: the guest saws, crafts and builds a torch, and the host takes it down.
 
 Scenarios 6 and 7 connect two tabs without the internet.
+
+## Main character
+Checked in Chrome with WebGPU on 2026-12-31, with pictures from four sides and by unit tests of the skeleton:
+- The body of the man has 5034 triangles, that of the woman 4660. The buckles are a second mesh.
+- The third person pictures show both characters with the axe, the spear and the sack, during blows, a walk, a run, steps back and sideways, a crouch and a jump.
+- First person arms: unit tests go through 49 moments of every blow for both characters, hit and miss, at 16:9 and 21:9 with the widest view and the largest lag of a quick look. The elbow and the wrist never come apart, and the end of the shoulder never gets into the picture.
+- Boots on the ground move within 10% of the speed of the body (median) at a walk, a run and a walk backwards. Before it was 25%. The legs also follow a slope.
+- A jump reaches 0.9 m (within −10% and +15%), does not start again in the air and does not get over a fence.
+- A crouch halves the distance of sight and smell of enemies. An enemy that attacks from 8 m does not lose the player.
+- Frames took 16.7 ms (median) and 16.8 ms (p95) at 1280×720 with the 60 Hz limit. The cost without the limit was not measured.
+- WebGL 2 without a graphics card was not checked with these bodies, and no person has judged the movement in play.
+
+## Planted trees
+300 seeds in a unit test gave more than 60 trees of each kind and more than 200 different sizes, all with the same HP. The same seed gives the same tree on every computer. A picture of 10 planted seeds in Chrome shows pines, spruces and birches with different shapes. Seeds that were planted before this version can change their kind.
 
 ## Shared game over the internet
 Two separate browser profiles on one computer, connected through the public PeerJS server:

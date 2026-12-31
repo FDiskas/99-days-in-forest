@@ -25,6 +25,7 @@ import type {
   Cue,
   Player,
   Slot,
+  State,
   StructureKind,
   SwingResult,
   Target,
@@ -32,6 +33,7 @@ import type {
 import { ConnectionError } from "./net/link";
 import { Party } from "./net/party";
 import { PartyUI } from "./party-ui";
+import { showLookPicker } from "./look-picker";
 import { ATTACK_COOLDOWN, DAY_SECONDS, TABLE_LOGS } from "./domain/constants";
 import {
   angleTo,
@@ -117,6 +119,7 @@ export class Game {
       },
       this.party.name,
     );
+    showLookPicker(this.party.look, (look) => (this.party.look = look));
     this.craftingUI = new CraftingUI((kind) => this.craft(kind));
     this.kitUI = new KitUI((kind) => this.selectKit(kind));
     this.input = new Input({
@@ -131,6 +134,8 @@ export class Game {
       drop: () => this.drop(),
       dismantle: () => this.act("dismantle"),
       slot: (slot) => this.slot(slot),
+      jump: () => this.jump(),
+      crouch: () => this.crouch(),
       next: () => this.next(),
       turnKit: (step) => this.turnKit(step),
       quality: () => this.ui.quality(this.view?.cycleQuality() || "Auto"),
@@ -141,10 +146,13 @@ export class Game {
       if (this.mode !== "playing")
         requestAnimationFrame(() => this.renderFrame(0));
     });
-    addEventListener("beforeunload", () => {
+    addEventListener("beforeunload", (event) => {
       if (this.mode === "playing" || this.mode === "pause") this.save();
-      this.party.leave();
+      if (this.mode === "playing" && this.input.mayCloseByAccident)
+        event.preventDefault();
+      else this.party.leave();
     });
+    addEventListener("pagehide", () => this.party.leave());
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && this.mode === "playing") this.pause();
       if (document.hidden && this.party.session) this.background.start();
@@ -162,13 +170,19 @@ export class Game {
   private async preparePreview() {
     try {
       const saved = readSave(localStorage);
-      await this.load(
-        () => new Simulation(saved?.seed || 18321, saved || undefined),
+      await this.load(() =>
+        this.ownWorld(saved?.seed || 18321, saved || undefined),
       );
       this.ui.loading(false);
     } catch (error) {
       this.ui.error("Nepavyko paleisti 3D variklio: " + String(error));
     }
+  }
+  /** A world of this computer, with the main character that is chosen in the menu. */
+  private ownWorld(seed: number, saved?: State) {
+    const sim = new Simulation(seed, saved);
+    sim.state.player.look = this.party.look;
+    return sim;
   }
   private async load(createWorld: () => Simulation) {
     this.changing = true;
@@ -208,7 +222,7 @@ export class Game {
   private async newGame() {
     if (this.changing || !this.mayReplaceSave()) return;
     try {
-      await this.load(() => new Simulation(randomSeed()));
+      await this.load(() => this.ownWorld(randomSeed()));
       this.begin();
     } catch (e) {
       this.ui.error("Nepavyko sukurti miško: " + String(e));
@@ -226,7 +240,7 @@ export class Game {
     const saved = readSave(localStorage);
     if (!saved) return;
     try {
-      await this.load(() => new Simulation(saved.seed, saved));
+      await this.load(() => this.ownWorld(saved.seed, saved));
       this.begin();
     } catch (e) {
       this.ui.error("Nepavyko atkurti žaidimo: " + String(e));
@@ -239,7 +253,7 @@ export class Game {
     this.party.name = name;
     await this.whileConnecting("Kuriamas kambarys…", async () => {
       const room = await this.party.openRoom();
-      await this.load(() => new Simulation(randomSeed()));
+      await this.load(() => this.ownWorld(randomSeed()));
       this.party.startHosting(this.sim!, room);
       this.partyUI.showRoom({ code: room.code, isGuest: false });
       this.begin();
@@ -369,6 +383,17 @@ export class Game {
     const record = recordGame(localStorage, this.sim.state.elapsed);
     this.ui.showDeath(Math.floor(this.sim.state.elapsed / DAY_SECONDS), record);
   }
+  /** A crouching player stands up first and then jumps. */
+  private jump() {
+    const player = this.sim?.state.player;
+    if (player?.condition !== "up") return;
+    player.isCrouching = false;
+    this.physics?.jump();
+  }
+  private crouch() {
+    const player = this.sim?.state.player;
+    if (player?.condition === "up") player.isCrouching = !player.isCrouching;
+  }
   private slot(slot: Slot) {
     if (!this.sim) return;
     const recipe = STRUCTURE_KINDS[slot - 1];
@@ -474,7 +499,10 @@ export class Game {
     this.fps = this.fps * 0.92 + (dt > 0 ? 1 / dt : 60) * 0.08;
     const isPlaying = this.mode === "playing";
     if (this.isRunning) this.renderFrame(dt);
-    this.audio.update(this.sim, { isPlaying, speed: this.speed });
+    this.audio.update(this.sim, {
+      isPlaying,
+      speed: this.physics.isAirborne ? 0 : this.speed,
+    });
     if (now >= this.nextUI) {
       this.nextUI = now + 100;
       this.ui.update(this.sim, this.fps, !!document.pointerLockElement);
@@ -612,7 +640,8 @@ export class Game {
     const { x, z } = player.position;
     const groundY =
       player.condition === "out" ? heightAt(x, z, seed) : this.physics.groundY;
-    this.view.render({ dt, groundY, speed: this.speed });
+    const { isAirborne } = this.physics;
+    this.view.render({ dt, groundY, speed: this.speed, isAirborne });
   }
   // Test-only instrumentation: game rules and real keyboard controls remain the same.
   /** The live world, so that a test can prepare a situation. */

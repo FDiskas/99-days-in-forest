@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createBodyGeometry, type BodyPart } from "./body-mesh";
 import { growFur } from "./fur";
+import { bindMeshes, createJoints } from "./joints";
 import { forestMaterial } from "../materials";
 const JOINTS = {
   hips: { parent: null, at: [0, 0.95, 0] },
@@ -33,8 +34,7 @@ export type Outfit = {
   sleeves: string;
   trousers: string;
   boots: string;
-  /** Null for clothes without fur trim. */
-  fur: string | null;
+  fur: string;
 };
 export const WILD_OUTFIT: Outfit = {
   skin: "#6e5341",
@@ -43,14 +43,6 @@ export const WILD_OUTFIT: Outfit = {
   trousers: "#54463a",
   boots: "#2a221c",
   fur: "#3b2f25",
-};
-export const PLAYER_OUTFIT: Outfit = {
-  skin: "#a27a60",
-  coat: "#465040",
-  sleeves: "#465040",
-  trousers: "#35393a",
-  boots: "#231f1c",
-  fur: null,
 };
 /** Fine enough for fingers, about 17 000 vertices. */
 const BODY_VOLUME = {
@@ -357,21 +349,6 @@ function furGeometry(outfit: Outfit) {
   shared.furs.set(outfit, geometry);
   return geometry;
 }
-function createJoints(): Joints {
-  const joints = {} as Joints;
-  for (const name of JOINT_NAMES) {
-    const { parent, at } = JOINTS[name];
-    const bone = new THREE.Bone();
-    bone.name = name;
-    bone.position.fromArray(at);
-    if (parent) {
-      bone.position.sub(new THREE.Vector3().fromArray(JOINTS[parent].at));
-      joints[parent].add(bone);
-    }
-    joints[name] = bone;
-  }
-  return joints;
-}
 export type HumanRig = {
   group: THREE.Group;
   /** The whole body inside the group. It tips over when the person falls. */
@@ -386,7 +363,6 @@ function clothedMeshes(outfit: Outfit) {
     bodyGeometry(outfit),
     forestMaterial({ vertexColors: true, roughness: 0.88 }),
   );
-  if (!outfit.fur) return [skinAndClothes];
   const fur = new THREE.SkinnedMesh(
     furGeometry(outfit),
     forestMaterial({
@@ -401,18 +377,15 @@ function clothedMeshes(outfit: Outfit) {
 export function createHumanRig(outfit: Outfit): HumanRig {
   const group = new THREE.Group();
   const body = new THREE.Group();
-  const joints = createJoints();
+  const joints: Joints = createJoints(JOINTS);
   body.add(joints.hips);
   group.add(body);
-  group.updateMatrixWorld(true);
-  const skeleton = new THREE.Skeleton(JOINT_NAMES.map((name) => joints[name]));
   const meshes = clothedMeshes(outfit);
-  for (const mesh of meshes) {
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    mesh.bind(skeleton, new THREE.Matrix4());
-    body.add(mesh);
-  }
+  const skeleton = bindMeshes(
+    body,
+    JOINT_NAMES.map((name) => joints[name]),
+    meshes,
+  );
   const grip = new THREE.Group();
   grip.position.set(-0.015, -0.095, 0.03);
   joints.handR.add(grip);

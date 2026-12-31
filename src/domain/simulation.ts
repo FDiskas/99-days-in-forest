@@ -1,6 +1,7 @@
 import {
   ATTACK_COOLDOWN,
   AXE_REACH,
+  CROUCH_SPEED,
   COLD_DAMAGE_PER_SECOND,
   FIRE_HEALING_PER_SECOND,
   MAX_FUEL,
@@ -8,7 +9,6 @@ import {
   MAX_STAMINA,
   LOGS_PER_TREE,
   PLANT_GROWTH_DAYS,
-  PLANTED_TREE,
   PLAYER_SPEED,
   RUN_SPEED,
   SPEAR_REACH,
@@ -18,6 +18,7 @@ import {
   WORLD_RADIUS,
   RESOURCE_NAMES,
   TOOL_NAMES,
+  TREE_HP,
 } from "./constants";
 import {
   angleDelta,
@@ -44,6 +45,7 @@ import {
   isNight,
   lootName,
   takeItem,
+  treeFrom,
 } from "./rules";
 import {
   activePlayers,
@@ -172,7 +174,7 @@ export class Simulation {
   }
   /** A plant stands until the tree that it became is felled. */
   plantAlive({ id }: Plant) {
-    return (this.state.treeHp[id] ?? PLANTED_TREE.hp) > 0;
+    return (this.state.treeHp[id] ?? TREE_HP) > 0;
   }
   /** Tells something to everyone. */
   emit(message: string, tone: GameEvent["tone"] = "info") {
@@ -205,7 +207,10 @@ export class Simulation {
     this.cues = [];
     return cues;
   }
-  /** Spends or restores stamina and returns the speed for this tick. */
+  /**
+   * Spends or restores stamina and returns the speed for this tick.
+   * Whoever wants to sprint stands up first.
+   */
   paceMovement(wantsSprint: boolean, dt: number) {
     const player = this.state.player;
     const isSprinting = wantsSprint && !player.exhausted && player.stamina > 0;
@@ -218,6 +223,8 @@ export class Simulation {
     if (player.stamina === 0) player.exhausted = true;
     else if (player.stamina >= SPRINT_RECOVERY_STAMINA)
       player.exhausted = false;
+    if (isSprinting) player.isCrouching = false;
+    if (player.isCrouching) return CROUCH_SPEED;
     return isSprinting ? RUN_SPEED : PLAYER_SPEED;
   }
   step(dt: number) {
@@ -329,11 +336,7 @@ export class Simulation {
         growthOf(plant, this.state.elapsed) === 1 &&
         !this.grown.has(plant.id)
       ) {
-        const tree: Tree = {
-          id: plant.id,
-          position: plant.position,
-          ...PLANTED_TREE,
-        };
+        const tree = treeFrom(plant, this.state.seed);
         this.grown.add(plant.id);
         this.world.trees.push(tree);
         this.trees.add(tree);

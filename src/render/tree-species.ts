@@ -12,6 +12,13 @@ type Species = {
   options: TreeOptions;
 };
 
+/** Seeds of the individuals of each species. */
+export const INDIVIDUALS: Record<TreeKind, number[]> = {
+  pine: [310, 1204, 13977],
+  spruce: [412, 2077, 11744],
+  birch: [510, 18020, 36330],
+};
+
 /** Changes the controls of a preset and keeps the others. */
 function adjust(preset: TreeOptions, controls: Controls): TreeOptions {
   const options = structuredClone(preset);

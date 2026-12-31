@@ -29,12 +29,12 @@ describe("smooth follow", () => {
       expect(follow.position.x).toBeLessThanOrEqual(3);
     }
     expect(follow.position.x).toBeCloseTo(3, 3);
-    expect(follow.speed).toBeCloseTo(0, 2);
+    expect(follow.velocity.x).toBeCloseTo(0, 2);
   });
   test("jumps at once when the rules moved the goal", () => {
     const follow = new SmoothFollow({ x: 0, z: 0 });
     follow.update({ x: 50, z: 0 }, FRAME);
     expect(follow.position).toEqual({ x: 50, z: 0 });
-    expect(follow.speed).toBe(0);
+    expect(follow.velocity).toEqual({ x: 0, z: 0 });
   });
 });

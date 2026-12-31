@@ -1,4 +1,4 @@
-import { PLANTED_TREE, WORLD_RADIUS } from "./constants";
+import { TREE_HP, WORLD_RADIUS } from "./constants";
 import { isSameLevel } from "./climbing";
 import { isFenceBetween } from "./gates";
 import { angleDelta, angleTo, bound, distance, radius, towards } from "./math";
@@ -177,7 +177,7 @@ function trunksNear(point: Vec2, { state, trees }: Surroundings) {
     .near(point, SEARCH_RADIUS)
     .filter((tree) => (state.treeHp[tree.id] ?? tree.hp) > 0);
   const seedlings = state.plants.filter(
-    ({ id }) => (state.treeHp[id] ?? PLANTED_TREE.hp) > 0,
+    ({ id }) => (state.treeHp[id] ?? TREE_HP) > 0,
   );
   return [...trunks, ...seedlings];
 }

@@ -5,6 +5,7 @@ import type { Tree, TreeKind } from "../domain/types";
 import { leafColor } from "./leaf-color";
 import { PlantedTrees } from "./planted-trees";
 import { TreeModel, type TreeGeometry } from "./tree-geometry";
+import { INDIVIDUALS } from "./tree-species";
 import {
   treeMaterials,
   windForce,
@@ -16,12 +17,6 @@ const TILE_SIZE = 32;
 const NEAR_DISTANCE = 49;
 const SHADOW_DISTANCE = 55;
 const VIEW_DISTANCE = { day: 220, night: 108 } as const;
-/** Seeds of the individuals of each species. One tile shows one of them. */
-const INDIVIDUALS: Record<TreeKind, number[]> = {
-  pine: [310, 1204, 13977],
-  spruce: [412, 2077, 11744],
-  birch: [510, 18020, 36330],
-};
 /** How much faster and further the crowns move at the height of a storm. */
 const STORM_HASTE = 2.2;
 const STORM_FORCE = 2.6;
@@ -59,6 +54,7 @@ export class ForestView {
     const plantIds = new Set(plants.map((plant) => plant.id));
     const wild = sim.world.trees.filter((tree) => !plantIds.has(tree.id));
     const random = rng(seed + 5);
+    // One tile shows one individual of each species.
     for (const kind of ["pine", "spruce", "birch"] as const) {
       const shapes = INDIVIDUALS[kind].map((individual) => {
         const model = new TreeModel(kind, individual);

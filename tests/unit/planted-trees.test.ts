@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import * as THREE from "three";
 import { PLANT_GROWTH_SECONDS } from "../../src/domain/constants";
-import { createState, growthOf } from "../../src/domain/rules";
+import { createState, growthOf, treeFrom } from "../../src/domain/rules";
 import { Simulation } from "../../src/domain/simulation";
 import type { Plant } from "../../src/domain/types";
 import { ageOf, PlantedTrees } from "../../src/render/planted-trees";
@@ -71,5 +71,19 @@ describe("a planted seed", () => {
       position: { x: 40 + (i % 10) * 3, z: Math.floor(i / 10) * 3 },
     }));
     expect(garden(plants).drawnTrees()).toBe(100);
+  });
+  test("becomes a random kind of tree with a random size", () => {
+    const trees = Array.from({ length: 300 }, (_, i) =>
+      treeFrom({ ...seedling, id: "P" + i }, 5),
+    );
+    for (const kind of ["pine", "spruce", "birch"])
+      expect(trees.filter((tree) => tree.kind === kind).length).toBeGreaterThan(
+        60,
+      );
+    expect(new Set(trees.map(({ scale }) => scale)).size).toBeGreaterThan(200);
+    expect(new Set(trees.map(({ hp }) => hp)).size).toBe(1);
+  });
+  test("becomes the same tree on every computer and after every load", () => {
+    expect(treeFrom({ ...seedling }, 5)).toEqual(treeFrom(seedling, 5));
   });
 });

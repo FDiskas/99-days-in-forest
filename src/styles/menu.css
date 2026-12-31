@@ -148,3 +148,55 @@
 .pause-card .small {
   margin-top: 15px;
 }
+.looks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  max-width: 340px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+.looks legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 0.78rem;
+  color: #c7d2c2;
+}
+.look {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 6px;
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: #c7d2c2;
+  background: #101a13a6;
+  border: 1px solid #bcc8b433;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.look:hover {
+  border-color: #bcc8b480;
+}
+.look input {
+  position: absolute;
+  opacity: 0;
+}
+.look canvas {
+  width: 72px;
+  height: 72px;
+  background: linear-gradient(#3b4a3c, #1c271f);
+  border-radius: 4px;
+}
+.look:has(:checked) {
+  color: #f3ecd9;
+  background: #2a2c1cd9;
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.look:has(:focus-visible) {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}

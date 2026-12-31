@@ -27,7 +27,13 @@ import {
   rng,
   towards,
 } from "./math";
-import { isExposed, isUp, preyFor, standingPlayers } from "./players";
+import {
+  isExposed,
+  isUp,
+  noticeShare,
+  preyFor,
+  standingPlayers,
+} from "./players";
 import { CAMP_RING, enemyStats, fireRadius, isNight, safeAt } from "./rules";
 import { isFenceBetween } from "./gates";
 import { ladderFoot } from "./structures";
@@ -186,7 +192,7 @@ export function canSee(enemy: Enemy, state: State, trees: Grid<Tree>) {
   const player = prey.position;
   const range = distance(enemy.position, player);
   if (enemy.mode === "attack" && range < RELENTLESS_DISTANCE) return true;
-  if (range > sightRange(state)) return false;
+  if (range > sightRange(state) * noticeShare(prey)) return false;
   const bearing = angleDelta(angleTo(enemy.position, player), enemy.heading);
   const isAlert = enemy.mode !== "roam";
   if (!isAlert && Math.abs(bearing) > BEHAVIOR[enemy.kind].fieldOfView / 2)
@@ -201,7 +207,8 @@ export function smells(
   return (
     isPredator(enemy) &&
     isExposed(prey, state) &&
-    distance(enemy.position, prey.position) <= PREDATOR_SMELL &&
+    distance(enemy.position, prey.position) <=
+      PREDATOR_SMELL * noticeShare(prey) &&
     enemy.mode !== "flee"
   );
 }

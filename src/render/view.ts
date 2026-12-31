@@ -11,7 +11,7 @@ import { CampfireView } from "./campfire";
 import { CharactersView } from "./characters";
 import { Composer } from "./composer";
 import { ForestView } from "./forest";
-import { HeldTool } from "./held-tool";
+import { FirstPersonView } from "./first-person-view";
 import { PlayerCamera } from "./player-camera";
 import { PropsView } from "./props";
 import { Rain } from "./rain";
@@ -35,6 +35,8 @@ export type ViewFrame = {
   groundY: number;
   /** Speed of the player in metres per second. */
   speed: number;
+  /** True in a jump and in a fall. */
+  isAirborne: boolean;
 };
 export class GameView {
   readonly scene = new THREE.Scene();
@@ -48,7 +50,7 @@ export class GameView {
   private structures: StructuresView;
   private characters: CharactersView;
   private blood: BloodView;
-  private tool: HeldTool;
+  private hands: FirstPersonView;
   private readonly ring: SafeRing;
   private readonly rain = new Rain();
   private clock = 0;
@@ -92,7 +94,7 @@ export class GameView {
     this.blood = new BloodView(this.scene, (x, z) =>
       heightAt(x, z, sim.state.seed),
     );
-    this.tool = new HeldTool(this.view.camera);
+    this.hands = new FirstPersonView(this.view.camera, sim.state.player.look);
     this.ring = new SafeRing(sim.state.seed);
     this.scene.add(this.ring.object, this.rain.object);
     this.resize();
@@ -118,7 +120,7 @@ export class GameView {
     this.structures.hideModels();
   }
   render(frame: ViewFrame) {
-    const { dt, speed } = frame;
+    const { dt, speed, isAirborne } = frame;
     const { player, elapsed } = this.sim.state;
     const { camera } = this.view;
     this.clock += dt;
@@ -131,7 +133,7 @@ export class GameView {
     const carrier = this.carrier(frame);
     this.atmosphere.update(elapsed, carrier.position, storm);
     this.view.update(
-      { ...carrier, speed, dt },
+      { ...carrier, speed, isAirborne, dt },
       this.atmosphere.viewDistance + 2,
     );
     this.sky.update(camera.position, this.atmosphere);
@@ -158,7 +160,7 @@ export class GameView {
       frame,
     );
     this.blood.update(dt);
-    this.tool.update(player, { time: this.clock, dt, moving: speed > 0 });
+    this.hands.update(player, { dt, speed: isAirborne ? 0 : speed });
     if (this.clock >= this.nextShadow) {
       this.atmosphere.refreshShadow();
       this.nextShadow =
@@ -181,7 +183,7 @@ export class GameView {
   }
   react(cue: Cue) {
     if (cue.kind === "swing") {
-      this.swing(cue.playerId);
+      this.swing(cue);
       return;
     }
     if (cue.kind === "work") {
@@ -207,12 +209,12 @@ export class GameView {
         break;
     }
   }
-  private swing(playerId: string) {
-    if (playerId === this.sim.state.player.id) this.tool.swing();
-    this.characters.swing(playerId);
+  private swing({ playerId, result }: Extract<Cue, { kind: "swing" }>) {
+    if (playerId === this.sim.state.player.id) this.hands.swing(result);
+    this.characters.swing(playerId, result);
   }
   toolPose() {
-    return { x: this.tool.group.rotation.x, visible: this.tool.group.visible };
+    return this.hands.toolPose();
   }
   animalMotion() {
     return this.characters.testAnimalMotion();

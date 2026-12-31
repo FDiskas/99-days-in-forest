@@ -56,9 +56,12 @@ export type Enemy = {
 export type Plant = { id: string; position: Vec2; plantedAt: number };
 /** "down" can still be helped by a friend. "out" waits for the next dawn. */
 export type Condition = "up" | "down" | "out";
+/** Which of the two main characters a player has chosen. */
+export type Look = "man" | "woman";
 export type Player = {
   id: string;
   name: string;
+  look: Look;
   isConnected: boolean;
   condition: Condition;
   /** Seconds left for a friend to help. */
@@ -76,6 +79,7 @@ export type Player = {
   hp: number;
   stamina: number;
   exhausted: boolean;
+  isCrouching: boolean;
   axe: Level;
   spear: Level | 0;
   bag: Level;

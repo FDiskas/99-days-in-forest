@@ -1,14 +1,15 @@
 ---
 name: trees
 description: Trees come from the patch block tree-generator (ez-tree) with own TSL materials; planted seeds grow visibly by the age control
-keywords: [trees, ez-tree, patch, tree-generator, planting, sapling, growth, wind, lod, instancing]
-source: project owner, request of 2026-12-30
-updated: 2026-12-30
+keywords: [random, trees, ez-tree, patch, tree-generator, planting, sapling, growth, wind, lod, instancing]
+source: project owner, requests of 2026-12-30 and 2026-12-31
+updated: 2026-12-31
 ---
 
 ### Rule / Fact
 - The owner asked for the trees of patch/tree-generator. `src/vendor/ez-tree` holds its generator unedited. The controls of each species are in `src/render/tree-species.ts`.
 - Game kinds stay pine, spruce and birch. Pine and spruce use the preset Pine Medium, birch uses Aspen Medium with the own birch bark. This mapping was an implementation choice, not an answer of the owner.
+- A planted seed becomes a random kind (pine, spruce, birch), one of three shapes and a random size. The kind never changes HP or logs. `treeFrom` in `src/domain/rules.ts` derives it from the id, the place and the seed of the world, so nothing is saved or sent.
 - A planted seed must be visible at every moment of its 3 days. `growthOf` in `src/domain/rules.ts` is the only source of growth for rules and drawing.
 
 ### Why

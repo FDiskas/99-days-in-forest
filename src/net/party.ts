@@ -1,11 +1,13 @@
 import type { Simulation } from "../domain/simulation";
 import type { Store } from "../domain/storage";
+import type { Look } from "../domain/types";
 import { usesTabNetwork } from "../test-mode";
 import { GuestSession } from "./guest-session";
 import { HostSession } from "./host-session";
 import type { Network, Room } from "./link";
-import { cleanName } from "./protocol";
+import { cleanName, readLook } from "./protocol";
 const NAME_KEY = "forest99:player-name";
+const LOOK_KEY = "forest99:player-look";
 const SECRET_KEY = "forest99:player-key";
 export type Session = HostSession | GuestSession;
 /** The network code is large, so only shared games load it. */
@@ -38,6 +40,13 @@ export class Party {
   set name(name: string) {
     remember(this.store, NAME_KEY, cleanName(name));
   }
+  /** The chosen main character. It also counts for games without friends. */
+  get look() {
+    return readLook(recall(this.store, LOOK_KEY));
+  }
+  set look(look: Look) {
+    remember(this.store, LOOK_KEY, look);
+  }
   get guest() {
     return this.session && !this.session.isHost
       ? (this.session as GuestSession)
@@ -57,6 +66,7 @@ export class Party {
     const link = await (await loadNetwork()).joinRoom(code);
     const session = await GuestSession.join(link, {
       name: this.name,
+      look: this.look,
       key: this.secretKey(),
     });
     this.session = session;

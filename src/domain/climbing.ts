@@ -14,6 +14,7 @@ type Climber = { position: Vec2; altitude: number };
 /** Blows do not reach further up or down than this. */
 const REACH_UP = 1.8;
 const LADDER_MARGIN = 0.9;
+const LADDER_HALF = 0.8;
 const DESCENT_SPEED = 3;
 const LADDER_REACH = 0.6;
 /** Feet stay this far from the edge of the platform. */
@@ -35,6 +36,16 @@ export const towerUnder = (
 export const isOnTop = ({ altitude }: Climber) => altitude >= TOWER_HEIGHT;
 export const isOnLadder = (climber: Climber) =>
   climber.altitude > 0 && !isOnTop(climber);
+/** Tells a player on a ladder from one who jumps next to a tower or stands on it. */
+export function isAtLadder(
+  climber: Climber,
+  state: Pick<State, "structures">,
+): boolean {
+  const tower = towerUnder(climber, state);
+  if (!tower) return false;
+  const { across, along } = insideOut(tower, climber.position);
+  return along > TOWER_HALF && Math.abs(across) < LADDER_HALF;
+}
 /** Wild people climb one after another. */
 export function startClimb(enemy: Enemy, tower: Structure, state: State) {
   const isBusy = state.enemies.some(

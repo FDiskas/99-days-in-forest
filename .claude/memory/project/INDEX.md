@@ -4,4 +4,5 @@
 - [fire-cold-and-storms](fire-cold-and-storms.md) — ember ring, cold without fire, seeded storms. tags: campfire, safe zone, cold, storm, rain
 - [animal-movement](animal-movement.md) — animals never move sideways, library turn controller overshoots. tags: wolf, heading, steering, sideways
 - [sound](sound.md) — recordings in audio-sources, cutting script, ruled-out sources. tags: audio, mp3, footsteps, envato
-- [trees](trees.md) — ez-tree from patch, species controls, visible growth of planted seeds. tags: trees, planting, growth, wind, lod
+- [trees](trees.md) — ez-tree from patch, species controls, random kind and shape of planted seeds, visible growth. tags: trees, planting, random, growth, wind, lod
+- [main-character](main-character.md) — man and woman low-poly bodies, whole first person arms, holds, crouch and jump rules. tags: player, woman, rig, animation, weapon, crouch, jump

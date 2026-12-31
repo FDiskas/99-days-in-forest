@@ -32,8 +32,10 @@ const ENEMY_RANGE = 150;
 /** A guest acts on a picture that is a little old, so the host accepts a bit more. */
 const LAG_REACH = 1.6;
 const USUAL_REACH = 5.2;
-/** The ground under a tower can be uneven, so its top is not always the same height. */
-const HIGHEST_ALTITUDE = TOWER_HEIGHT + 1.5;
+/** Room for uneven ground under a tower or under a jump. */
+const UNEVEN_GROUND = 1.5;
+/** A jump from the ground or from the table. Enemies on the ground still reach it. */
+const HIGHEST_JUMP = 1.7;
 const LAG_COOLDOWN_SECONDS = 0.15;
 type JoinRequest = Extract<GuestMessage, { type: "join" }>;
 type Guest = {
@@ -140,18 +142,20 @@ export class HostSession {
     this.guests.delete(guest);
   }
   /** The secret key gives a returning guest the old body with its bag. */
-  private bodyFor({ key, name }: JoinRequest): Player {
+  private bodyFor({ key, name, look }: JoinRequest): Player {
     const { state } = this.sim;
     const known = state.companions.find((c) => c.id === state.guestKeys[key]);
     if (known && !known.isConnected) {
       known.isConnected = true;
       known.name = name || known.name;
+      known.look = look;
       shareTools(state.player, known);
       if (isUp(known)) placeAtCamp(known, state.companions.indexOf(known) + 1);
       return known;
     }
     const id = "P" + (state.companions.length + 2);
     const player = createPlayer(id, name || `Žaidėjas ${id.slice(1)}`);
+    player.look = look;
     shareTools(state.player, player);
     state.companions.push(player);
     if (!known) state.guestKeys[key] = id;
@@ -176,6 +180,7 @@ export class HostSession {
     player.pitch = pose.pitch;
     player.stamina = clamp(pose.stamina, 0, MAX_STAMINA);
     player.exhausted = pose.exhausted;
+    player.isCrouching = pose.isCrouching;
     player.slot = pose.slot;
     player.selected = clamp(
       pose.selected,
@@ -183,11 +188,12 @@ export class HostSession {
       Math.max(0, player.inventory.length - 1),
     );
   }
-  /** Only a tower lifts a player, whatever the guest says. */
+  /** Only a tower lifts a player higher than a jump, whatever the guest says. */
   private altitudeOf(pose: Pose) {
-    return towerUnder(pose, this.sim.state)
-      ? Math.min(pose.altitude, HIGHEST_ALTITUDE)
-      : 0;
+    const highest = towerUnder(pose, this.sim.state)
+      ? TOWER_HEIGHT + UNEVEN_GROUND
+      : HIGHEST_JUMP;
+    return clamp(pose.altitude, 0, highest);
   }
   private act(player: Player, { kind, target, item }: Action) {
     if (kind === "attack" && player.attackCooldown < LAG_COOLDOWN_SECONDS)

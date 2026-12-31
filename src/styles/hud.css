@@ -533,3 +533,21 @@
 .crafting kbd {
   color: #ffe3a3;
 }
+.crouching {
+  position: absolute;
+  bottom: 112px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  font-size: 0.72rem;
+  color: #d5dfc9;
+  white-space: nowrap;
+  background: #142019c9;
+  border: 1px solid #d5dac649;
+  border-radius: 3px;
+}
+.crouching strong {
+  margin-right: 6px;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+}

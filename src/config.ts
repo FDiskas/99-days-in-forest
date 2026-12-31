@@ -15,6 +15,9 @@ export const CONFIG = {
     walkSpeed: 4.4,
     runSpeed: 7.4,
     climbSpeed: 2.4,
+    crouchSpeed: 2.1,
+    /** Height of a jump. Fences must stay too high for a jump from the table. */
+    jumpHeight: 0.9,
     maxStamina: 100,
     sprintCostPerSecond: 12.5,
     staminaRegenPerSecond: 9,
@@ -93,6 +96,8 @@ export const CONFIG = {
     nightVisibility: 46,
     enemySightByDay: 40,
     enemySightAtNight: 22,
+    /** Enemies see and smell a crouching player only from this share of the distance. */
+    crouchNoticeShare: 0.5,
   },
   /**
    * reach: largest distance at which a blow still lands.

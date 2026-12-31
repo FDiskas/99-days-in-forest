@@ -18,19 +18,14 @@ export const PLANT_GROWTH_SECONDS = PLANT_GROWTH_DAYS * DAY_SECONDS;
 export const TREE_HP: number = trees.hp;
 export const LARGE_TREE_HP: number = trees.largeHp;
 export const LOGS_PER_TREE: number = trees.logsPerTree;
-/** What a planted seed becomes. */
-export const PLANTED_TREE = {
-  kind: "pine",
-  scale: 1,
-  large: false,
-  hp: TREE_HP,
-} as const;
 export const MAX_HP: number = player.maxHp;
 export const FIRE_HEALING_PER_SECOND: number = fire.healingPerSecond;
 export const COLD_DAMAGE_PER_SECOND: number = CONFIG.cold.damagePerSecond;
 export const PLAYER_SPEED: number = player.walkSpeed;
 export const RUN_SPEED: number = player.runSpeed;
 export const CLIMB_SPEED: number = player.climbSpeed;
+export const CROUCH_SPEED: number = player.crouchSpeed;
+export const JUMP_HEIGHT: number = player.jumpHeight;
 export const MAX_STAMINA: number = player.maxStamina;
 export const SPRINT_COST_PER_SECOND: number = player.sprintCostPerSecond;
 export const STAMINA_REGEN_PER_SECOND: number = player.staminaRegenPerSecond;

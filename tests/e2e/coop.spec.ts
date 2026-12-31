@@ -41,7 +41,9 @@ async function hostGame(context: BrowserContext, errors: string[]) {
 }
 async function joinGame(guest: Page, { name, code }: Record<string, string>) {
   await guest.locator("#player-name").fill(name!);
-  await guest.locator("#room-code-input").fill(code!.toLowerCase());
+  const field = guest.locator("#room-code-input");
+  await field.clear();
+  await field.pressSequentially(code!.toLowerCase());
   await guest.locator("#join-room").click();
 }
 const stateOf = (page: Page) =>
@@ -69,11 +71,14 @@ test("two players share one forest, help each other and lose together", async ({
   const errors: string[] = [];
   const { host, code } = await hostGame(context, errors);
   const guest = await openMenu(context, errors);
+  await guest.locator(".look", { hasText: "Moteris" }).click();
   await joinGame(guest, { name: "Ona", code });
   await expect(guest.locator("#hud")).toBeVisible({ timeout: 60000 });
   await expect(guest.locator("#team")).toContainText("Jonas");
   await expect(host.locator("#team")).toContainText("Ona");
   expect((await stateOf(guest)).seed).toBe((await stateOf(host)).seed);
+  expect((await guestOnHost(host)).look).toBe("woman");
+  expect((await stateOf(guest)).companions[0]!.look).toBe("man");
 
   await test.step("the guest walks and the host sees it", async () => {
     const before = (await guestOnHost(host)).position;

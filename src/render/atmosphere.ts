@@ -8,6 +8,7 @@ import {
   NIGHT_VISIBILITY,
 } from "../domain/constants";
 import type { Vec2 } from "../domain/types";
+import { SHADOW_ONLY_LAYER } from "./layers";
 import { daylight } from "./materials";
 import { beforeToneMapping } from "./tone";
 const SUNRISE_SECONDS = 15;
@@ -92,6 +93,7 @@ export class Atmosphere {
       near: 0.1,
       far: 150,
     });
+    shadow.camera.layers.enable(SHADOW_ONLY_LAYER);
     shadow.bias = -0.0002;
     shadow.normalBias = 0.09;
     shadow.radius = 3;
