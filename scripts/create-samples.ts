@@ -2,6 +2,14 @@ import { mkdir } from "node:fs/promises";
 import { rng } from "../src/domain/math";
 import { creatureSamples, createCreatureSample } from "./creature-samples";
 import { createFootstep, FOOTSTEP_SEEDS } from "./footsteps";
+import {
+  createBell,
+  createChime,
+  createRadioCall,
+  createTrapSnap,
+  createTreeCrack,
+  createTreeThud,
+} from "./forest-samples";
 import { SAMPLE_RATE, wav } from "./synth";
 import { createGateCreak, createStorm } from "./weather-samples";
 import { createHammering, createSawing } from "./workshop-samples";
@@ -43,6 +51,12 @@ await save("saw", createSawing());
 await save("hammer", createHammering());
 await save("gate", createGateCreak());
 await save("storm", createStorm());
+await save("crack", createTreeCrack());
+await save("thud", createTreeThud());
+await save("chime", createChime());
+await save("bell", createBell());
+await save("trap", createTrapSnap());
+await save("radio", createRadioCall());
 console.log(
-  "Created original, procedural drone, footsteps, creatures, wood work and storm.",
+  "Created original, procedural drone, footsteps, creatures, wood work, storm and signals.",
 );

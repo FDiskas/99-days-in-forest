@@ -3,6 +3,13 @@ import { RUN_SPEED } from "../domain/constants";
 import { angleDelta } from "../domain/math";
 import type { Look, Player, SwingResult } from "../domain/types";
 import { runShare } from "./actors/gait";
+import {
+  NO_SIGN,
+  signAt,
+  VIEW_PATHS,
+  type Sign,
+  type SignMoment,
+} from "./actors/left-arm-signs";
 import { Spring } from "./actors/spring";
 import {
   mixHolds,
@@ -11,7 +18,13 @@ import {
   type Hold,
 } from "./actors/tool-holds";
 import { ViewArm } from "./actors/view-arm";
-import { holdsOf, SHOULDER_IN_VIEW, viewHoldAt } from "./first-person-holds";
+import {
+  holdsOf,
+  LEFT_HAND_REST,
+  SHOULDER_IN_VIEW,
+  SIGN_HANDS,
+  viewHoldAt,
+} from "./first-person-holds";
 import { ToolSet } from "./tool-set";
 export type ToolFrame = {
   dt: number;
@@ -47,6 +60,7 @@ export class FirstPersonView {
   private readonly left: ViewArm;
   private hold: Hold;
   private blow: Blow = { sinceSwing: Infinity, result: "air" };
+  private sign: SignMoment = NO_SIGN;
   private sinceDraw = Infinity;
   private slot: Player["slot"] | null = null;
   private pace = 0;
@@ -68,6 +82,9 @@ export class FirstPersonView {
   swing(result: SwingResult) {
     this.blow = { sinceSwing: 0, result };
   }
+  show(sign: Sign) {
+    this.sign = { sign, since: 0 };
+  }
   toolPose() {
     const { x } = new THREE.Euler().setFromQuaternion(
       this.tools.group.quaternion,
@@ -78,6 +95,7 @@ export class FirstPersonView {
     this.group.visible = !player.thirdPerson && player.condition === "up";
     this.time += dt;
     this.blow.sinceSwing += dt;
+    this.sign = { ...this.sign, since: this.sign.since + dt };
     this.sinceDraw += dt;
     if (player.slot !== this.slot) {
       this.sinceDraw = this.slot === null ? Infinity : 0;
@@ -101,14 +119,26 @@ export class FirstPersonView {
       tool: hold.tool,
       elbow: RIGHT_ELBOW.clone().add(hold.elbow).multiplyScalar(0.5),
     });
-    this.left.object.visible = hold.supportGrasp > 0.5;
-    if (!this.left.object.visible) return;
-    this.left.pose({
-      shoulder: SHOULDER_IN_VIEW,
-      hand: supportPoint(hold),
-      tool: hold.tool,
-      elbow: LEFT_ELBOW,
-    });
+    this.poseLeftArm();
+  }
+  /** The left hand helps with a long tool, and leaves it for a sign. */
+  private poseLeftArm() {
+    const { hold, left } = this;
+    const isHelping = hold.supportGrasp > 0.5;
+    const signal = signAt(this.sign, 0, VIEW_PATHS);
+    left.object.visible = isHelping || signal !== null;
+    if (!left.object.visible) return;
+    const hand = isHelping ? supportPoint(hold) : LEFT_HAND_REST.clone();
+    const tool = hold.tool.clone();
+    const { shape, turn } = SIGN_HANDS[this.sign.sign];
+    if (signal) {
+      hand.lerp(signal.hand, signal.share);
+      if (isHelping) tool.slerp(turn, signal.share);
+      else tool.copy(turn);
+    }
+    const isShown = signal !== null && (!isHelping || signal.share > 0.5);
+    left.shape(isShown ? shape : "fist");
+    left.pose({ shoulder: SHOULDER_IN_VIEW, hand, tool, elbow: LEFT_ELBOW });
   }
   private moveWithBody({ yaw, pitch }: Player, { dt, speed }: ToolFrame) {
     const { group } = this;

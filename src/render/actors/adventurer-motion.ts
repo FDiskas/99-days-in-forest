@@ -6,6 +6,7 @@ import { LIMBS, shoulderWidth } from "./adventurer-skeleton";
 import { BraidMotion } from "./braid-motion";
 import { runShare, swingAt } from "./gait";
 import { LegMotion, STANDING_SPEED } from "./leg-motion";
+import { signAt, type SignMoment } from "./left-arm-signs";
 import { reachFor } from "./limb-reach";
 import { Spring } from "./spring";
 import {
@@ -30,6 +31,8 @@ export type AdventurerPose = Blow & {
   /** The look up or down in radians. Up is positive. */
   pitch: number;
   slot: Slot;
+  /** What the left arm shows to the others. */
+  sign: SignMoment;
   isCrouching: boolean;
   isOnLadder: boolean;
   /** 0 upright, 1 on the ground. */
@@ -270,6 +273,8 @@ export class AdventurerMotion {
       hold.supportGrasp,
     );
     const elbowL = new Vector3(0.35, -0.4, -0.85);
+    const sign = pose.collapse > 0 ? null : signAt(pose.sign, pose.pitch);
+    if (sign) left.lerp(sign.hand, sign.share);
     this.reach("R", right.lerp(this.rungHand(-1), this.climb), hold.elbow);
     this.reach("L", left.lerp(this.rungHand(1), this.climb), elbowL);
   }

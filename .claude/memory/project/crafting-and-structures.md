@@ -29,7 +29,7 @@ Implementation choices, not answers of the owner:
 - Without X, unbreakable fences could lock a player in or out for the rest of the game.
 
 ### How to apply
-- A closed ring makes the camp fully safe. The owner accepted this. Do not add fence damage without asking.
+- Nobody breaks a fence. Only throwers reach players behind a closed ring, see [[living-forest]]. Do not add fence damage without asking.
 - A gate has no saved state: `isGateOpen` in `src/domain/gates.ts` derives it from the player positions. Keep it so, then saves and network messages need no change.
 - Enemies walk around fences with the distance field in `src/domain/barriers.ts`. New blocking structures must be added there and in `src/physics.ts`.
 - Format only own files with prettier. `bun run format` also rewrites the vendored `src/vendor/ez-tree`.

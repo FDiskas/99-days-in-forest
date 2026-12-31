@@ -74,6 +74,7 @@ describe("touch buttons", () => {
       plant: false,
       drop: false,
       dismantle: false,
+      javelins: 0,
       tool: "axe",
     });
   });

@@ -1,13 +1,18 @@
 import { CONFIG } from "../config";
 import { PREDATOR_SPAWN_DISTANCE, WORLD_RADIUS } from "./constants";
 import { cueFor, isPredator, randomStep, spawnEnemy } from "./enemies";
+import { isRaidDay, isSiegeDay } from "./forecast";
+import { guardsOf } from "./landmarks";
+import { nightKind } from "./weather";
 import { activePlayers, standingPlayers } from "./players";
 import { distance, polar, radius, towards } from "./math";
 import { dayFrom, isNight, safeAt } from "./rules";
 import type {
   Cue,
   Enemy,
+  EnemyKind,
   GameEvent,
+  Landmark,
   Level,
   Player,
   State,
@@ -27,7 +32,8 @@ const DEN_DISTANCE_SPREAD = 14;
 const DEN_BEARINGS = 24;
 const HUNTER_LOST_DISTANCE = PREDATOR_SPAWN_DISTANCE + 70;
 const CORPSE_SECONDS = 25;
-const isRaidDay = (day: number) => day % raids.intervalDays === 0;
+/** People who came for a raid and gave up are gone at this distance. */
+const LEFT_DISTANCE = 75;
 export const raidSize = (day: number) =>
   Math.min(
     raids.maxSize,
@@ -54,15 +60,41 @@ function huntInterval(state: State) {
   const [shortest, longest] = isNight(state.elapsed)
     ? hunts.pauseAtNight
     : hunts.pauseByDay;
-  return shortest + randomStep(state) * (longest - shortest);
+  const haste =
+    nightKind(state) === "bloodMoon" ? CONFIG.specialNights.bloodMoonPause : 1;
+  return (shortest + randomStep(state) * (longest - shortest)) * haste;
 }
-function spawnRaiders(state: State, size: number) {
-  const count = sharedRaidSize(size, activePlayers(state).length);
+/** Who comes in a raid of this size. Later raids bring stronger people. */
+export function partyOf(day: number, size: number): EnemyKind[] {
+  const isFrom = (firstDay: number) => (day >= firstDay ? 1 : 0);
+  const chiefs = isRaidDay(day) ? isFrom(raids.firstChiefDay) : 0;
+  const brutes = isFrom(raids.firstBruteDay) * Math.ceil(size / 6);
+  const throwers = isFrom(raids.firstThrowerDay) * Math.ceil(size / 4);
+  const special: EnemyKind[] = [
+    ...Array<EnemyKind>(chiefs).fill("chief"),
+    ...Array<EnemyKind>(brutes).fill("brute"),
+    ...Array<EnemyKind>(throwers).fill("thrower"),
+  ].slice(0, size);
+  return [...special, ...Array<EnemyKind>(size - special.length).fill("human")];
+}
+/** Guards wait at their landmarks from the first day on. */
+export function placeGuards(state: State, landmarks: Landmark[]) {
+  const isFarFromEverybody = (place: Vec2) =>
+    activePlayers(state).every(
+      ({ position }) => distance(position, place) >= PREDATOR_SPAWN_DISTANCE,
+    );
+  for (const { kind, level, position } of landmarks.flatMap(guardsOf))
+    if (isFarFromEverybody(position))
+      spawnEnemy(state, { kind, level, position, lair: position });
+}
+/** They come from all sides at once. */
+export function spawnRaiders(state: State, party: EnemyKind[]) {
+  const count = party.length;
   const day = dayFrom(state.elapsed);
   const start = randomStep(state) * Math.PI * 2;
-  for (let i = 0; i < count; i++)
+  party.forEach((kind, i) =>
     spawnEnemy(state, {
-      kind: "human",
+      kind,
       level: levelForDay(day),
       position: polar(
         42 + randomStep(state) * 10,
@@ -70,18 +102,21 @@ function spawnRaiders(state: State, size: number) {
       ),
       mode: "raid",
       raid: true,
-    });
+    }),
+  );
 }
 function updateRaids({ state, notify }: SpawnTick) {
   const day = dayFrom(state.elapsed);
   const night = isNight(state.elapsed);
+  if (isSiegeDay(state, day)) return;
+  const team = activePlayers(state).length;
   if (isRaidDay(day) && state.warnDay !== day) {
     state.warnDay = day;
     notify("Šią naktį prie laužo atvyks laukiniai žmonės!", "danger");
   }
   if (isRaidDay(day) && night && state.raidDay !== day) {
     state.raidDay = day;
-    spawnRaiders(state, raidSize(day));
+    spawnRaiders(state, partyOf(day, sharedRaidSize(raidSize(day), team)));
     notify("Užpuolimas! Laukiniai žmonės artėja prie laužo.", "danger");
   }
   if (
@@ -91,7 +126,8 @@ function updateRaids({ state, notify }: SpawnTick) {
     state.scoutDay !== day
   ) {
     state.scoutDay = day;
-    spawnRaiders(state, day >= raids.secondScoutDay ? 2 : 1);
+    const scouts = sharedRaidSize(day >= raids.secondScoutDay ? 2 : 1, team);
+    spawnRaiders(state, Array<EnemyKind>(scouts).fill("human"));
     notify("Kažkas slenka link laužo…", "danger");
   }
   const isMorningAfter = !night && day > 1 && state.leftoverDay !== day;
@@ -171,9 +207,19 @@ const hasLostTrail = (enemy: Enemy, state: State) =>
   activePlayers(state).every(
     ({ position }) => distance(enemy.position, position) > HUNTER_LOST_DISTANCE,
   );
+/** Guards of a landmark stay. Everybody else came for a raid. */
+const hasLeft = (enemy: Enemy, state: State) =>
+  !isPredator(enemy) &&
+  !enemy.raid &&
+  !enemy.lair &&
+  activePlayers(state).every(
+    ({ position }) => distance(enemy.position, position) > LEFT_DISTANCE,
+  );
 /** Old corpses and hunters that gave up leave the world, which keeps saves compact. */
 export const removeGoneEnemies = (state: State) => {
   state.enemies = state.enemies.filter((e) =>
-    e.hp > 0 ? !hasLostTrail(e, state) : e.deadTime < CORPSE_SECONDS,
+    e.hp > 0
+      ? !hasLostTrail(e, state) && !hasLeft(e, state)
+      : e.deadTime < CORPSE_SECONDS,
   );
 };

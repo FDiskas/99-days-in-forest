@@ -8,6 +8,7 @@ import {
 } from "./segments";
 import {
   GRINDER,
+  isBlocking,
   isInside,
   isTableBuilt,
   ladderFoot,
@@ -159,7 +160,10 @@ export class Barriers {
     this.towers = state.structures.filter(({ kind }) => kind === "tower");
     this.walls = [
       ...state.structures
-        .filter(({ id, kind }) => kind !== "torch" && !openGateIds.includes(id))
+        .filter(
+          (structure) =>
+            isBlocking(structure) && !openGateIds.includes(structure.id),
+        )
         .flatMap(outlineOf),
       ...(hasTable ? [TABLE, GRINDER].flatMap(wallsOf) : []),
     ];

@@ -18,6 +18,8 @@ import {
 import { clamp, radius, rng } from "./math";
 import type {
   EnemyKind,
+  FuelKind,
+  GroundKind,
   Level,
   Loot,
   Plant,
@@ -67,6 +69,13 @@ export function treeFrom(plant: Plant, seed: number): Tree {
     hp: PLANTED_TREE_HP,
   };
 }
+export const isFuel = (kind: GroundKind): kind is FuelKind =>
+  kind in FUEL_SECONDS;
+/** The place in the bag of the fuel to burn next: the chosen one, or the first other one. */
+export function fuelIndex({ inventory, selected }: Player) {
+  const chosen = inventory[selected];
+  return chosen && isFuel(chosen) ? selected : inventory.findIndex(isFuel);
+}
 export const capacity = (level: Level) => BAG_CAPACITY[level];
 export const canPickup = ({ inventory, bag }: Player) =>
   inventory.length < capacity(bag);
@@ -105,10 +114,14 @@ export function createPlayer(id: string, name: string): Player {
     spear: 0,
     bag: 1,
     inventory: [],
-    kits: { fence: 0, torch: 0, tower: 0, gate: 0 },
+    kits: { fence: 0, torch: 0, tower: 0, gate: 0, trap: 0, bell: 0 },
     kit: "fence",
     slot: 1,
     selected: 0,
+    hasCoat: false,
+    javelins: 0,
+    deeds: { kills: 0, trees: 0, metres: 0 },
+    harm: null,
     thirdPerson: false,
     attackCooldown: 0,
   };
@@ -140,6 +153,12 @@ export function createState(seed: number): State {
     warnDay: 0,
     nextHuntAt: 0,
     nextId: 1,
+    missiles: [],
+    foundLandmarks: [],
+    radioParts: 0,
+    siegeDay: 0,
+    siegeWaves: 0,
+    isRescued: false,
     dead: false,
   };
 }
@@ -161,7 +180,9 @@ export function addFuel(
   index: number,
   player = state.player,
 ): ResourceKind | null {
-  const kind = takeItem(player, index);
-  if (kind) state.fuel += FUEL_SECONDS[kind];
-  return kind;
+  const stored = player.inventory[index];
+  if (!stored || !isFuel(stored)) return null;
+  takeItem(player, index);
+  state.fuel += FUEL_SECONDS[stored];
+  return stored;
 }

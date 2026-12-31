@@ -59,6 +59,8 @@ const BUILDING_SITES: Record<StructureKind, Place> = {
   tower: freePlace("tower", 10, 1.8),
   gate: freePlace("gate", 9, 2.7),
   fence: freePlace("fence", 12, 3.6),
+  trap: freePlace("trap", 9, 4.4),
+  bell: freePlace("bell", 9, 5.2),
 };
 test("logs build the table, planks become a fence, a torch, a tower and a gate", async ({
   page,
@@ -112,7 +114,7 @@ test("logs build the table, planks become a fence, a torch, a tower and a gate",
     await picture(page, "workshop-recipes");
     await page.keyboard.press("KeyE");
     await expect(page.locator("#crafting")).toBeHidden();
-    expect((await stateOf(page)).player.kits).toEqual({
+    expect((await stateOf(page)).player.kits).toMatchObject({
       fence: 1,
       torch: 1,
       tower: 1,

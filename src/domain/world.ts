@@ -1,4 +1,5 @@
 import { TREE_HP, WORLD_RADIUS } from "./constants";
+import { chestsOf, createLandmarks, isInClearing } from "./landmarks";
 import { distance, polar, radius, rng } from "./math";
 import type {
   Chest,
@@ -131,7 +132,14 @@ export function generateWorld(seed: number): GeneratedWorld {
     trees.push(tree);
     local.add(tree);
   }
-  return { trees, resources, chests };
+  // Trees keep their numbers, because saves know felled trees by number.
+  const landmarks = createLandmarks(seed, { chests, resources });
+  return {
+    trees: trees.filter(({ position }) => !isInClearing(landmarks, position)),
+    resources,
+    chests: [...chests, ...landmarks.flatMap(chestsOf)],
+    landmarks,
+  };
 }
 export interface Positioned {
   position: Vec2;

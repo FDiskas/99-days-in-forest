@@ -4,9 +4,10 @@ import { arms } from "./adventurer-body";
 import { clothMaterial } from "./adventurer-rig";
 import { mergeBlocks } from "./block-mesh";
 import { ARM_GIRTH, SHOULDER_X } from "./body-pieces";
-import { fistGeometry, WRIST } from "./fist";
+import { handGeometry, WRIST, type HandShape } from "./fist";
 import { reachFor } from "./limb-reach";
 type SideName = "R" | "L";
+const HAND_SHAPES: HandShape[] = ["fist", "pointing", "open"];
 /** Lengths of the arm in units of the model, as in the shapes of the body. */
 const SHOULDER_LEVEL = 1.54;
 const UPPER_ARM = 0.265;
@@ -62,7 +63,8 @@ export class ViewArm {
   readonly object = new THREE.Group();
   private readonly upper: THREE.Mesh;
   private readonly lower: THREE.Mesh;
-  private readonly fist: THREE.Mesh;
+  /** The hand in all its shapes. Only one of them is visible. */
+  private readonly hand = new THREE.Group();
   private readonly wrist: THREE.Vector3;
   private readonly sign: 1 | -1;
   constructor(look: Look, side: SideName) {
@@ -70,7 +72,6 @@ export class ViewArm {
     const material = clothMaterial();
     const [girth] = ARM_GIRTH[look];
     const handScale = VIEW_SCALE * (0.5 + girth / 2);
-    const fist = fistGeometry().scale(handScale, handScale, handScale);
     this.wrist = WRIST.clone().multiplyScalar(handScale);
     this.wrist.x *= this.sign;
     this.upper = new THREE.Mesh(partOf(look, `arm${side}`, 0), material);
@@ -78,18 +79,29 @@ export class ViewArm {
       partOf(look, `forearm${side}`, UPPER_ARM),
       material,
     );
-    this.fist = new THREE.Mesh(side === "R" ? fist : mirrored(fist), material);
-    this.object.add(this.upper, this.lower, this.fist);
-    for (const mesh of [this.upper, this.lower, this.fist])
-      mesh.frustumCulled = false;
+    for (const shape of HAND_SHAPES) {
+      const right = handGeometry(shape).scale(handScale, handScale, handScale);
+      const mesh = new THREE.Mesh(
+        side === "R" ? right : mirrored(right),
+        material,
+      );
+      mesh.name = shape;
+      this.hand.add(mesh);
+    }
+    this.object.add(this.upper, this.lower, this.hand);
+    this.object.traverse((part) => (part.frustumCulled = false));
+    this.shape("fist");
+  }
+  shape(shape: HandShape) {
+    for (const mesh of this.hand.children) mesh.visible = mesh.name === shape;
   }
   pose({ shoulder, hand, tool, elbow }: ArmPose) {
-    const { upper, lower, fist } = this;
+    const { upper, lower } = this;
     const grip = tool
       .clone()
       .multiply(this.gripTurn({ shoulder, hand, tool, elbow }));
-    fist.position.copy(hand);
-    fist.quaternion.copy(grip);
+    this.hand.position.copy(hand);
+    this.hand.quaternion.copy(grip);
     const wrist = this.wrist.clone().applyQuaternion(grip).add(hand);
     const root = shoulder.clone();
     const missing = wrist.distanceTo(root) - EASY_REACH;

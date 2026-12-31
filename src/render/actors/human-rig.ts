@@ -358,15 +358,21 @@ export type HumanRig = {
   grip: THREE.Group;
   dispose: () => void;
 };
-function clothedMeshes(outfit: Outfit) {
+/** Colours over the same body, so that a new kind of person needs no new shape. */
+export type Dye = { fur?: string; clothes?: string };
+function clothedMeshes(outfit: Outfit, { fur: furColor, clothes }: Dye) {
   const skinAndClothes = new THREE.SkinnedMesh(
     bodyGeometry(outfit),
-    forestMaterial({ vertexColors: true, roughness: 0.88 }),
+    forestMaterial({
+      color: clothes ?? "#ffffff",
+      vertexColors: true,
+      roughness: 0.88,
+    }),
   );
   const fur = new THREE.SkinnedMesh(
     furGeometry(outfit),
     forestMaterial({
-      color: outfit.fur,
+      color: furColor ?? outfit.fur,
       vertexColors: true,
       roughness: 0.8,
       side: THREE.DoubleSide,
@@ -374,13 +380,13 @@ function clothedMeshes(outfit: Outfit) {
   );
   return [skinAndClothes, fur];
 }
-export function createHumanRig(outfit: Outfit): HumanRig {
+export function createHumanRig(outfit: Outfit, dye: Dye = {}): HumanRig {
   const group = new THREE.Group();
   const body = new THREE.Group();
   const joints: Joints = createJoints(JOINTS);
   body.add(joints.hips);
   group.add(body);
-  const meshes = clothedMeshes(outfit);
+  const meshes = clothedMeshes(outfit, dye);
   const skeleton = bindMeshes(
     body,
     JOINT_NAMES.map((name) => joints[name]),

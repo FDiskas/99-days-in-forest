@@ -84,8 +84,8 @@
 }
 .team {
   position: absolute;
-  top: 178px;
-  left: 28px;
+  top: 140px;
+  right: 26px;
   width: 185px;
   padding: 9px 12px 5px;
   background: linear-gradient(90deg, #101912dd, #10191280);
@@ -188,8 +188,7 @@
 }
 @media (max-width: 850px) {
   .team {
-    top: 140px;
-    left: 10px;
+    right: 10px;
     width: 130px;
     padding: 6px 8px 3px;
   }

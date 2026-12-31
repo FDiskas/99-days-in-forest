@@ -24,8 +24,29 @@ function finger(index: number): Block[] {
     color: skin,
   }));
 }
-const fistBlocks = (): Block[] => [
-  ...[0, 1, 2, 3].flatMap(finger),
+/** One finger that points away from the wrist. */
+function straightFinger(index: number): Block[] {
+  const y = 0.042 - index * 0.028;
+  const length = [0.088, 0.1, 0.092, 0.07][index]!;
+  const spread = (1.5 - index) * 0.006;
+  return [
+    {
+      shape: bar([0.05, y, -0.022], [0.043, y + spread, -0.026 - length], {
+        width: 0.025,
+        depth: 0.025,
+        facing: [-1, 0, 0],
+      }),
+      color: skin,
+    },
+  ];
+}
+/** How many fingers, from the index finger on, are straight. */
+const STRAIGHT_FINGERS = { fist: 0, pointing: 1, open: 4 } as const;
+export type HandShape = keyof typeof STRAIGHT_FINGERS;
+const handBlocks = (shape: HandShape): Block[] => [
+  ...[0, 1, 2, 3].flatMap((index) =>
+    index < STRAIGHT_FINGERS[shape] ? straightFinger(index) : finger(index),
+  ),
   // Back of the hand.
   {
     shape: loft([
@@ -64,7 +85,8 @@ const fistBlocks = (): Block[] => [
   },
 ];
 /**
- * A right hand that is closed around a handle. The handle runs along the Y axis
- * and the knuckles look along -Z, like the edge of a tool.
+ * A right hand. A fist is closed around a handle that runs along the Y axis. The
+ * knuckles and straight fingers look along -Z, like the edge of a tool.
  */
-export const fistGeometry = () => mergeBlocks(fistBlocks());
+export const handGeometry = (shape: HandShape) =>
+  mergeBlocks(handBlocks(shape));

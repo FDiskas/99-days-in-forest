@@ -14,6 +14,7 @@ const KEY_NAMES = {
   click: "Pelė",
   attack: "pelę",
   place: "pele",
+  throw: "T",
   climb: "W prie kopėčių – lipti",
 };
 type Command = keyof typeof KEY_NAMES;
@@ -29,6 +30,7 @@ const TOUCH_NAMES: Record<Command, string> = {
   click: "didysis mygtukas",
   attack: "didįjį mygtuką",
   place: "didžiuoju mygtuku",
+  throw: "„Mesti“",
   climb: "Prie kopėčių eik pirmyn – lipsi",
 };
 const COMMAND = /\{(\w+)\}/g;

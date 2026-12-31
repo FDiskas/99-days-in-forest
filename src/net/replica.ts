@@ -1,4 +1,5 @@
 import { angleDelta } from "../domain/math";
+import { flyMissiles } from "../domain/missiles";
 import { createState } from "../domain/rules";
 import { Simulation } from "../domain/simulation";
 import type { Enemy, Player, State, Vec2 } from "../domain/types";
@@ -97,8 +98,8 @@ export class Replica {
   /** Returns true when the rules moved the guest's own player. */
   apply(snapshot: Snapshot) {
     const { state } = this.sim;
-    const { elapsed, fuel, dead, world, events } = snapshot;
-    Object.assign(state, world, { elapsed, fuel, dead });
+    const { elapsed, fuel, dead, world, events, missiles } = snapshot;
+    Object.assign(state, world, { elapsed, fuel, dead, missiles });
     this.sim.remember(events);
     this.applyEnemies(snapshot);
     this.applyCompanions(snapshot);
@@ -114,7 +115,8 @@ export class Replica {
   advance(dt: number) {
     this.sim.drift(dt);
     this.glider.advance(dt);
-    const { enemies, companions } = this.sim.state;
+    const { enemies, companions, missiles } = this.sim.state;
+    flyMissiles(missiles, dt);
     for (const enemy of enemies)
       Object.assign(enemy, this.glider.bodyOf(enemy.id));
     for (const companion of companions) {

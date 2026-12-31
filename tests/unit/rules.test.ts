@@ -36,7 +36,7 @@ import {
   PLANT_GROWTH_SECONDS,
   WORLD_RADIUS,
 } from "../../src/domain/constants";
-import type { Level, State, Tree } from "../../src/domain/types";
+import type { Level, Obstacle, State, Tree } from "../../src/domain/types";
 const emptySim = () => {
   const state = createState(42);
   state.nextHuntAt = Infinity;
@@ -46,6 +46,7 @@ const noTrees = new Grid<Tree>([]);
 const tick = (state: State, trees = noTrees, dt = 0.1) => ({
   state,
   trees,
+  obstacles: new Grid<Obstacle>([]),
   barriers: new Barriers(),
   cues: [],
   dt,

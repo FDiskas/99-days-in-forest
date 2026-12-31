@@ -6,6 +6,7 @@ import type {
   World,
 } from "@dimforge/rapier3d-compat";
 import { CLIMB_SPEED, JUMP_HEIGHT, WORLD_RADIUS } from "./domain/constants";
+import { placeIn, solidsOf } from "./domain/landmarks";
 import { bound, heightAt, towards } from "./domain/math";
 import type { Simulation } from "./domain/simulation";
 import {
@@ -16,6 +17,7 @@ import {
   isFencing,
   isInside,
   isTableBuilt,
+  RADIO,
   TABLE,
   TOWER_HALF,
   TOWER_HEIGHT,
@@ -23,7 +25,7 @@ import {
   type Box,
 } from "./domain/structures";
 import { isGateOpen } from "./domain/gates";
-import type { Structure, Tree, Vec2 } from "./domain/types";
+import type { Landmark, Structure, Tree, Vec2 } from "./domain/types";
 import { terrainData } from "./render/terrain-data";
 const HALF_HEIGHT = 0.58,
   PLAYER_RADIUS = 0.34,
@@ -148,9 +150,21 @@ export class Physics {
         ),
       );
     }
+    for (const landmark of sim.world.landmarks) this.addLandmark(landmark);
     this.syncTrees();
     this.syncStructures();
     this.world.step();
+  }
+  private addLandmark(landmark: Landmark) {
+    const { position, yaw } = landmark;
+    for (const { across, along, ...size } of solidsOf(landmark)) {
+      const block = {
+        ...size,
+        yaw,
+        position: placeIn(landmark, across, along),
+      };
+      this.addBlock(block, { ...block, position });
+    }
   }
   private heightOf({ x, z }: Vec2) {
     return heightAt(x, z, this.sim.state.seed);
@@ -199,7 +213,7 @@ export class Physics {
   }
   private solids() {
     const { structures } = this.sim.state;
-    const solids = new Map<string, Solid>();
+    const solids = new Map([["radio", furnitureSolid(RADIO)]]);
     for (const structure of structures) {
       if (isFencing(structure))
         solids.set(

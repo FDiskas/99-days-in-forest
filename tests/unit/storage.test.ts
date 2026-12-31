@@ -153,6 +153,8 @@ describe("a save of a game with another day length", () => {
       torch: 0,
       tower: 0,
       gate: 0,
+      trap: 0,
+      bell: 0,
     });
   });
 });
@@ -164,7 +166,7 @@ test("a save from before the gates keeps its kits and can hold a gate", () => {
   const old = { ...state, player: { ...state.player, kits } };
   store.setItem(SAVE_KEY, JSON.stringify(old));
   const { player } = readSave(store)!;
-  expect(player.kits).toEqual({ ...kits, gate: 0 });
+  expect(player.kits).toEqual({ ...kits, gate: 0, trap: 0, bell: 0 });
   expect(player.name).toBe("Host");
 });
 test("crates survive a reload, and an old save has none", () => {

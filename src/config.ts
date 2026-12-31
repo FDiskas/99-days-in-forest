@@ -40,6 +40,10 @@ export const CONFIG = {
     spearReach: 5,
     axeDamage: [6, 9, 14],
     spearDamage: [10, 16, 24],
+    /** A throwing spear breaks when it hits. Otherwise it can be picked up again. */
+    javelinDamage: 30,
+    javelinSpeed: 22,
+    maxJavelins: 9,
     /** Damage of the axe to a tree. */
     axeChopping: [3, 5, 9],
   },
@@ -54,6 +58,24 @@ export const CONFIG = {
    */
   cold: {
     damagePerSecond: 0.4,
+    /** A warm coat lets only this share of the cold through. */
+    coatShare: 0.5,
+  },
+  /**
+   * The seed of the forest makes some nights special. Everybody hears about them
+   * one day before. Nights of big raids are never special.
+   */
+  specialNights: {
+    firstDay: 4,
+    /** Raids take one night of five, so about one night of seven is special. */
+    chance: 0.18,
+    /** The cold of a frosty night is this many times stronger. */
+    frostCold: 2,
+    /** In a foggy night everybody sees only this share of the usual distance. */
+    fogSight: 0.5,
+    /** Under a blood moon the pause between two packs is shorter by this share. */
+    bloodMoonPause: 0.5,
+    bloodMoonPelts: 2,
   },
   /** The seed of the forest decides on which days a storm comes, and when. */
   storms: {
@@ -84,7 +106,13 @@ export const CONFIG = {
       torch: { planks: 2, coal: 1 },
       tower: { planks: 24, coal: 0 },
       gate: { planks: 16, coal: 0 },
+      trap: { planks: 4, bone: 2 },
+      bell: { planks: 8, part: 1 },
+      coat: { planks: 0, pelt: 4 },
+      javelins: { planks: 2, bone: 1 },
     },
+    /** So many throwing spears come from one recipe. */
+    javelinsPerCraft: 3,
   },
   structures: {
     fenceLength: 3,
@@ -93,6 +121,13 @@ export const CONFIG = {
     gateOpenDistance: 2.6,
     towerHeight: 4,
     torchLightRadius: 13,
+    trapDamage: 34,
+    /** A trap is worn out after this many bites. */
+    trapBites: 5,
+    trapReach: 0.75,
+    /** A bell rings when enemies who hunt come this close to it. */
+    bellReach: 30,
+    bellPauseSeconds: 25,
   },
   senses: {
     predatorSmell: 80,
@@ -176,6 +211,80 @@ export const CONFIG = {
       recoverSeconds: 1.4,
       canBeInterrupted: true,
     },
+    /** Throws stones, also over fences. The reach is the reach of the stones. */
+    thrower: {
+      levels: [
+        { hp: 32, damage: 9 },
+        { hp: 42, damage: 11 },
+        { hp: 50, damage: 13 },
+      ],
+      fieldOfView: 2.2,
+      reach: 15,
+      standoff: 1.55,
+      chargeSpeed: 5.4,
+      trackSpeed: 3.6,
+      windupSeconds: 0.9,
+      lungeSpeed: 0,
+      turnSpeed: 12,
+      recoverSeconds: 2.4,
+      canBeInterrupted: true,
+    },
+    brute: {
+      levels: [
+        { hp: 130, damage: 26 },
+        { hp: 150, damage: 28 },
+        { hp: 180, damage: 32 },
+      ],
+      fieldOfView: 1.9,
+      reach: 3.1,
+      standoff: 1.9,
+      chargeSpeed: 4.7,
+      trackSpeed: 3.2,
+      windupSeconds: 1.1,
+      lungeSpeed: 1.2,
+      turnSpeed: 9,
+      recoverSeconds: 2,
+      canBeInterrupted: false,
+    },
+    chief: {
+      levels: [
+        { hp: 170, damage: 20 },
+        { hp: 200, damage: 22 },
+        { hp: 240, damage: 25 },
+      ],
+      fieldOfView: 2.4,
+      reach: 2.9,
+      standoff: 1.75,
+      chargeSpeed: 6.1,
+      trackSpeed: 3.6,
+      windupSeconds: 0.75,
+      lungeSpeed: 1.6,
+      turnSpeed: 12,
+      recoverSeconds: 1.5,
+      canBeInterrupted: false,
+    },
+  },
+  thrower: {
+    /** Closer players make a thrower step back. */
+    retreatDistance: 6,
+    stoneSpeed: 13,
+    /** Over a fence the stone flies slower and higher. */
+    lobSpeed: 8.5,
+  },
+  chief: {
+    /** Raiders this close to their chief rest only this share of the usual time. */
+    commandReach: 14,
+    recoverShare: 0.6,
+  },
+  /** What a killed enemy leaves on the ground. It is gone after one day. */
+  enemyLoot: {
+    wolf: { pelt: 1 },
+    alpha: { pelt: 1, bone: 1 },
+    bear: { pelt: 2, bone: 1 },
+    human: { bone: 1 },
+    thrower: { bone: 1 },
+    brute: { bone: 1, part: 1 },
+    chief: { bone: 2, part: 1 },
   },
   /** Speed of a wild human on the ladder of a tower. */
   enemyClimbSpeed: 1.5,
@@ -193,6 +302,22 @@ export const CONFIG = {
     /** Single scouts come on the other nights, from this day on. */
     firstScoutDay: 3,
     secondScoutDay: 35,
+    /** From these days on raids bring new kinds of people. */
+    firstThrowerDay: 10,
+    firstBruteDay: 25,
+    firstChiefDay: 50,
+  },
+  /** The way out of the forest: a radio, a call for help and one last night. */
+  finale: {
+    radioParts: 4,
+    /** Before this day nobody hears the radio. The siege comes one day after the call. */
+    firstCallDay: 30,
+    /** The siege comes on this night, also when nobody has called. */
+    lastDay: 99,
+    /** Seconds of the night at which the waves come, and how many people each brings. */
+    waveSeconds: [2, 38, 72],
+    waveSizes: [3, 4, 5],
+    daysPerExtraRaider: 45,
   },
   /** Animals never appear closer than this to any player. */
   predatorSpawnDistance: 150,

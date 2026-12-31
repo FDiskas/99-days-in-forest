@@ -43,7 +43,9 @@ describe("predators appear far from everybody", () => {
   test("in a new forest", () => {
     for (const seed of SEEDS) {
       const { state } = new Simulation(seed);
-      expect(state.enemies).toHaveLength(32);
+      const roaming = state.enemies.filter(({ lair }) => !lair);
+      expect(roaming).toHaveLength(32);
+      expect(state.enemies.length - roaming.length).toBe(9);
       for (const { position } of state.enemies) {
         expect(radius(position)).toBeLessThan(WORLD_RADIUS);
         for (let i = 0; i < MAX_PLAYERS; i++)

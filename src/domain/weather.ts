@@ -4,6 +4,7 @@ import { clamp, rng } from "./math";
 import { dayFrom, isNight } from "./rules";
 import { isExposed } from "./players";
 import type { Player, State } from "./types";
+const { specialNights: special, cold, raids } = CONFIG;
 const {
   firstDay,
   chancePerDay,
@@ -38,6 +39,28 @@ export const fuelBurnRate = (moment: Moment) =>
 /** Every night is cold. A storm by day is cold only without a fire. */
 export const isCold = (state: Moment & Pick<State, "fuel">) =>
   isNight(state.elapsed) || (state.fuel <= 0 && isStormy(state));
+export type NightKind = "calm" | "fog" | "bloodMoon" | "frost";
+const SPECIAL_KINDS = ["fog", "bloodMoon", "frost"] as const;
+const NIGHT_STEP = 104729;
+/** Like storms, special nights follow from the forest and need no place in the save. */
+export function nightKindOf(seed: number, day: number): NightKind {
+  const random = rng((seed ^ 0x51d3b) + day * NIGHT_STEP);
+  const isPlain = random() >= special.chance;
+  if (day < special.firstDay || day % raids.intervalDays === 0 || isPlain)
+    return "calm";
+  return SPECIAL_KINDS[Math.floor(random() * SPECIAL_KINDS.length)]!;
+}
+/** What this moment is like. By day every night kind is calm. */
+export const nightKind = ({ seed, elapsed }: Moment): NightKind =>
+  isNight(elapsed) ? nightKindOf(seed, dayFrom(elapsed)) : "calm";
+/** Health that the cold takes from this player in one second. */
+export const coldDamage = ({ hasCoat }: Player, moment: Moment) =>
+  cold.damagePerSecond *
+  (nightKind(moment) === "frost" ? special.frostCold : 1) *
+  (hasCoat ? cold.coatShare : 1);
+/** The share of the usual distance that eyes reach at this moment. */
+export const sightShare = (moment: Moment) =>
+  nightKind(moment) === "fog" ? special.fogSight : 1;
 /** Only the ring of the campfire keeps people warm. Torches do not. */
 export const isFreezing = (
   player: Player,

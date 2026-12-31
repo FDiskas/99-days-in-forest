@@ -100,6 +100,33 @@ test("two players share one forest, help each other and lose together", async ({
     await guest.keyboard.up("KeyW");
   });
 
+  await test.step("friends write, wave and point", async () => {
+    await standAt(host, { position: { x: 0, z: 8 }, yaw: Math.PI });
+    await standAt(guest, { position: { x: 1.2, z: 4 }, yaw: 0 });
+    await guest.keyboard.press("Enter");
+    await expect(guest.locator("#chat-text")).toBeFocused();
+    await guest.keyboard.type("Eime prie dūmų {W}!");
+    await guest.keyboard.press("Enter");
+    await expect(guest.locator("#chat")).toBeHidden();
+    await expect(host.locator("#messages .chat")).toHaveText(
+      "Ona: Eime prie dūmų W!",
+    );
+    await expect(guest.locator("#messages .chat")).toContainText("Ona:");
+    await guest.keyboard.press("KeyV");
+    await expect(host.locator("#messages")).toContainText("Ona moja ranka.");
+    await host.bringToFront();
+    await host.waitForTimeout(500);
+    await host.screenshot({ path: "test-results/coop-wave-and-words.png" });
+    const [goal, friends] = await Promise.all(
+      ["#goal", ".team"].map((part) => host.locator(part).boundingBox()),
+    );
+    expect(goal!.x + goal!.width, "the panels stand apart").toBeLessThan(
+      friends!.x,
+    );
+    await host.keyboard.press("KeyB");
+    await expect(guest.locator("#messages")).toContainText("Jonas rodo kryptį");
+  });
+
   await test.step("the guest takes a log and feeds the shared fire", async () => {
     await host.evaluate(() =>
       window.__forestTest.testSim()!.state.drops.push({

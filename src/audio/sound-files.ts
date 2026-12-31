@@ -25,6 +25,12 @@ export const SHOT_FILES = {
   saw: ["saw.wav"],
   hammer: ["hammer.wav"],
   gate: ["gate.wav"],
+  crack: ["crack.wav"],
+  thud: ["thud.wav"],
+  chime: ["chime.wav"],
+  bell: ["bell.wav"],
+  trap: ["trap.wav"],
+  radio: ["radio.wav"],
 } as const;
 export type LoopName = keyof typeof LOOP_FILES;
 export type ShotName = keyof typeof SHOT_FILES;

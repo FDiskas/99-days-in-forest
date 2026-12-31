@@ -3,11 +3,12 @@ import {
   FENCE_HEIGHT,
   FENCE_LENGTH,
   GRINDER,
+  RADIO,
   TABLE,
   TOWER_HALF,
   TOWER_HEIGHT,
 } from "../../domain/structures";
-import { board, join, picket, pole } from "./timber";
+import { board, join, picket, pole, stake, turned } from "./timber";
 /** Height of the ground at a place of the model, seen from its middle. */
 export type LocalGround = (across: number, along: number) => number;
 export const flatGround: LocalGround = () => 0;
@@ -113,6 +114,78 @@ export function torchModel(): Model {
       at: [0, (TORCH_HEIGHT - BURIED) / 2, 0],
     }),
     dark: pole([0.085, 0.26], { at: [0, TORCH_HEIGHT - 0.06, 0] }),
+  };
+}
+const TRAP_HALF = 0.62;
+const TRAP_BOARDS = 5;
+const STAKES_IN_ROW = 4;
+/** Sharpened stakes that lean to all sides out of a base of boards. */
+export function trapModel(): Model {
+  const width = (TRAP_HALF * 2) / TRAP_BOARDS;
+  const base = Array.from({ length: TRAP_BOARDS }, (_, i) =>
+    board({
+      size: [TRAP_HALF * 2, 0.05, width - 0.03],
+      at: [0, 0.06, (i + 0.5) * width - TRAP_HALF],
+    }),
+  );
+  const beams = [-1, 1].map((x) =>
+    board({
+      size: [0.09, 0.09, TRAP_HALF * 2],
+      at: [x * (TRAP_HALF - 0.2), 0.01, 0],
+    }),
+  );
+  const step = (TRAP_HALF * 2) / STAKES_IN_ROW;
+  const stakes = Array.from({ length: STAKES_IN_ROW ** 2 }, (_, i) => {
+    const x = ((i % STAKES_IN_ROW) + 0.5) * step - TRAP_HALF;
+    const z = (Math.floor(i / STAKES_IN_ROW) + 0.5) * step - TRAP_HALF;
+    const length = 0.4 + 0.07 * Math.sin(i * 5.7);
+    return stake([0.042, length], {
+      at: [x * 1.12, 0.07 + length / 2, z * 1.12],
+      turn: [z * 0.75, 0, -x * 0.75],
+    });
+  });
+  return { wood: join([...base, ...beams, ...stakes]) };
+}
+const BELL_POST = 2.35;
+const BELL_ARM = 0.72;
+/** An iron bell under the arm of a post. */
+export function bellModel(): Model {
+  const top = BELL_POST - 0.16;
+  const bellAt: THREE.Vector3Tuple = [BELL_ARM - 0.14, top - 0.42, 0];
+  return {
+    wood: join([
+      board({
+        size: [0.14, BELL_POST + BURIED, 0.14],
+        at: [0, (BELL_POST - BURIED) / 2, 0],
+      }),
+      board({
+        size: [BELL_ARM + 0.2, 0.11, 0.11],
+        at: [BELL_ARM / 2, top, 0],
+      }),
+      board({
+        size: [0.62, 0.08, 0.07],
+        at: [0.23, top - 0.26, 0],
+        turn: [0, 0, Math.PI / 4],
+      }),
+    ]),
+    metal: turned(
+      [
+        [0.001, 0.32],
+        [0.06, 0.31],
+        [0.1, 0.26],
+        [0.125, 0.12],
+        [0.15, 0.04],
+        [0.2, 0],
+        [0.17, 0.01],
+        [0.12, 0.05],
+        [0.001, 0.2],
+      ],
+      bellAt,
+    ),
+    dark: join([
+      pole([0.012, 0.16], { at: [bellAt[0], top - 0.1, 0] }),
+      pole([0.035, 0.09], { at: [bellAt[0], bellAt[1], 0] }),
+    ]),
   };
 }
 const CRATE_WIDTH = 0.62;
@@ -335,6 +408,10 @@ export const tableModel = (): Model => ({
     at: [0.74, 0.95, -0.12],
     turn: [0, 0.7, 0],
   }),
+});
+/** The small table that carries the radio. */
+export const radioStandModel = (): Model => ({
+  wood: join(bench(RADIO, { height: 0.62, boards: 3 })),
 });
 export const grinderModel = (): Model => ({
   wood: join([

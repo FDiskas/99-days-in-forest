@@ -1,18 +1,14 @@
 import * as THREE from "three";
 import { distance, heightAt, towards } from "../domain/math";
 import type { Simulation } from "../domain/simulation";
-import type {
-  Chest,
-  Resource,
-  ResourceKind,
-  Loot,
-  Vec2,
-} from "../domain/types";
+import type { Chest, GroundKind, Resource, Loot, Vec2 } from "../domain/types";
 import { axeAsset, pbr } from "./assets";
 import { rockGeometry } from "./terrain";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { joinParts } from "./join-parts";
 import { forestMaterial } from "./materials";
+/** Metres around a falling tree in which its wood stays hidden. */
+const TREE_REACH = 2.6;
 const mats = {
   log: forestMaterial({ color: "#90623b", roughness: 1 }),
   end: forestMaterial({ color: "#c9a578", roughness: 0.9 }),
@@ -30,13 +26,32 @@ const mats = {
   }),
   dark: forestMaterial({ color: "#373b36", roughness: 0.64 }),
   wood: forestMaterial({ color: "#745236", roughness: 0.92 }),
+  fur: forestMaterial({ color: "#6b5846", roughness: 1 }),
+  hide: forestMaterial({ color: "#a98d6c", roughness: 0.95 }),
+  bone: forestMaterial({ color: "#d9cfb4", roughness: 0.7 }),
+  board: forestMaterial({ color: "#2f6b45", roughness: 0.6 }),
+  glass: forestMaterial({
+    color: "#ffb45a",
+    emissive: "#ff8a1e",
+    emissiveIntensity: 1.4,
+    roughness: 0.25,
+  }),
   metal: forestMaterial({
     color: "#aaa175",
     metalness: 0.67,
     roughness: 0.4,
   }),
 };
-const RESOURCE_KINDS: ResourceKind[] = ["log", "coal", "gas", "seed"];
+const GROUND_KINDS: GroundKind[] = [
+  "log",
+  "coal",
+  "gas",
+  "seed",
+  "pelt",
+  "bone",
+  "part",
+  "javelin",
+];
 const MODEL_DISTANCE = 4;
 /** Half the size of the largest thing. */
 const LARGEST_RADIUS = 1.5;
@@ -54,8 +69,114 @@ function mesh(
   m.receiveShadow = true;
   return m;
 }
-function resourceModel(kind: ResourceKind) {
+/** A spear for throwing. It points up and its middle is the origin. */
+export function javelinModel() {
   const group = new THREE.Group();
+  group.add(
+    mesh(new THREE.CylinderGeometry(0.018, 0.014, 1.35, 8), mats.wood),
+    mesh(new THREE.ConeGeometry(0.036, 0.2, 5), mats.bone, 0, 0.76),
+    mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.09, 8), mats.hide, 0, 0.64),
+  );
+  return joinParts(group);
+}
+/** A rolled pelt with its fur outside, tied with a strap. */
+function peltParts() {
+  const roll = mesh(
+    new THREE.CylinderGeometry(0.2, 0.21, 0.78, 14, 6),
+    mats.fur,
+    0,
+    0.21,
+  );
+  const position = roll.geometry.getAttribute("position");
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+    const tuft = 1 + 0.13 * Math.sin(y * 41 + x * 57) * Math.cos(z * 63);
+    position.setXYZ(i, x * tuft, y, z * tuft);
+  }
+  roll.geometry.computeVertexNormals();
+  roll.rotation.z = Math.PI / 2;
+  const straps = [-0.2, 0.2].map((x) => {
+    const strap = mesh(
+      new THREE.TorusGeometry(0.215, 0.018, 6, 20),
+      mats.dark,
+      x,
+      0.21,
+    );
+    strap.rotation.y = Math.PI / 2;
+    return strap;
+  });
+  const flap = mesh(
+    new RoundedBoxGeometry(0.74, 0.03, 0.26, 2, 0.012),
+    mats.hide,
+    0,
+    0.03,
+    0.24,
+  );
+  return [roll, ...straps, flap];
+}
+function boneParts() {
+  const shaft = mesh(
+    new THREE.CylinderGeometry(0.045, 0.045, 0.52, 10),
+    mats.bone,
+    0,
+    0.12,
+  );
+  shaft.rotation.z = Math.PI / 2;
+  const knobs = [-1, 1].flatMap((end) =>
+    [-1, 1].map((side) =>
+      mesh(
+        new THREE.SphereGeometry(0.068, 10, 8),
+        mats.bone,
+        end * 0.28,
+        0.12,
+        side * 0.045,
+      ),
+    ),
+  );
+  return [shaft, ...knobs];
+}
+/** A circuit board with two glowing valves and a coil. */
+function partParts() {
+  const coil = mesh(
+    new THREE.TorusGeometry(0.075, 0.034, 8, 18),
+    mats.metal,
+    0.13,
+    0.33,
+    0.06,
+  );
+  return [
+    mesh(new THREE.BoxGeometry(0.52, 0.4, 0.035), mats.board, 0, 0.3),
+    ...[-0.16, -0.02].flatMap((x) => [
+      mesh(
+        new THREE.CapsuleGeometry(0.045, 0.11, 4, 10),
+        mats.glass,
+        x,
+        0.36,
+        0.07,
+      ),
+      mesh(
+        new THREE.CylinderGeometry(0.05, 0.05, 0.05, 10),
+        mats.dark,
+        x,
+        0.27,
+        0.07,
+      ),
+    ]),
+    coil,
+    mesh(new THREE.BoxGeometry(0.44, 0.045, 0.05), mats.metal, 0, 0.14, 0.03),
+  ];
+}
+function resourceModel(kind: GroundKind) {
+  const group = new THREE.Group();
+  if (kind === "pelt") group.add(...peltParts());
+  if (kind === "bone") group.add(...boneParts());
+  if (kind === "part") group.add(...partParts());
+  if (kind === "javelin") {
+    const spear = javelinModel();
+    spear.rotation.z = Math.PI * 0.86;
+    spear.position.y = 0.58;
+    group.add(spear);
+  }
   if (kind === "log") {
     const bark = mesh(
       new THREE.CylinderGeometry(0.2, 0.22, 0.85, 16, 2),
@@ -238,10 +359,11 @@ function copyOf({ group, lid }: ChestModel): ChestModel {
 }
 export class PropsView {
   private readonly resourceModels = new Map(
-    RESOURCE_KINDS.map((kind) => [kind, joinParts(resourceModel(kind))]),
+    GROUND_KINDS.map((kind) => [kind, joinParts(resourceModel(kind))]),
   );
   private readonly chestModel: ChestModel;
   private resources = new Map<string, THREE.Group>();
+  private hidden: { place: Vec2; until: number }[] = [];
   private chests = new Map<string, ChestModel & { loot?: THREE.Group }>();
   constructor(
     private scene: THREE.Scene,
@@ -295,9 +417,20 @@ export class PropsView {
     model.group.rotation.y = (Number(chest.id.slice(1)) * 0.87) % 6;
     this.chests.set(chest.id, model);
   }
+  /** New wood at this place stays hidden until its tree lies on the ground. */
+  hideNewWood(place: Vec2, until: number) {
+    this.hidden.push({ place, until });
+  }
+  private isHidden({ id, position }: Resource) {
+    return (
+      !this.resources.has(id) &&
+      this.hidden.some(({ place }) => distance(place, position) < TREE_REACH)
+    );
+  }
   /** @param reach Metres from the player to the end of the view. */
   sync(time: number, reach: number) {
-    const active = this.sim.activeResources;
+    this.hidden = this.hidden.filter(({ until }) => until > time);
+    const active = this.sim.activeResources.filter((r) => !this.isHidden(r));
     const ids = new Set(active.map((r) => r.id));
     for (const r of active) {
       if (!this.resources.has(r.id)) this.addResource(r);

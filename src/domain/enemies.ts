@@ -28,6 +28,7 @@ import {
   towards,
 } from "./math";
 import {
+  isAnimal,
   isExposed,
   isUp,
   noticeShare,
@@ -36,7 +37,9 @@ import {
 } from "./players";
 import { CAMP_RING, enemyStats, fireRadius, isNight, safeAt } from "./rules";
 import { isFenceBetween } from "./gates";
+import { stoneOf } from "./missiles";
 import { ladderFoot } from "./structures";
+import { sightShare } from "./weather";
 import type {
   Cue,
   Enemy,
@@ -44,6 +47,7 @@ import type {
   EnemyMode,
   EnemyCue,
   Level,
+  Obstacle,
   Player,
   State,
   Structure,
@@ -82,10 +86,18 @@ const CAMPFIRE_BLOCK_RADIUS = 1.7;
 const TRUNK_LOOK_AHEAD = 0.9;
 /** An animal must look at its prey this directly before it strikes. */
 const STRIKE_ANGLE = 0.5;
+/** Guards do not walk further than this from their landmark. */
+const GUARD_RADIUS = 9;
+/** A thrower who cannot step back throws at this distance as well. */
+const CORNERED_DISTANCE = 2.6;
+const BODY_ROOM = 0.45;
+const LARGEST_OBSTACLE = 2.7;
 /** Everything one simulation tick needs to move enemies. */
 export type EnemyTick = {
   state: State;
   trees: Grid<Tree>;
+  /** The walls and stones of landmarks. */
+  obstacles: Grid<Obstacle>;
   barriers: Barriers;
   cues: Cue[];
   dt: number;
@@ -98,6 +110,7 @@ type EnemySpawn = {
   mode?: EnemyMode;
   raid?: boolean;
   hunter?: boolean;
+  lair?: Vec2;
 };
 export function createEnemy(spawn: EnemySpawn, id: string): Enemy {
   const { kind, level, position } = spawn;
@@ -116,6 +129,7 @@ export function createEnemy(spawn: EnemySpawn, id: string): Enemy {
     target: { ...position },
     raid: spawn.raid ?? false,
     hunter: spawn.hunter ?? false,
+    ...(spawn.lair && { lair: spawn.lair }),
     wander: 0,
     deadTime: 0,
   };
@@ -153,7 +167,7 @@ export function initialEnemies(state: State) {
     });
   }
 }
-export const isPredator = (enemy: Enemy) => enemy.kind !== "human";
+export const isPredator = ({ kind }: Pick<Enemy, "kind">) => isAnimal(kind);
 const cueSource = (enemy: Enemy) => ({
   enemyId: enemy.id,
   enemyKind: enemy.kind,
@@ -166,8 +180,10 @@ export const cueFor = (
 function isObstructed(enemy: Enemy, state: State, trees: Grid<Tree>) {
   const prey = preyFor(enemy, state);
   const player = prey.position;
-  if (isSameLevel(enemy, prey) && isFenceBetween(state, enemy.position, player))
-    return true;
+  const isBehindFence =
+    isSameLevel(enemy, prey) && isFenceBetween(state, enemy.position, player);
+  // Throwers look over fences, because their stones fly over them.
+  if (isBehindFence && enemy.kind !== "thrower") return true;
   const middle = {
     x: (player.x + enemy.position.x) / 2,
     z: (player.z + enemy.position.z) / 2,
@@ -182,10 +198,10 @@ function isObstructed(enemy: Enemy, state: State, trees: Grid<Tree>) {
         distance(t.position, enemy.position) > 1,
     );
 }
-const sightRange = ({ elapsed }: State) =>
-  isNight(elapsed)
+const sightRange = (state: State) =>
+  (isNight(state.elapsed)
     ? CONFIG.senses.enemySightAtNight
-    : CONFIG.senses.enemySightByDay;
+    : CONFIG.senses.enemySightByDay) * sightShare(state);
 export function canSee(enemy: Enemy, state: State, trees: Grid<Tree>) {
   const prey = preyFor(enemy, state);
   if (isPredator(enemy) && !isExposed(prey, state)) return false;
@@ -257,18 +273,30 @@ function run(enemy: Enemy, { target, speed }: Move, tick: EnemyTick) {
   );
 }
 const trunkSpace = ({ scale }: Tree) => scale * 0.5 + 0.45;
-const trunkAt = (point: Vec2, { trees, state }: EnemyTick) =>
-  trees
+/** The trunk, wall or stone at this point, with the room that a body needs around it. */
+function trunkAt(
+  point: Vec2,
+  { trees, obstacles, state }: EnemyTick,
+): Obstacle | undefined {
+  const tree = trees
     .near(point, 2)
     .find(
       (t) =>
         (state.treeHp[t.id] ?? t.hp) > 0 &&
         distance(t.position, point) < trunkSpace(t),
     );
+  if (tree) return { position: tree.position, radius: trunkSpace(tree) };
+  const solid = obstacles
+    .near(point, LARGEST_OBSTACLE)
+    .find((o) => distance(o.position, point) < o.radius + BODY_ROOM);
+  return (
+    solid && { position: solid.position, radius: solid.radius + BODY_ROOM }
+  );
+}
 function outsideTrunks(point: Vec2, tick: EnemyTick) {
   const trunk = trunkAt(point, tick);
   return trunk
-    ? towards(trunk.position, angleTo(trunk.position, point), trunkSpace(trunk))
+    ? towards(trunk.position, angleTo(trunk.position, point), trunk.radius)
     : point;
 }
 /** Moves without a change of heading: a lunge, or a step of a wild human. */
@@ -303,6 +331,11 @@ function fleeTo(enemy: Enemy, fromCamp: number) {
     Math.min(WORLD_RADIUS - 3, fromCamp),
     Math.atan2(x, z) || 0.1,
   );
+}
+/** Ends a raid: the enemy runs out of the forest. */
+export function withdraw(enemy: Enemy) {
+  enemy.raid = false;
+  fleeTo(enemy, WORLD_RADIUS);
 }
 function chooseMode(enemy: Enemy, tick: EnemyTick): EnemyMode {
   const { state } = tick;
@@ -388,6 +421,10 @@ function pressAttack(enemy: Enemy, tick: EnemyTick) {
   const { reach, chargeSpeed, windupSeconds } = BEHAVIOR[enemy.kind];
   const range = distance(enemy.position, player);
   const refuge = isSameLevel(enemy, prey) ? undefined : towerUnder(prey, state);
+  if (enemy.kind === "thrower") {
+    keepThrowing(enemy, prey, tick);
+    return;
+  }
   if (refuge) {
     besiege(enemy, refuge, tick);
     return;
@@ -412,6 +449,48 @@ function pressAttack(enemy: Enemy, tick: EnemyTick) {
     cues.push(cueFor("windup", enemy));
   }
 }
+/** Throwers keep their distance and need a moment for every stone. */
+function keepThrowing(enemy: Enemy, prey: Player, tick: EnemyTick) {
+  const { reach, chargeSpeed, trackSpeed, windupSeconds } = BEHAVIOR.thrower;
+  const range = distance(enemy.position, prey.position);
+  if (range > reach * 0.9) {
+    walk(enemy, { target: prey.position, speed: chargeSpeed }, tick);
+    return;
+  }
+  const bearing = angleTo(enemy.position, prey.position);
+  const isTooClose = range < CONFIG.thrower.retreatDistance;
+  if (isTooClose && range > CORNERED_DISTANCE) {
+    const target = towards(enemy.position, bearing + Math.PI, 2);
+    slide(enemy, { target, speed: trackSpeed }, tick);
+    enemy.heading = bearing;
+    return;
+  }
+  enemy.phase = "windup";
+  enemy.phaseTime = windupSeconds;
+  enemy.heading = bearing;
+  tick.cues.push(cueFor("windup", enemy));
+}
+/** Aims at the end of the wind-up, so a player who then moves on is safe. */
+function throwStone(enemy: Enemy, { state, cues }: EnemyTick) {
+  const prey = preyFor(enemy, state);
+  const { stoneSpeed, lobSpeed } = CONFIG.thrower;
+  const isLob = isFenceBetween(state, enemy.position, prey.position);
+  const { damage } = enemyStats(enemy.kind, enemy.level);
+  const speed = isLob ? lobSpeed : stoneSpeed;
+  enemy.heading = angleTo(enemy.position, prey.position);
+  state.missiles.push(stoneOf(enemy, prey, { state, speed, damage }));
+  cues.push(cueFor("miss", enemy));
+}
+/** Raiders fight faster while their chief is near. */
+const isLed = ({ kind, position }: Enemy, { enemies }: State) =>
+  kind !== "chief" &&
+  !isAnimal(kind) &&
+  enemies.some(
+    (other) =>
+      other.kind === "chief" &&
+      other.hp > 0 &&
+      distance(other.position, position) < CONFIG.chief.commandReach,
+  );
 /** Animals turn to their prey first. Wild people spin around at once. */
 const isFacing = (enemy: Enemy, prey: Vec2, dt: number) =>
   !isPredator(enemy) ||
@@ -452,9 +531,12 @@ function continueAttack(enemy: Enemy, tick: EnemyTick) {
     )
       slide(enemy, { target, speed: lungeSpeed }, tick);
     if (!isOver) return;
-    strike(enemy, tick);
+    if (enemy.kind === "thrower") throwStone(enemy, tick);
+    else strike(enemy, tick);
     enemy.phase = "recover";
-    enemy.phaseTime = recoverSeconds;
+    enemy.phaseTime =
+      recoverSeconds *
+      (isLed(enemy, tick.state) ? CONFIG.chief.recoverShare : 1);
     return;
   }
   if (enemy.phase === "recover" && isPredator(enemy) && enemy.kind !== "bear")
@@ -475,6 +557,7 @@ function strike(enemy: Enemy, { state, cues }: EnemyTick) {
   }
   const { damage } = enemyStats(enemy.kind, enemy.level);
   player.hp = Math.max(0, player.hp - damage);
+  player.harm = enemy.kind;
   cues.push({
     kind: "playerHurt",
     damage,
@@ -535,14 +618,14 @@ function roam(enemy: Enemy, tick: EnemyTick) {
   enemy.wander -= dt;
   if (enemy.wander <= 0 || distance(enemy.position, enemy.target) < 2) {
     enemy.wander = 7 + randomStep(state) * 14;
-    enemy.target = bound(
-      towards(
-        enemy.position,
-        randomStep(state) * Math.PI * 2,
-        8 + randomStep(state) * 22,
-      ),
-      WORLD_RADIUS - 2,
-    );
+    const bearing = randomStep(state) * Math.PI * 2;
+    const share = randomStep(state);
+    enemy.target = enemy.lair
+      ? towards(enemy.lair, bearing, share * GUARD_RADIUS)
+      : bound(
+          towards(enemy.position, bearing, 8 + share * 22),
+          WORLD_RADIUS - 2,
+        );
   }
   if (isPredator(enemy) && safeAt(enemy.target, state.fuel)) enemy.wander = 0;
   else walk(enemy, { target: enemy.target, speed: ROAM_SPEED }, tick);

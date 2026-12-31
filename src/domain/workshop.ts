@@ -1,5 +1,8 @@
 import {
+  JAVELINS_PER_CRAFT,
+  MAX_JAVELINS,
   PLANKS_PER_LOG,
+  RECIPE_NAMES,
   RECIPES,
   RESOURCE_NAMES,
   STRUCTURE_NAMES,
@@ -15,12 +18,14 @@ import {
 } from "./placement";
 import { activePlayers, isUp } from "./players";
 import { takeItem } from "./rules";
-import { GRINDER, isTableBuilt, TABLE } from "./structures";
+import { GRINDER, isStructureKind, isTableBuilt, TABLE } from "./structures";
 import type {
   Crate,
   Cue,
   GameEvent,
   Player,
+  RecipeKind,
+  ResourceKind,
   State,
   Structure,
   StructureKind,
@@ -34,15 +39,46 @@ type Voice = {
   emit: (message: string, tone?: GameEvent["tone"]) => void;
   cue: (cue: Cue) => void;
 };
-const countOf = ({ inventory }: Player, kind: "log" | "coal") =>
+const countOf = ({ inventory }: Player, kind: ResourceKind) =>
   inventory.filter((item) => item === kind).length;
-export const isAffordable = (
-  kind: StructureKind,
+/** What a recipe takes out of the bag. */
+export function itemsOf(kind: RecipeKind) {
+  const costs = Object.entries(RECIPES[kind]) as [
+    ResourceKind | "planks",
+    number,
+  ][];
+  return costs.filter(
+    (cost): cost is [ResourceKind, number] =>
+      cost[0] !== "planks" && cost[1] > 0,
+  );
+}
+/** The first thing that is missing for a recipe, or null. */
+function shortageOf(
+  kind: RecipeKind,
   { planks }: Pick<State, "planks">,
   player: Player,
-) =>
-  planks >= RECIPES[kind].planks &&
-  countOf(player, "coal") >= RECIPES[kind].coal;
+) {
+  const cost = RECIPES[kind].planks;
+  if (planks < cost) return `Trūksta lentų: ${planks}/${cost}.`;
+  const missing = itemsOf(kind).find(
+    ([item, count]) => countOf(player, item) < count,
+  );
+  if (!missing) return null;
+  const [item, count] = missing;
+  return `Maiše trūksta: ${RESOURCE_NAMES[item]} ${countOf(player, item)}/${count}.`;
+}
+/** Why it makes no sense to craft this again. */
+const surplusOf = (kind: RecipeKind, { hasCoat, javelins }: Player) => {
+  if (kind === "coat" && hasCoat) return "Šiltą kailį jau vilki.";
+  if (kind === "javelins" && javelins + JAVELINS_PER_CRAFT > MAX_JAVELINS)
+    return `Daugiau kaip ${MAX_JAVELINS} iečių nepaneši.`;
+  return null;
+};
+export const isAffordable = (
+  kind: RecipeKind,
+  state: Pick<State, "planks">,
+  player: Player,
+) => !shortageOf(kind, state, player) && !surplusOf(kind, player);
 /** Wood work next to the fire: the blueprint, the saw, the table and what it makes. */
 export class Workshop {
   constructor(
@@ -90,36 +126,42 @@ export class Workshop {
     );
     return true;
   }
-  craft(kind: StructureKind, player: Player) {
+  craft(kind: RecipeKind, player: Player) {
     const { state, voice } = this;
     if (!isUp(player) || !isTableBuilt(state)) return false;
     if (distance(player.position, TABLE.position) > CRAFTING_REACH) {
       voice.tell(player, "Priartėk prie stalo.");
       return false;
     }
-    const { planks, coal } = RECIPES[kind];
-    if (!isAffordable(kind, state, player)) {
-      const isShortOfPlanks = state.planks < planks;
-      voice.tell(
-        player,
-        isShortOfPlanks
-          ? `Trūksta lentų: ${state.planks}/${planks}.`
-          : `Maiše trūksta: ${RESOURCE_NAMES.coal}.`,
-        "danger",
-      );
+    const problem = surplusOf(kind, player) ?? shortageOf(kind, state, player);
+    if (problem) {
+      voice.tell(player, problem, "danger");
       return false;
     }
-    state.planks -= planks;
-    for (let i = 0; i < coal; i++)
-      takeItem(player, player.inventory.indexOf("coal"));
-    player.kits[kind]++;
+    state.planks -= RECIPES[kind].planks;
+    for (const [item, count] of itemsOf(kind))
+      for (let i = 0; i < count; i++)
+        takeItem(player, player.inventory.indexOf(item));
     this.sound("hammer", TABLE.position);
     voice.tell(
       player,
-      `Pagaminta: ${STRUCTURE_NAMES[kind]}. Spausk {build} ir statyk {place}.`,
+      `Pagaminta: ${RECIPE_NAMES[kind]}. ${this.handOver(kind, player)}`,
       "success",
     );
     return true;
+  }
+  /** Gives the finished thing to the player. Returns how to use it. */
+  private handOver(kind: RecipeKind, player: Player) {
+    if (isStructureKind(kind)) {
+      player.kits[kind]++;
+      return "Spausk {build} ir statyk {place}.";
+    }
+    if (kind === "coat") {
+      player.hasCoat = true;
+      return "Šaltis tave veiks perpus silpniau.";
+    }
+    player.javelins += JAVELINS_PER_CRAFT;
+    return "Mesti: spausk {throw}.";
   }
   /** Where the kit would stand now, and what is wrong with this place. */
   preview(kind: StructureKind, player: Player) {
@@ -186,8 +228,13 @@ export class Workshop {
       return false;
     }
     state.structures = state.structures.filter((other) => other !== structure);
-    player.kits[structure.kind]++;
     this.sound("hammer", structure.position);
+    // A used trap would come back as a new one.
+    if (structure.bites) {
+      voice.tell(player, "Panaudoti spąstai išardyti. Jie sulūžo.");
+      return true;
+    }
+    player.kits[structure.kind]++;
     voice.tell(player, `Išardyta: ${STRUCTURE_NAMES[structure.kind]}.`);
     return true;
   }

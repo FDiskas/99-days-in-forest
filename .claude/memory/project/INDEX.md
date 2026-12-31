@@ -9,3 +9,4 @@
 - [quality-and-flame-light](quality-and-flame-light.md) — reach and shadows of firelight, low quality, tilt-shift pause. tags: quality, torch, light, shadow, fog, pause
 - [main-character](main-character.md) — man and woman low-poly bodies, whole first person arms, holds, crouch and jump rules. tags: player, woman, rig, animation, weapon, crouch, jump
 - [phone-controls](phone-controls.md) — landscape only, attack button turns the view, contextual buttons, neutral command names. tags: phone, touch, mobile, fullscreen, hud
+- [living-forest](living-forest.md) — landmarks, loot in the bag, new raiders, special nights, radio siege, wave/point/chat, no hunger. tags: landmark, loot, radio, siege, raid, chat, signals

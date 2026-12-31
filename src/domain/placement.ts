@@ -1,6 +1,7 @@
 import { PLANTED_TREE_HP, WORLD_RADIUS } from "./constants";
 import { isSameLevel } from "./climbing";
 import { isFenceBetween } from "./gates";
+import { CLEARING_RADIUS, isInClearing, obstaclesOf } from "./landmarks";
 import { angleDelta, angleTo, bound, distance, radius, towards } from "./math";
 import { standingPlayers } from "./players";
 import { gapBetween, gapToPoint, type Segment } from "./segments";
@@ -11,12 +12,14 @@ import {
   isFencing,
   isInside,
   outlineOf,
+  RADIO,
   TABLE,
   towerBox,
   wallsOf,
 } from "./structures";
 import type {
   GeneratedWorld,
+  Landmark,
   Player,
   State,
   Structure,
@@ -37,13 +40,22 @@ const DISTANCE_AHEAD: Record<StructureKind, number> = {
   torch: 1.6,
   tower: 3.6,
   gate: 2.4,
+  trap: 1.8,
+  bell: 1.8,
 };
 /** A new fence joins an old one when their ends are this close. */
 const SNAP_DISTANCE = 1;
 /** Places are rounded to centimetres, so a gap is not exactly as long as a fence. */
 const GAP_TOLERANCE = 0.1;
 /** Players return at dawn around the fire, so this ground stays free. */
-const CAMP_RADIUS = { fence: 6.2, torch: 2.2, tower: 6.2, gate: 6.2 } as const;
+const CAMP_RADIUS: Record<StructureKind, number> = {
+  fence: 6.2,
+  torch: 2.2,
+  tower: 6.2,
+  gate: 6.2,
+  trap: 6.2,
+  bell: 2.2,
+};
 const TRUNK_RADIUS = 0.45;
 const CHEST_RADIUS = 0.9;
 const PERSON_RADIUS = 0.5;
@@ -169,7 +181,7 @@ function collides(site: Site, other: Structure) {
   );
 }
 const isAtWorkshop = (site: Site) =>
-  [TABLE, GRINDER]
+  [TABLE, GRINDER, RADIO]
     .flatMap(wallsOf)
     .some((wall) =>
       outlineOf(site).some((line) => gapBetween(line, wall) < WORKSHOP_GAP),
@@ -205,7 +217,9 @@ export function placementProblem(
     return "Čia miško pakraštys.";
   if (gapTo(site, ORIGIN) < CAMP_RADIUS[site.kind])
     return "Per arti laužo. Paeik toliau.";
-  if (isAtWorkshop(site)) return "Per arti stalo ir lentpjūvės.";
+  if (isAtWorkshop(site)) return "Per arti stalo, lentpjūvės ar radijo.";
+  if (isInClearing(surroundings.world.landmarks, site.position))
+    return "Šioje vietoje statyti negalima.";
   if (isInForest(site, surroundings)) return "Trukdo medis arba skrynia.";
   if (state.structures.some((other) => collides(site, other)))
     return "Čia jau kažkas pastatyta.";
@@ -219,6 +233,7 @@ export function hasRoomForSeed(
 ) {
   const { state, world } = surroundings;
   return !(
+    isInClearing(world.landmarks, spot) ||
     isFenceBetween(state, from, spot) ||
     state.structures.some((other) => gapTo(other, spot) < TRUNK_RADIUS) ||
     world.chests.some(
@@ -229,13 +244,22 @@ export function hasRoomForSeed(
     )
   );
 }
+const isBlockedByLandmark = (spot: Vec2, landmarks: Landmark[]) =>
+  landmarks
+    .filter(({ position }) => distance(position, spot) < CLEARING_RADIUS)
+    .flatMap(obstaclesOf)
+    .some(
+      ({ position, radius: size }) =>
+        distance(position, spot) < size + CRATE_RADIUS,
+    );
 function hasRoomForCrate(spot: Vec2, surroundings: Surroundings) {
   const { state, world } = surroundings;
   const isNear = (gap: number) => (thing: { position: Vec2 }) =>
     distance(thing.position, spot) < gap + CRATE_RADIUS;
   return !(
     radius(spot) < FIRE_STONES + CRATE_RADIUS ||
-    [TABLE, GRINDER].some((box) => isInside(box, spot, CRATE_RADIUS)) ||
+    [TABLE, GRINDER, RADIO].some((box) => isInside(box, spot, CRATE_RADIUS)) ||
+    isBlockedByLandmark(spot, world.landmarks) ||
     state.crates.some(isNear(CRATE_RADIUS)) ||
     world.chests.some(isNear(CHEST_RADIUS)) ||
     trunksNear(spot, surroundings).some(isNear(TRUNK_RADIUS)) ||

@@ -2,7 +2,7 @@ import { CONFIG } from "../config";
 import { DOWN_SECONDS, MAX_STAMINA, RETURN_HP, REVIVED_HP } from "./constants";
 import { distance, polar } from "./math";
 import { CAMP_RING, safeAt } from "./rules";
-import type { Player, State, ToolKind, Vec2 } from "./types";
+import type { EnemyKind, Player, State, ToolKind, Vec2 } from "./types";
 export const MAX_PLAYERS = 4;
 const TOOLS: ToolKind[] = ["axe", "spear", "bag"];
 export const isUp = ({ condition }: Player) => condition === "up";
@@ -32,15 +32,19 @@ const nearest = (players: Player[], position: Vec2) =>
       ? player
       : best,
   );
+const ANIMALS: ReadonlySet<EnemyKind> = new Set(["wolf", "alpha", "bear"]);
+/** Animals fear the fire. All other enemies are wild people. */
+export const isAnimal = (kind: EnemyKind) => ANIMALS.has(kind);
 /** Enemies hunt the nearest player who stands. Animals prefer those far from the fire. */
 export function preyFor(
-  { kind, position }: { kind: string; position: Vec2 },
+  { kind, position }: { kind: EnemyKind; position: Vec2 },
   state: State,
 ): Player {
   const standing = standingPlayers(state);
   if (standing.length < 2) return standing[0] ?? state.player;
-  const exposed =
-    kind === "human" ? [] : standing.filter((p) => isExposed(p, state));
+  const exposed = isAnimal(kind)
+    ? standing.filter((p) => isExposed(p, state))
+    : [];
   return nearest(exposed.length ? exposed : standing, position);
 }
 const campSpot = (index: number) =>
