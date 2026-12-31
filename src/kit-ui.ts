@@ -2,7 +2,7 @@ import { STRUCTURE_NAMES } from "./domain/constants";
 import type { Simulation } from "./domain/simulation";
 import { isTableBuilt, STRUCTURE_KINDS } from "./domain/structures";
 import type { StructureKind } from "./domain/types";
-import { ICONS } from "./ui";
+import { ICONS } from "./icons";
 const cell = (kind: StructureKind) => `
   <button class="inventory-cell" data-kit="${kind}" title="${STRUCTURE_NAMES[kind]}">
     ${ICONS[kind]}<b></b><span class="sr-only">${STRUCTURE_NAMES[kind]}</span>
@@ -18,7 +18,7 @@ export class KitUI {
         <div id="kit-grid">${STRUCTURE_KINDS.map(cell).join("")}</div>
         <p id="selected-kit" class="selected-item"></p>
         <p id="kit-planks" class="planks"><span>Lentos prie stalo</span><strong></strong></p>
-        <p class="small"><kbd>R</kbd> / <kbd>ratukas</kbd> pasirinkti · <kbd>G</kbd> išmesti<br><kbd>Pelė</kbd> statyti · <kbd>X</kbd> ardyti</p>
+        <p class="small keys-only"><kbd>R</kbd> / <kbd>ratukas</kbd> pasirinkti · <kbd>G</kbd> išmesti<br><kbd>Pelė</kbd> statyti · <kbd>X</kbd> ardyti</p>
       </section>`,
     );
     this.panel = document.getElementById("kits")!;

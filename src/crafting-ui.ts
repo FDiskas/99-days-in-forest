@@ -3,7 +3,7 @@ import type { Simulation } from "./domain/simulation";
 import { isTableBuilt, STRUCTURE_KINDS } from "./domain/structures";
 import type { StructureKind } from "./domain/types";
 import { isAffordable } from "./domain/workshop";
-import { ICONS } from "./ui";
+import { ICONS } from "./icons";
 const PURPOSES: Record<StructureKind, string> = {
   fence: "Niekas neperlips ir nepralauš",
   torch: "Šviečia visada, bet nesaugo",
@@ -19,7 +19,7 @@ function costOf(kind: StructureKind) {
 }
 const recipeRow = (kind: StructureKind, index: number) => `
   <button class="recipe" data-recipe="${kind}">
-    <kbd>${index + 1}</kbd>${ICONS[kind]}
+    <kbd class="keys-only">${index + 1}</kbd>${ICONS[kind]}
     <span><strong>${STRUCTURE_NAMES[kind]}</strong><small>${PURPOSES[kind]}</small></span>
     <em>${costOf(kind)}</em>
   </button>`;
@@ -32,7 +32,7 @@ export class CraftingUI {
       `<section id="crafting" class="crafting" aria-label="Gamybos stalas" hidden>
         <header><strong>GAMYBOS STALAS</strong><span id="crafting-stock"></span></header>
         ${STRUCTURE_KINDS.map(recipeRow).join("")}
-        <p class="small"><kbd>1 2 3 4</kbd> gaminti · <kbd>E</kbd> uždaryti</p>
+        <p class="small keys-only"><kbd>1 2 3 4</kbd> gaminti · <kbd>E</kbd> uždaryti</p>
       </section>`,
     );
     this.panel = document.getElementById("crafting")!;

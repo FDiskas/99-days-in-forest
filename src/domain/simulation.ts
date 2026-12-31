@@ -104,7 +104,7 @@ const STRUCTURE_HANDICAP = 1.5;
 /** Depth of the chest and head that stand in front of an enemy's centre. */
 const BODY_DEPTH = 0.7;
 const REMEMBERED_EVENTS = 12;
-const BAG_IS_FULL = "Maišas pilnas. R – pasirink, G – išmesk daiktą.";
+const BAG_IS_FULL = "Maišas pilnas. {next} – pasirink, {drop} – išmesk daiktą.";
 type Candidate = {
   target: Target;
   position: Vec2;
@@ -115,6 +115,8 @@ type Candidate = {
   touch?: number;
   handicap?: number;
 };
+/** Why something is impossible now, in the words for the player. */
+type Problem = Pick<GameEvent, "message" | "tone">;
 type ToolUpgrade = Extract<Loot, { kind: "upgrade" }>;
 /** Large animals are hit on the muzzle, well before their centre is in reach. */
 export const strikingDistance = (enemy: Enemy, slot: State["player"]["slot"]) =>
@@ -270,7 +272,7 @@ export class Simulation {
       if (friend !== fallen)
         this.tell(
           friend,
-          `${fallen.name} parkrito! Prieik ir spausk E.`,
+          `${fallen.name} parkrito! Prieik ir spausk {interact}.`,
           "danger",
         );
   }
@@ -502,10 +504,10 @@ export class Simulation {
         this.workshop.pickUp(target.crate, player);
         break;
       case "structure":
-        this.tell(player, "Išardyti: spausk X.");
+        this.tell(player, "Išardyti: spausk {dismantle}.");
         break;
       case "tree":
-        this.tell(player, "Kirsti: pasirink kirvį (1) ir spausk pelę.");
+        this.tell(player, "Kirsti: pasirink kirvį ({axe}) ir spausk {attack}.");
         break;
       case "enemy":
         this.tell(player, "Ginkis kirviu arba ietimi!");
@@ -538,23 +540,25 @@ export class Simulation {
     this.tell(player, "Išmesta: " + RESOURCE_NAMES[kind]);
     return true;
   }
+  /** Why the fire takes no fuel from this player now. */
+  feedingProblem({ position, inventory }: Player): Problem | null {
+    if (radius(position) > FIRE_REACH)
+      return { message: "Priartėk prie laužo.", tone: "info" };
+    if (!inventory.length)
+      return {
+        message: "Maiše nėra kuro. Surink malkų, anglies, degalų arba sėklų.",
+        tone: "danger",
+      };
+    if (this.state.fuel >= MAX_FUEL)
+      return { message: "Laužas jau pilnas kuro.", tone: "info" };
+    return null;
+  }
   feedFire(player = this.state.player) {
     const s = this.state;
     if (!isUp(player)) return false;
-    if (radius(player.position) > FIRE_REACH) {
-      this.tell(player, "Priartėk prie laužo.");
-      return false;
-    }
-    if (!player.inventory.length) {
-      this.tell(
-        player,
-        "Maiše nėra kuro. Surink malkų, anglies, degalų arba sėklų.",
-        "danger",
-      );
-      return false;
-    }
-    if (s.fuel >= MAX_FUEL) {
-      this.tell(player, "Laužas jau pilnas kuro.");
+    const problem = this.feedingProblem(player);
+    if (problem) {
+      this.tell(player, problem.message, problem.tone);
       return false;
     }
     const wasOff = !s.fuel;
@@ -565,6 +569,30 @@ export class Simulation {
     else this.tell(player, "Pridėta: " + RESOURCE_NAMES[kind], "success");
     return true;
   }
+  /** Where a seed would go now, and what is wrong with this place. */
+  previewSeed({ position: from, yaw }: Player): {
+    position: Vec2;
+    problem: Problem | null;
+  } {
+    const position = bound(
+      towards(from, yaw, PLANT_DISTANCE),
+      WORLD_RADIUS - 2,
+    );
+    if (!canPlant(position, this.state.fuel))
+      return {
+        position,
+        problem: {
+          message: "Šioje teritorijoje sodinti negalima.",
+          tone: "danger",
+        },
+      };
+    if (!hasRoomForSeed(from, position, this))
+      return {
+        position,
+        problem: { message: "Pasirink laisvą vietą.", tone: "info" },
+      };
+    return { position, problem: null };
+  }
   plant(player = this.state.player) {
     const s = this.state;
     if (!isUp(player)) return false;
@@ -573,16 +601,9 @@ export class Simulation {
       this.tell(player, "Maiše nėra sėklos.");
       return false;
     }
-    const position = bound(
-      towards(player.position, player.yaw, PLANT_DISTANCE),
-      WORLD_RADIUS - 2,
-    );
-    if (!canPlant(position, s.fuel)) {
-      this.tell(player, "Šioje teritorijoje sodinti negalima.", "danger");
-      return false;
-    }
-    if (!hasRoomForSeed(player.position, position, this)) {
-      this.tell(player, "Pasirink laisvą vietą.");
+    const { position, problem } = this.previewSeed(player);
+    if (problem) {
+      this.tell(player, problem.message, problem.tone);
       return false;
     }
     takeItem(player, index);
@@ -602,7 +623,7 @@ export class Simulation {
       s.openedChests.push(id);
       this.tell(
         player,
-        `Skrynioje: ${lootName(chest.loot)}. E – paimti.`,
+        `Skrynioje: ${lootName(chest.loot)}. Paimti: spausk {interact}.`,
         "success",
       );
       return true;

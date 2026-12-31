@@ -7,3 +7,4 @@
 - [trees](trees.md) — ez-tree from patch, species controls, random kind and shape of planted seeds, visible growth, tree levels and logs. tags: trees, logs, axe, planting, random, growth, wind, lod
 - [render-performance](render-performance.md) — one draw per shape, culling, draw order, clouds, how to measure. tags: performance, fps, draw calls, sky, clouds
 - [main-character](main-character.md) — man and woman low-poly bodies, whole first person arms, holds, crouch and jump rules. tags: player, woman, rig, animation, weapon, crouch, jump
+- [phone-controls](phone-controls.md) — landscape only, attack button turns the view, contextual buttons, neutral command names. tags: phone, touch, mobile, fullscreen, hud

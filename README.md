@@ -26,6 +26,21 @@ Atidarykite http://127.0.0.1:5180. Nereikia serverio paskyros ar API rakto. Po p
 - Medžiai yra trijų lygių: paprastas (45 HP, 3 malkos), didelis (90 HP, 4 malkos) ir milžiniškas (135 HP, 5 malkos, auga ne arčiau kaip 150 m nuo laužo). Reikia ne žemesnio lygio kirvio nei medis. Kiekvienas medis dar duoda sėklą, o pasodintas visada užauga paprastas.
 - Užgesusį laužą užkuria bet kuris kuras: malka, anglis, degalai ar sėkla. R parenka kurą, Q jį sunaudoja.
 
+### Telefonas
+
+Žaisti galima ir pirštais, telefoną laikant horizontaliai. Pastačius jį vertikaliai žaidimas sustoja. Valdymo būdas pasirenkamas pagal tai, ar paskutinį kartą liestas ekranas, ar spausta pelė.
+
+- Kairė ekrano pusė – vairalazdė: ji atsiranda ten, kur padedi nykštį. Išstumtas už žiedo nykštys reiškia bėgimą.
+- Dešinė pusė – brauk, kad dairytumeisi.
+- Didysis mygtukas – kirsti, durti arba statyti. Laikant smūgiai kartojasi, o braukiant kartu sukasi vaizdas.
+- „Šokti“ ir „Tupėti“ matomi visada. „Paimti“ (arba „Atidaryti“, „Įmesti“, „Gaminti“, „Padėti“), „Į laužą“, „Sodinti“ ir „Ardyti“ atsiranda tik tada, kai veiksmas galimas. „Išmesti“ matomas rankoje laikant maišą arba statinį.
+- Maišas atsidaro palietus trečią langelį: ten pasirenkamas kuras. Pasirinktą kurą rodo ir mygtukas „Į laužą“.
+- Kamera, grafikos kokybė ir garsas yra pauzės meniu.
+
+Mygtukas „Visas ekranas“ yra pradžios meniu, žaidime ir pauzės meniu, taip pat ir kompiuteryje. Jei naršyklė viso ekrano neleidžia, mygtukas paaiškina, kaip žaidimą pridėti prie pradžios ekrano.
+
+Išbandyti telefone tame pačiame Wi-Fi tinkle: `bun run dev:phone`, tada telefone atidaryti parodytą „Network“ adresą. Per http naršyklė neleidžia WebGPU, todėl telefonas naudos WebGL 2; WebGPU ir prisijungimui prie draugo kambario reikia https.
+
 ### Gamyba ir statyba
 
 - Šalia laužo stovi permatomas gamybos stalo brėžinys. Įmesk į jį 15 malkų (E) ir atsiras stalas su lentpjūve.

@@ -27,3 +27,15 @@ export function freePlace(
   }
   throw new Error("No free place");
 }
+/** A place at this distance from the fire where the ground ahead accepts a seed. */
+export function freeSeedPlace(distance: number): Place {
+  const sim = new Simulation(SEED);
+  const { player } = sim.state;
+  for (let angle = 0; angle < Math.PI * 2; angle += 0.05) {
+    player.position = polar(distance, angle);
+    player.yaw = angle;
+    if (!sim.previewSeed(player).problem)
+      return { position: player.position, yaw: player.yaw };
+  }
+  throw new Error("No free place");
+}

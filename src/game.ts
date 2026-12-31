@@ -16,7 +16,10 @@ import { loadAssets } from "./render/assets";
 import { prepareAnimals } from "./render/actors/animal-actor";
 import { Physics } from "./physics";
 import { ForestAudio } from "./audio/forest-audio";
-import { Input } from "./input";
+import { Fullscreen } from "./fullscreen";
+import { Input, type InputHandlers } from "./input";
+import { TouchControls } from "./touch/touch-controls";
+import { TouchMode } from "./touch/touch-mode";
 import { UI } from "./ui";
 import { CraftingUI } from "./crafting-ui";
 import { KitUI } from "./kit-ui";
@@ -69,6 +72,8 @@ export class Game {
   private physics: Physics | null = null;
   private mode: Mode = "menu";
   private audio = new ForestAudio();
+  private readonly touchMode = new TouchMode(() => this.keepLandscape());
+  private readonly touch: TouchControls;
   private input: Input;
   private ui: UI;
   private previous = 0;
@@ -90,7 +95,7 @@ export class Game {
     this.run(performance.now()),
   );
   constructor(private container: HTMLElement) {
-    this.ui = new UI(container, {
+    this.ui = new UI(container, this.touchMode, {
       start: () => {
         this.warmAudio();
         void this.newGame();
@@ -104,6 +109,7 @@ export class Game {
       menu: () => this.menu(),
       mute: () => this.ui.mute(this.audio.toggle()),
       quality: () => this.ui.quality(this.view?.cycleQuality() || "Auto"),
+      camera: () => this.switchCamera(),
       slot: (slot) => this.slot(slot),
       select: (n) => this.select(n),
       restart: () => {
@@ -122,7 +128,7 @@ export class Game {
     showLookPicker(this.party.look, (look) => (this.party.look = look));
     this.craftingUI = new CraftingUI((kind) => this.craft(kind));
     this.kitUI = new KitUI((kind) => this.selectKit(kind));
-    this.input = new Input({
+    const handlers: InputHandlers = {
       getSim: () => this.sim,
       playing: () => this.mode === "playing",
       pause: () => this.pause(),
@@ -139,8 +145,12 @@ export class Game {
       next: () => this.next(),
       turnKit: (step) => this.turnKit(step),
       quality: () => this.ui.quality(this.view?.cycleQuality() || "Auto"),
+      camera: () => this.switchCamera(),
       select: (n) => this.select(n),
-    });
+    };
+    this.input = new Input(handlers, this.touchMode);
+    this.touch = new TouchControls(this.input, handlers);
+    new Fullscreen(container, this.touchMode, () => this.pause());
     addEventListener("resize", () => {
       this.view?.resize();
       if (this.mode !== "playing")
@@ -320,13 +330,14 @@ export class Game {
     this.sim.emit(
       this.sim.state.fuel > 0
         ? "Sėkmės miške."
-        : "Iki nakties surink kuro ir užkurk laužą: Q prie laužavietės.",
+        : "Iki nakties surink kuro ir užkurk laužą: {feed} prie laužavietės.",
     );
     this.hintAtSpear(this.sim);
     if (!isTableBuilt(this.sim.state))
       this.sim.emit(
-        `Šalia laužo – stalo brėžinys. Sumesk į jį malkų (E): ${TABLE_LOGS - this.sim.state.tableLogs}.`,
+        `Šalia laužo – stalo brėžinys. Mesk į jį malkas: spausk {interact}. Trūksta: ${TABLE_LOGS - this.sim.state.tableLogs}.`,
       );
+    this.keepLandscape();
   }
   private hintAtSpear({ state, world }: Simulation) {
     if (state.player.spear) return;
@@ -347,10 +358,17 @@ export class Game {
     if (!ok) this.sim.emit("Nepavyko išsaugoti žaidimo.", "danger");
     return ok;
   }
+  private freeControls() {
+    this.input.unlock();
+    this.touch.release();
+  }
+  private keepLandscape() {
+    if (this.touchMode.mustTurnDevice) this.pause();
+  }
   private pause() {
     if (this.mode !== "playing") return;
     this.mode = "pause";
-    this.input.unlock();
+    this.freeControls();
     this.showPause();
   }
   private showPause() {
@@ -371,13 +389,13 @@ export class Game {
     if (this.mode === "playing" || this.mode === "pause") this.save();
     this.party.leave();
     this.mode = "menu";
-    this.input.unlock();
+    this.freeControls();
     this.ui.showMenu(readRecord(localStorage), !!readSave(localStorage));
   }
   private death() {
     if (!this.sim) return;
     this.mode = "dead";
-    this.input.unlock();
+    this.freeControls();
     if (!this.party.guest) deleteSave(localStorage);
     this.party.leave();
     const record = recordGame(localStorage, this.sim.state.elapsed);
@@ -393,6 +411,12 @@ export class Game {
   private crouch() {
     const player = this.sim?.state.player;
     if (player?.condition === "up") player.isCrouching = !player.isCrouching;
+  }
+  private switchCamera() {
+    const player = this.sim?.state.player;
+    if (!player) return;
+    player.thirdPerson = !player.thirdPerson;
+    if (!this.isRunning) this.renderFrame(0);
   }
   private slot(slot: Slot) {
     if (!this.sim) return;
@@ -509,6 +533,8 @@ export class Game {
       this.partyUI.update(this.sim.state);
       this.craftingUI.update(this.sim);
       this.kitUI.update(this.sim);
+      if (this.touchMode.isActive)
+        this.touch.update(this.sim, { isCrafting: this.craftingUI.isOpen });
     }
   };
   /** A shared game goes on while one of the players reads the pause menu. */

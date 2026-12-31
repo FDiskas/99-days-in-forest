@@ -3,6 +3,7 @@
 Tested in headless Chrome on one computer with an RTX 4080 SUPER. No other device or browser was tested, and nobody has played the shared game by hand.
 
 ## Results
+
 - `bun run typecheck`, `bun run lint`, `bun run build` passed.
 - `bun run test`: 274 tests, 12858 assertions passed.
 - Browser scenarios with WebGPU: 24 of 24 passed in one run, without page or shader errors.
@@ -10,12 +11,15 @@ Tested in headless Chrome on one computer with an RTX 4080 SUPER. No other devic
 - Production build: 25 MB, main script 6.14 MB raw (about 2.21 MB gzip). The Vite large-chunk warning remains.
 
 ## Day length
+
 One day lasts 5 minutes: 3 of daylight and 2 of night. Checked in Chrome with WebGPU:
+
 - A save with 10-minute days, 6 s before sunset on day 7, opened at 2:57 of 5:00 on day 7. Night began at 3:00 and day 8 at 5:00.
 - Sunrise, sunset, nightfall and first light take half as long as before, so their share of the day is about the same.
 - The moonlight and the balance below were measured with 10-minute days and were not measured again.
 
 ## Browser scenarios
+
 1. A wolf, a bear and a wild human each charge, hurt the player and are hurt by real mouse clicks (3 scenarios).
 2. Sprinting drains stamina and rest restores it.
 3. New game, movement, both cameras, axe swing, tree felling, pickup, fire, pause, reload, continue and night. Every sound file loads.
@@ -39,7 +43,9 @@ Scenario 6 also covers the workshop: the guest saws, crafts and builds a torch, 
 Scenarios 6 and 7 connect two tabs without the internet.
 
 ## Main character
+
 Checked in Chrome with WebGPU on 2026-12-31, with pictures from four sides and by unit tests of the skeleton:
+
 - The body of the man has 5034 triangles, that of the woman 4660. The buckles are a second mesh.
 - The third person pictures show both characters with the axe, the spear and the sack, during blows, a walk, a run, steps back and sideways, a crouch and a jump.
 - First person arms: unit tests go through 49 moments of every blow for both characters, hit and miss, at 16:9 and 21:9 with the widest view and the largest lag of a quick look. The elbow and the wrist never come apart, and the end of the shoulder never gets into the picture.
@@ -50,45 +56,50 @@ Checked in Chrome with WebGPU on 2026-12-31, with pictures from four sides and b
 - WebGL 2 without a graphics card was not checked with these bodies, and no person has judged the movement in play.
 
 ## Tree levels
+
 - Three seeds of the forest give the same place, number and kind of every tree, and the same chests and resources as before. Between 282 and 316 of about 2600 trees became level 3 there.
 - In Chrome with WebGPU an axe of level 2 could not hurt a tree with 135 HP. An axe of level 3 felled it with real mouse clicks, and 5 logs and a seed lay on the ground.
 
 ## Planted trees
+
 Seven seeds planted one after the other with F were seen from the same place at 12 moments of 3 days, also after a load, with WebGPU and with WebGL 2 on the graphics card. This was done before seeds went into the ground in front of the player. After that change, scenario 9 was repeated with WebGPU.
 
 300 seeds in a unit test gave more than 60 trees of each kind and more than 200 different sizes, all with the same HP. The same seed gives the same tree on every computer. A picture of 10 planted seeds in Chrome shows pines, spruces and birches with different shapes. Seeds that were planted before this version can change their kind.
 
 ## Shared game over the internet
+
 Two separate browser profiles on one computer, connected through the public PeerJS server:
 
-| Measurement | Result |
-|---|---|
-| Open a room | 1.7 s |
-| Join with the code | 1.5 s |
-| Host tab in the background for 12 s | the world went on for 12.0 s |
-| Host tab is killed | the guest is told after 10.4 s |
-| Longest frame of the host when a friend appears | 258 ms, once per friend |
+| Measurement                                     | Result                         |
+| ----------------------------------------------- | ------------------------------ |
+| Open a room                                     | 1.7 s                          |
+| Join with the code                              | 1.5 s                          |
+| Host tab in the background for 12 s             | the world went on for 12.0 s   |
+| Host tab is killed                              | the guest is told after 10.4 s |
+| Longest frame of the host when a friend appears | 258 ms, once per friend        |
 
 Camera of a player who is out and watches a running friend, two tabs, 2.5 s at 60 frames per second:
 
-| Camera speed (the friend runs 7.4 m/s) | Mean | Standard deviation |
-|---|---|---|
-| Host watches a simulated 20 Hz friend, before the change | 7.42 m/s | 10.51 m/s |
-| The same, after the change | 7.41 m/s | 0.39 m/s |
-| Host watches a guest | 7.36 m/s | 0.46 m/s |
-| Guest watches the host | 7.47 m/s | 1.10 m/s |
+| Camera speed (the friend runs 7.4 m/s)                   | Mean     | Standard deviation |
+| -------------------------------------------------------- | -------- | ------------------ |
+| Host watches a simulated 20 Hz friend, before the change | 7.42 m/s | 10.51 m/s          |
+| The same, after the change                               | 7.41 m/s | 0.39 m/s           |
+| Host watches a guest                                     | 7.36 m/s | 0.46 m/s           |
+| Guest watches the host                                   | 7.47 m/s | 1.10 m/s           |
 
 Two different networks, three or four real players and slow connections were not tested.
 
 ## Performance
+
 ### Fewer draw calls, 2026-12-31
+
 2560×1440, high quality, without the 60 Hz limit, 240 frames, the same saves before and after. Each value is the middle one of three runs. The time of the graphics card comes from GPU timestamps.
 
-| Scene | Frame, median before / after | Frame, p95 before / after | Graphics card, median before / after | Draw calls before / after |
-|---|---|---|---|---|
-| Dense forest by day | 4.0 / 1.9 ms | 5.2 / 3.0 ms | 2.55 / 1.87 ms | 417 / 129 |
-| Clearing by day | 3.2 / 1.5 ms | 4.0 / 2.3 ms | 1.80 / 1.40 ms | 335 / 102 |
-| Night, fire, 7 wolves, 6 wild humans, 26 fences, 12 torches | 4.0 / 2.1 ms | 5.4 / 3.4 ms | 2.57 / 2.09 ms | 244 / 196 |
+| Scene                                                       | Frame, median before / after | Frame, p95 before / after | Graphics card, median before / after | Draw calls before / after |
+| ----------------------------------------------------------- | ---------------------------- | ------------------------- | ------------------------------------ | ------------------------- |
+| Dense forest by day                                         | 4.0 / 1.9 ms                 | 5.2 / 3.0 ms              | 2.55 / 1.87 ms                       | 417 / 129                 |
+| Clearing by day                                             | 3.2 / 1.5 ms                 | 4.0 / 2.3 ms              | 1.80 / 1.40 ms                       | 335 / 102                 |
+| Night, fire, 7 wolves, 6 wild humans, 26 fences, 12 torches | 4.0 / 2.1 ms                 | 5.4 / 3.4 ms              | 2.57 / 2.09 ms                       | 244 / 196                 |
 
 - 11 s of running in the forest: the longest frame fell from 9.3 to 5.4 ms (one run each).
 - WebGL 2 on the same card, the same run: median 3.8 / 2.9 ms, longest frame 15.0 / 9.0 ms (one run each).
@@ -101,11 +112,11 @@ The tables below are older.
 
 Frame times without the 60 Hz limit, 2560×1440, high quality, 240 frames each. "Before" is the WebGL version of the same day. The times come from the browser's frame loop and do not measure the graphics card directly.
 
-| Scene | Before, median / p95 | WebGPU, median / p95 |
-|---|---|---|
-| Forest by day | 1.3 / 1.7 ms | 2.4 / 3.2 ms |
-| Close to the fire at night | 0.9 / 1.3 ms | 1.9 / 2.7 ms |
-| 6 raiders and 7 wolves at night | 1.5 / 2.3 ms | 3.0 / 4.6 ms |
+| Scene                           | Before, median / p95 | WebGPU, median / p95 |
+| ------------------------------- | -------------------- | -------------------- |
+| Forest by day                   | 1.3 / 1.7 ms         | 2.4 / 3.2 ms         |
+| Close to the fire at night      | 0.9 / 1.3 ms         | 1.9 / 2.7 ms         |
+| 6 raiders and 7 wolves at night | 1.5 / 2.3 ms         | 3.0 / 4.6 ms         |
 
 - With the 60 Hz limit both versions give 16.7 ms.
 - 14 s of a fight with 13 enemies had no frame over 40 ms. Changes of the graphics quality with K had none either.
@@ -114,69 +125,75 @@ Frame times without the 60 Hz limit, 2560×1440, high quality, 240 frames each. 
 - The worst case is heavy for weak graphics cards. The K key selects the fast mode. No weak card was tested.
 
 ### New trees
+
 Forest by day at 1600×900 without the 60 Hz limit, 300 frames each, before and after the trees of ez-tree:
 
-| View | Triangles before / after | Median before / after | p95 before / after |
-|---|---|---|---|
-| Dense forest | 765k / 1102k | 2.9 / 3.1 ms | 3.8 / 4.1 ms |
-| Dense forest, camera up | 470k / 1156k | 3.4 / 3.5 ms | 4.4 / 4.6 ms |
-| Clearing | 446k / 652k | 3.0 / 3.1 ms | 3.8 / 3.9 ms |
-| Edge of the dense forest | 411k / 600k | 2.9 / 2.9 ms | 3.8 / 3.7 ms |
+| View                     | Triangles before / after | Median before / after | p95 before / after |
+| ------------------------ | ------------------------ | --------------------- | ------------------ |
+| Dense forest             | 765k / 1102k             | 2.9 / 3.1 ms          | 3.8 / 4.1 ms       |
+| Dense forest, camera up  | 470k / 1156k             | 3.4 / 3.5 ms          | 4.4 / 4.6 ms       |
+| Clearing                 | 446k / 652k              | 3.0 / 3.1 ms          | 3.8 / 3.9 ms       |
+| Edge of the dense forest | 411k / 600k              | 2.9 / 2.9 ms          | 3.8 / 3.7 ms       |
 
 - The longest frame while the first seed is planted was 18 ms, at 60 Hz.
 - The other tables on this page were measured with the old trees.
 - A weak graphics card has more work than before. None was tested.
 
 ### Closed camp with structures
+
 Night, burning fire, 7 wolves and 6 wild humans, 1280×720, without the 60 Hz limit, 8 s each. The camp has 26 fences in a closed ring, 12 torches and 4 towers.
 
-| Scene | Draw calls | Median / p95 | Longest frame |
-|---|---|---|---|
-| Without structures | 155 | 3.6 / 4.8 ms | 8.7 ms |
-| With structures | 347 | 3.4 / 4.7 ms | 9.3 ms |
+| Scene              | Draw calls | Median / p95 | Longest frame |
+| ------------------ | ---------- | ------------ | ------------- |
+| Without structures | 155        | 3.6 / 4.8 ms | 8.7 ms        |
+| With structures    | 347        | 3.4 / 4.7 ms | 9.3 ms        |
 
 - After about 10 s the player who stood still had 3 HP without the fences and 100 HP behind them. No enemy came through the ring.
 - Only the 4 torches nearest to the player light the ground. The others show only the flame.
 
 ## Balance, simulated
+
 A scripted player with perfect aim fought 24 times per case. Real players will do worse.
 
-| Fight | Dodges 0% | Dodges 40% |
-|---|---|---|
-| One wolf, axe 1 | 12 HP lost | 3 HP lost |
-| First raid (day 5), axe 1 | 44 HP lost | 31 HP lost |
-| First raid (day 5), spear 1 | 25 HP lost | 13 HP lost |
-| Bear, axe 1 | always dies | dies in 25% |
-| Raid on day 95, spear 3 | always dies | dies in 4% |
+| Fight                       | Dodges 0%   | Dodges 40%  |
+| --------------------------- | ----------- | ----------- |
+| One wolf, axe 1             | 12 HP lost  | 3 HP lost   |
+| First raid (day 5), axe 1   | 44 HP lost  | 31 HP lost  |
+| First raid (day 5), spear 1 | 25 HP lost  | 13 HP lost  |
+| Bear, axe 1                 | always dies | dies in 25% |
+| Raid on day 95, spear 3     | always dies | dies in 4%  |
 
 With a fire that never goes out, a player who never fights died on day 3 in 3 of 3 worlds. A player who fights with the axe survived to day 12 in 3 of 3 worlds.
 
 ## Sound
+
 Signal measured in the game after the limiter during 8 s, with the recordings:
 
-| Scene | RMS | Peak |
-|---|---|---|
-| Quiet day at the camp | −33.8 dB | −13.0 dBFS |
-| Quiet night at the camp | −31.3 dB | −13.7 dBFS |
-| Sprint by day | −26.4 dB | −8.1 dBFS |
-| Fight with 3 wolves | −12.4 dB | −1.1 dBFS |
-| Fight with a bear and 2 humans | −13.5 dB | −2.0 dBFS |
+| Scene                          | RMS      | Peak       |
+| ------------------------------ | -------- | ---------- |
+| Quiet day at the camp          | −33.8 dB | −13.0 dBFS |
+| Quiet night at the camp        | −31.3 dB | −13.7 dBFS |
+| Sprint by day                  | −26.4 dB | −8.1 dBFS  |
+| Fight with 3 wolves            | −12.4 dB | −1.1 dBFS  |
+| Fight with a bear and 2 humans | −13.5 dB | −2.0 dBFS  |
 
 The parts of the recordings were chosen by spectrogram and level. Nobody has listened to the mix.
 
 ## Moonlight
+
 Mean brightness (0–255) of the middle of a 1280×720 picture in the same world, 2 minutes after sunset:
 
-| Scene | Before | With the moon |
-|---|---|---|
-| Forest, no fire | 9.2 | 21.2 |
-| Camp, fire is out, away from the moon | 8.6 | 20.6 |
-| Camp with a fire | 24.2 | 34.9 |
-| Day, for comparison | 64.1 | 64.1 |
+| Scene                                 | Before | With the moon |
+| ------------------------------------- | ------ | ------------- |
+| Forest, no fire                       | 9.2    | 21.2          |
+| Camp, fire is out, away from the moon | 8.6    | 20.6          |
+| Camp with a fire                      | 24.2   | 34.9          |
+| Day, for comparison                   | 64.1   | 64.1          |
 
 The moon was checked with WebGPU and with WebGL 2 in software. The distance of view at night is still 46 m. The frame times above were not measured again without the 60 Hz limit.
 
 ## Limits
+
 - A closed ring of fences makes the camp fully safe, because nothing breaks a fence. The balance table does not include structures.
 - The sounds of the saw and the hammer were not listened to by a person.
 - No complete 99-day playthrough by a person.
@@ -186,6 +203,7 @@ The moon was checked with WebGPU and with WebGL 2 in software. The distance of v
 - GitHub Pages workflow is configured. Nothing was pushed or published.
 
 ## Repeat the tests
+
 ```powershell
 bun run typecheck
 bun run lint

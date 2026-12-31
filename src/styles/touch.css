@@ -1,0 +1,500 @@
+/* Everything here is for fingers on a phone that lies on its side. */
+html:not(.touch) .touch-only,
+.touch .keys-only,
+.touch .key,
+.touch #fps,
+.touch #crouching,
+.touch #audio-toggle,
+.touch #quality {
+  display: none !important;
+}
+[data-fullscreen] .icon {
+  width: 1em;
+  height: 1em;
+  margin-right: 0.55em;
+  vertical-align: -0.12em;
+}
+[data-fullscreen] .icon svg {
+  fill: none;
+}
+.turn-device {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: none;
+  place-content: center;
+  padding: 30px;
+  text-align: center;
+  background: #0b1711f7;
+}
+.turn-device strong {
+  font-size: 1.7rem;
+  color: var(--gold);
+}
+.turn-device p {
+  color: #c3cebe;
+  line-height: 1.6;
+}
+@media (orientation: portrait) {
+  .touch #hud:not([hidden]) ~ .turn-device {
+    display: grid;
+  }
+}
+.fullscreen-help {
+  z-index: 9;
+  background: #0b1711e0;
+}
+.touch {
+  --left: max(10px, env(safe-area-inset-left));
+  --right: max(10px, env(safe-area-inset-right));
+  --top: max(8px, env(safe-area-inset-top));
+  --bottom: max(10px, env(safe-area-inset-bottom));
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+.touch #hud,
+.touch #hud * {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+.touch-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+.stick {
+  position: absolute;
+  left: calc(var(--left) + 24px);
+  top: calc(100% - var(--bottom) - 120px);
+  width: 104px;
+  height: 104px;
+  border: 2px solid #f3ecd966;
+  border-radius: 50%;
+  background: #10191233;
+  pointer-events: none;
+}
+.stick.active {
+  border-color: #f3ecd9b3;
+}
+.stick.sprinting {
+  border-color: var(--gold);
+  box-shadow: 0 0 16px #e7b45b66;
+}
+.stick i {
+  position: absolute;
+  inset: 27px;
+  border-radius: 50%;
+  background: #f3ecd980;
+}
+.stick.sprinting i {
+  background: var(--gold);
+}
+/* One cell of the button grid is 54 pixels and a gap of 8 pixels. */
+.touch-button {
+  --column: 0;
+  --row: 0;
+  position: absolute;
+  right: calc(var(--right) + 98px + var(--column) * 62px);
+  bottom: calc(var(--bottom) + var(--row) * 62px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  color: #f3ecd9;
+  background: #142019c7;
+  border: 1px solid #d5dac680;
+  border-radius: 50%;
+}
+.touch-button:active,
+.touch-button.pressed,
+.touch-button.active {
+  background: #4b442fe0;
+  border-color: var(--gold);
+}
+.touch-icon,
+.touch-icon svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+.touch-button small {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+#touch-attack {
+  right: var(--right);
+  width: 90px;
+  height: 90px;
+  border-width: 2px;
+}
+#touch-attack .touch-icon,
+#touch-attack .touch-icon svg {
+  width: 38px;
+  height: 38px;
+}
+#touch-attack small {
+  font-size: 12px;
+}
+#touch-attack.unavailable {
+  opacity: 0.4;
+}
+.touch-button[data-command="interact"] {
+  right: calc(var(--right) + 10px);
+  bottom: calc(var(--bottom) + 100px);
+  width: 70px;
+  height: 70px;
+  background: #4b442fe0;
+  border: 2px solid var(--gold);
+}
+.touch-button[data-command="crouch"] {
+  --row: 1;
+}
+.touch-button[data-command="feed"] {
+  --row: 2;
+}
+.touch-button[data-command="plant"] {
+  --column: 1;
+  --row: 1;
+}
+.touch-button[data-command="dismantle"] {
+  --column: 1;
+  --row: 2;
+}
+.touch-button[data-command="drop"] {
+  --column: 2;
+  --row: 1;
+}
+.touch .top-left {
+  top: var(--top);
+  left: var(--left);
+  width: 92px;
+  padding: 6px 8px;
+}
+.touch .top-left .eyebrow,
+.touch .top-left .small,
+.touch .day-row strong {
+  display: none;
+}
+.touch .day-row {
+  gap: 7px;
+}
+.touch .day-row > span {
+  font-size: 1.7rem;
+}
+.touch .day-row small {
+  font-size: 0.66rem;
+  line-height: 1.15;
+}
+.touch .daytrack {
+  margin-top: 6px;
+}
+.touch .bottom-left {
+  top: var(--top);
+  bottom: auto;
+  left: calc(var(--left) + 98px);
+  width: 134px;
+  padding: 4px 8px 5px;
+}
+.touch .status-label {
+  min-height: 17px;
+  font-size: 0.64rem;
+}
+.touch .status-label > span:not(.icon) {
+  display: none;
+}
+.touch .status-label .icon {
+  width: 13px;
+  height: 13px;
+}
+.touch .bottom-left .meter {
+  height: 5px;
+  margin-bottom: 3px;
+}
+.touch .bottom-left .stamina {
+  margin: 0;
+}
+.touch .stamina > span {
+  display: none;
+}
+.touch .bottom-left .stamina .meter {
+  height: 3px;
+  margin: 0;
+}
+.touch #safe-status {
+  margin: 2px 0 0;
+  font-size: 0.6rem;
+  letter-spacing: 0;
+}
+.touch .compass {
+  top: var(--top);
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.touch .compass-heading {
+  padding: 4px 8px;
+  font-size: 0.64rem;
+  letter-spacing: 0.04em;
+}
+.touch .top-right {
+  top: var(--top);
+  right: var(--right);
+  flex-wrap: nowrap;
+  max-width: none;
+}
+.touch .top-right .ui-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.touch .top-right .icon {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.touch .top-right .fullscreen-label {
+  display: none;
+}
+.touch .hotbar {
+  bottom: var(--bottom);
+  gap: 4px;
+}
+.touch .slot {
+  width: 48px;
+  height: 50px;
+  gap: 1px;
+}
+.touch .slot svg {
+  width: 24px;
+  height: 24px;
+}
+.touch .slot small {
+  font-size: 10px;
+  letter-spacing: 0;
+}
+/* The bag is a tool on a phone: it opens when the player takes it into the hand. */
+.touch #hud:not(:has([data-slot="3"].selected)) #bag {
+  display: none;
+}
+.touch .inventory {
+  top: calc(var(--top) + 50px);
+  right: var(--right);
+  bottom: auto;
+  width: 222px;
+  min-width: 0;
+  max-width: none;
+  padding: 6px;
+}
+.touch .inventory-title {
+  margin-bottom: 4px;
+  font-size: 0.64rem;
+}
+.touch .inventory-cell {
+  width: 100%;
+  height: 40px;
+  aspect-ratio: auto;
+}
+.touch .selected-item,
+.touch .planks {
+  margin-top: 3px;
+  font-size: 0.68rem;
+}
+/* Fits between the messages and the buttons on the right. */
+.touch .target {
+  top: calc(50% + 14px);
+  width: max-content;
+  max-width: 214px;
+  padding: 5px 10px;
+  font-size: 0.74rem;
+}
+.touch #danger {
+  top: calc(var(--top) + 48px);
+  padding: 5px 10px;
+  font-size: 0.64rem;
+}
+.touch .messages {
+  top: calc(var(--top) + 76px);
+  bottom: auto;
+  left: var(--left);
+  max-width: 212px;
+}
+.touch .messages p {
+  margin: 3px 0;
+  padding: 4px 8px;
+  font-size: 0.7rem;
+}
+.touch .team {
+  top: calc(var(--top) + 50px);
+  right: var(--right);
+  left: auto;
+  width: 130px;
+  padding: 5px 8px 2px;
+}
+/* An open bag or a list of kits needs the place of the friends. */
+.touch #hud:has(:is([data-slot="3"], [data-slot="4"]).selected) .team,
+.touch #hud:has(#crafting:not([hidden])) :is(.messages, .target) {
+  display: none;
+}
+.touch .loot-preview {
+  top: 50%;
+  right: calc(50% + 24px);
+  left: auto;
+  min-width: 0;
+  padding: 8px 12px;
+  gap: 10px;
+  transform: translateY(-50%);
+}
+.touch .loot-icon {
+  width: 34px;
+  height: 34px;
+}
+.touch .crafting {
+  top: calc(var(--top) + 76px);
+  left: var(--left);
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  width: min(430px, calc(100% - var(--left) - var(--right) - 190px));
+  padding: 8px;
+}
+.touch .crafting header {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.68rem;
+}
+.touch .recipe {
+  gap: 7px;
+  min-height: 50px;
+  margin: 0;
+  padding: 4px 7px;
+}
+.touch .recipe svg {
+  width: 22px;
+  height: 22px;
+}
+.touch .recipe strong {
+  font-size: 0.72rem;
+}
+.touch .recipe small {
+  display: none;
+}
+.touch .recipe em {
+  display: block;
+  font-size: 0.66rem;
+}
+.touch .fallen {
+  top: calc(var(--top) + 60px);
+}
+.touch-guide {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #c7d2c2;
+}
+.touch-guide li + li {
+  margin-top: 6px;
+}
+.touch-guide strong {
+  color: #e8bd78;
+}
+.touch .overlay {
+  padding: calc(var(--top) + 6px) calc(var(--right) + 8px)
+    calc(var(--bottom) + 6px) calc(var(--left) + 8px);
+}
+/* Safari enlarges the page when the text of a field is smaller than this. */
+.touch .party input {
+  min-height: 44px;
+  font-size: 16px;
+}
+.touch .pause-card {
+  width: min(520px, 100%);
+  padding: 14px 20px;
+}
+.touch .pause-card h2 {
+  margin: 2px 0 4px;
+  font-size: 1.6rem;
+}
+.touch .pause-card p {
+  margin: 4px 0;
+  line-height: 1.4;
+}
+.touch .pause-card .ui-button {
+  margin-top: 8px;
+}
+.touch-settings {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.touch .touch-settings .ui-button {
+  padding-inline: 6px;
+  font-size: 0.74rem;
+}
+.touch #kit-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 9px;
+  white-space: nowrap;
+}
+/* The buttons that start a game must be on the screen without scrolling. */
+@media (orientation: landscape) {
+  .touch .menu-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 28px;
+    align-items: start;
+    max-width: 860px;
+    margin-inline: auto;
+  }
+  .touch .menu-card > * {
+    grid-column: 1 / -1;
+  }
+  .touch .menu-card > :is(.menu-kicker, h1, .tagline, .looks) {
+    grid-column: 1;
+  }
+  .touch .menu-card > .menu-actions {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    max-width: none;
+  }
+  .touch .menu-card > .party {
+    grid-column: 2;
+    grid-row: 4;
+    margin-top: 10px;
+    padding: 8px 12px;
+  }
+  .touch .menu-kicker {
+    margin-bottom: 6px;
+  }
+  .touch .menu-card h1 {
+    font-size: 3.2rem;
+  }
+  .touch .tagline {
+    margin: 8px 0 10px;
+    font-size: 0.9rem;
+  }
+  .touch .menu-actions button {
+    min-height: 46px;
+  }
+  .touch #pause-menu .pause-card {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 8px;
+  }
+  .touch #pause-menu .pause-card > :not(#resume, [data-fullscreen]) {
+    grid-column: 1 / -1;
+  }
+}

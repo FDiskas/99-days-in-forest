@@ -9,7 +9,7 @@ import { isUp, MAX_PLAYERS, playerById, watchedFriend } from "./domain/players";
 import type { Player, State } from "./domain/types";
 import { MAX_NAME_LENGTH } from "./net/protocol";
 import { cleanRoomCode, isRoomCode } from "./net/room-code";
-import { ICONS } from "./ui";
+import { ICONS } from "./icons";
 export type PartyHandlers = {
   createRoom: (name: string) => void;
   joinRoom: (name: string, code: string) => void;

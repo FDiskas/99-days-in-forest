@@ -2,6 +2,8 @@ import { clamp } from "./domain/math";
 import type { Simulation } from "./domain/simulation";
 import type { Slot, Vec2 } from "./domain/types";
 import { isTestPage } from "./test-mode";
+import { STANDING, type Steering } from "./touch/stick";
+import type { TouchMode } from "./touch/touch-mode";
 import { WheelSteps } from "./wheel-steps";
 export type InputHandlers = {
   getSim: () => Simulation | null;
@@ -22,6 +24,7 @@ export type InputHandlers = {
   /** Goes through the finished kits, 1 forwards or -1 backwards. */
   turnKit: (step: number) => void;
   quality: () => void;
+  camera: () => void;
   select: (n: number) => void;
 };
 const MOVEMENT_KEYS = new Set([
@@ -35,6 +38,9 @@ const MOVEMENT_KEYS = new Set([
   "ArrowLeft",
   "ArrowRight",
 ]);
+const MOUSE_RADIANS_PER_PIXEL = 0.00235;
+/** The player cannot look further up or down. */
+const STEEPEST_LOOK = 1.23;
 const CROUCH_KEYS = ["ControlLeft", "ControlRight"];
 /** Letters that a person types into a field are no commands for the game. */
 const isTyping = ({ target }: Event) =>
@@ -42,13 +48,16 @@ const isTyping = ({ target }: Event) =>
 export class Input {
   private keys = new Set<string>();
   held = false;
+  private steering = STANDING;
   private canvas: HTMLCanvasElement | null = null;
   private hadLock = false;
   private readonly wheel = new WheelSteps();
-  constructor(private handlers: InputHandlers) {
+  constructor(
+    private handlers: InputHandlers,
+    private touchMode: TouchMode,
+  ) {
     window.addEventListener("keydown", (event) => {
-      const sim = handlers.getSim();
-      if (!sim || isTyping(event)) return;
+      if (!handlers.getSim() || isTyping(event)) return;
       // Ctrl is a key of the game, so its shortcuts must not open anything.
       const isBrowserKey = MOVEMENT_KEYS.has(event.code) || event.ctrlKey;
       if (handlers.playing() && isBrowserKey) event.preventDefault();
@@ -69,8 +78,7 @@ export class Input {
       if (event.code === "KeyX") handlers.dismantle();
       if (event.code === "KeyR") handlers.next();
       if (event.code === "KeyK") handlers.quality();
-      if (event.code === "KeyC")
-        sim.state.player.thirdPerson = !sim.state.player.thirdPerson;
+      if (event.code === "KeyC") handlers.camera();
       if (/^Digit[1-4]$/.test(event.code))
         handlers.slot(Number(event.code.at(-1)) as Slot);
     });
@@ -80,19 +88,11 @@ export class Input {
       this.held = false;
     });
     document.addEventListener("mousemove", (event) => {
-      const sim = handlers.getSim();
-      if (
-        !sim ||
-        !handlers.playing() ||
-        document.pointerLockElement !== this.canvas
-      )
-        return;
+      if (document.pointerLockElement !== this.canvas) return;
       this.wheel.trackMouse(event);
-      sim.state.player.yaw -= event.movementX * 0.00235;
-      sim.state.player.pitch = clamp(
-        sim.state.player.pitch - event.movementY * 0.00235,
-        -1.23,
-        1.23,
+      this.turn(
+        event.movementX * MOUSE_RADIANS_PER_PIXEL,
+        event.movementY * MOUSE_RADIANS_PER_PIXEL,
       );
     });
     document.addEventListener("pointerlockchange", () => {
@@ -111,6 +111,7 @@ export class Input {
     this.canvas = canvas;
     canvas.addEventListener("mousedown", (event) => {
       if (event.button !== 0 || !this.handlers.playing()) return;
+      if (this.touchMode.isActive) return;
       if (document.pointerLockElement !== canvas && !isTestPage) {
         this.lock();
         return;
@@ -146,7 +147,7 @@ export class Input {
     canvas.addEventListener("contextmenu", (event) => event.preventDefault());
   }
   lock() {
-    if (isTestPage) return;
+    if (isTestPage || this.touchMode.isActive) return;
     try {
       const result = this.canvas?.requestPointerLock();
       if (result && typeof result.catch === "function")
@@ -157,22 +158,41 @@ export class Input {
   }
   unlock() {
     this.held = false;
+    this.steering = STANDING;
     this.keys.clear();
     if (document.pointerLockElement) document.exitPointerLock();
+  }
+  /** Walks like this until the next call. */
+  steer(steering: Steering) {
+    this.steering = steering;
+  }
+  /** Turns the view by these radians to the right and down. */
+  turn(right: number, down: number) {
+    const sim = this.handlers.getSim();
+    if (!sim || !this.handlers.playing()) return;
+    const { player } = sim.state;
+    player.yaw -= right;
+    player.pitch = clamp(player.pitch - down, -STEEPEST_LOOK, STEEPEST_LOOK);
   }
   /** Ctrl+W closes the tab, and no page can prevent it. */
   get mayCloseByAccident() {
     return CROUCH_KEYS.some((key) => this.keys.has(key));
   }
   get wantsSprint() {
-    return this.keys.has("ShiftLeft") || this.keys.has("ShiftRight");
+    return (
+      this.steering.wantsSprint ||
+      this.keys.has("ShiftLeft") ||
+      this.keys.has("ShiftRight")
+    );
   }
-  /** Unit vector of the pressed movement keys, or zero. */
+  /** Where the keys and the stick lead. A half pushed stick gives a shorter vector. */
   direction(yaw: number): Vec2 {
     const forward =
+      this.steering.forward +
       Number(this.keys.has("KeyW") || this.keys.has("ArrowUp")) -
       Number(this.keys.has("KeyS") || this.keys.has("ArrowDown"));
     const right =
+      this.steering.right +
       Number(this.keys.has("KeyD") || this.keys.has("ArrowRight")) -
       Number(this.keys.has("KeyA") || this.keys.has("ArrowLeft"));
     const length = Math.max(1, Math.hypot(forward, right));

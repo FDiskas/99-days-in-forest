@@ -116,7 +116,7 @@ export class Workshop {
     this.sound("hammer", TABLE.position);
     voice.tell(
       player,
-      `Pagaminta: ${STRUCTURE_NAMES[kind]}. Spausk 4 ir statyk pele.`,
+      `Pagaminta: ${STRUCTURE_NAMES[kind]}. Spausk {build} ir statyk {place}.`,
       "success",
     );
     return true;
@@ -168,7 +168,7 @@ export class Workshop {
     player.kits[crate.kind]++;
     voice.tell(
       player,
-      `Paimta: ${STRUCTURE_NAMES[crate.kind]}. Spausk 4 ir statyk pele.`,
+      `Paimta: ${STRUCTURE_NAMES[crate.kind]}. Spausk {build} ir statyk {place}.`,
       "success",
     );
     return true;
