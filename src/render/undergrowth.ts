@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { foliageMaterial } from "./assets";
+import { DRAW_ORDER } from "./layers";
 
 import { heightAt, radius, rng } from "../domain/math";
 import type { Simulation } from "../domain/simulation";
@@ -77,6 +78,8 @@ export class Undergrowth {
           random = rng(
             (this.sim.state.seed + x * 73856093 + z * 19349663) >>> 0,
           );
+        // The place of the tile lets the renderer draw the nearest one first.
+        group.position.set((x + 0.5) * SIZE, 0, (z + 0.5) * SIZE);
         for (const [geometry, material, count, fern] of [
           [this.grass, this.grassMat, this.low ? 160 : 715, false],
           [this.fern, this.fernMat, this.low ? 7 : 22, true],
@@ -92,11 +95,9 @@ export class Undergrowth {
             )
               continue;
             const s = fern ? 0.45 + random() * 0.9 : 0.45 + random() * 0.8;
-            dummy.position.set(
-              wx,
-              heightAt(wx, wz, this.sim.state.seed) - 0.025,
-              wz,
-            );
+            dummy.position
+              .set(wx, heightAt(wx, wz, this.sim.state.seed) - 0.025, wz)
+              .sub(group.position);
             dummy.scale.setScalar(s);
             dummy.rotation.set(0, random() * 6.283, 0);
             dummy.updateMatrix();
@@ -113,6 +114,7 @@ export class Undergrowth {
           }
           mesh.count = n;
           mesh.receiveShadow = true;
+          mesh.renderOrder = DRAW_ORDER.undergrowth;
           mesh.computeBoundingSphere();
           group.add(mesh);
         }

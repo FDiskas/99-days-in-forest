@@ -1,7 +1,18 @@
 import * as THREE from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { Fn, float, mix, positionLocal, uniform, vec2, vec3 } from "three/tsl";
+import {
+  Fn,
+  float,
+  mix,
+  modelViewProjection,
+  positionLocal,
+  uniform,
+  vec2,
+  vec3,
+  vec4,
+} from "three/tsl";
 import { MOON_DIRECTION, type Atmosphere } from "./atmosphere";
+import { DRAW_ORDER } from "./layers";
 import { daylight } from "./materials";
 import { beforeToneMapping } from "./tone";
 type Vec2Node = Node<"vec2">;
@@ -12,6 +23,26 @@ const MOON_COLOR = vec3(0.86, 0.89, 0.92);
 const HALO_COLOR = vec3(0.42, 0.55, 0.75);
 const MOON_RIGHT = new THREE.Vector3(0, 1, 0).cross(MOON_DIRECTION).normalize();
 const MOON_UP = MOON_DIRECTION.clone().cross(MOON_RIGHT);
+/**
+ * Radius of the earth in heights of the clouds. The real one is far larger. This one
+ * brings the clouds at the horizon only about 6 times further away than those above.
+ */
+const EARTH_RADIUS = 17.5;
+/** Cells of the largest noise in one cloud height. */
+const CLOUD_SCALE = 0.85;
+/**
+ * Where a view ray meets the clouds. They bend down with the earth, so the way to
+ * them stays finite and changes with every angle, down to the horizon.
+ */
+const cloudPlace = /*@__PURE__*/ Fn(([direction]: [Node<"vec3">]) => {
+  const rise = direction.y.max(0).mul(EARTH_RADIUS).toVar();
+  const way = rise
+    .mul(rise)
+    .add(2 * EARTH_RADIUS + 1)
+    .sqrt()
+    .sub(rise);
+  return direction.xz.mul(way).mul(CLOUD_SCALE);
+});
 const hash = /*@__PURE__*/ Fn(([p]: [Vec2Node]) =>
   p.dot(vec2(127.1, 311.7)).sin().mul(43758.5453).fract(),
 );
@@ -68,8 +99,11 @@ export class SkyView {
       fog: false,
     });
     material.colorNode = this.paint();
+    // At the largest depth, so that only the pixels without a forest are painted.
+    const place = vec4(modelViewProjection as Node<"vec4">);
+    material.vertexNode = vec4(place.xy, place.w, place.w);
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(40, 32, 20), material);
-    this.mesh.renderOrder = -100;
+    this.mesh.renderOrder = DRAW_ORDER.sky;
     scene.add(this.mesh);
   }
   private paint() {
@@ -77,7 +111,7 @@ export class SkyView {
       const direction = positionLocal.normalize().toVar();
       const height = direction.y.max(0).toVar();
       const gradient = mix(this.horizon, this.zenith, height.pow(0.6));
-      const p = direction.xz.div(height.max(0.17)).mul(0.85).toVar();
+      const p = cloudPlace(direction).toVar();
       const clouds = noise(p.mul(2))
         .mul(0.65)
         .add(noise(p.mul(5)).mul(0.25))

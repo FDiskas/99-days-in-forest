@@ -1,9 +1,11 @@
 import * as THREE from "three";
-import { distance, heightAt, rng } from "../domain/math";
+import { heightAt, rng } from "../domain/math";
 import type { Simulation } from "../domain/simulation";
 import type { Tree, TreeKind } from "../domain/types";
+import { DRAW_ORDER } from "./layers";
 import { leafColor } from "./leaf-color";
 import { PlantedTrees } from "./planted-trees";
+import { Scatter, type Spot } from "./scatter";
 import { TreeModel, type TreeGeometry } from "./tree-geometry";
 import { INDIVIDUALS } from "./tree-species";
 import {
@@ -15,19 +17,20 @@ import {
 
 const TILE_SIZE = 32;
 const NEAR_DISTANCE = 49;
-const SHADOW_DISTANCE = 55;
 const VIEW_DISTANCE = { day: 220, night: 108 } as const;
 /** How much faster and further the crowns move at the height of a storm. */
 const STORM_HASTE = 2.2;
 const STORM_FORCE = 2.6;
+/** Metres that a storm can push a branch out of the resting crown. */
+const LARGEST_SWAY = 0.7;
 const dummy = new THREE.Object3D();
-type Pair = { trunk: THREE.InstancedMesh; leaf: THREE.InstancedMesh };
-type Batch = {
-  near: Pair;
-  far: Pair;
-  trees: Tree[];
-  hidden: Set<string>;
-  center: { x: number; z: number };
+type TreeSpot = Spot & { tree: Tree };
+/** All wild trees that share one individual shape. */
+type Grove = {
+  near: TreeGeometry;
+  far: TreeGeometry;
+  crown: THREE.Sphere;
+  spots: TreeSpot[];
 };
 function byTile(trees: Tree[]) {
   const tiles = new Map<string, Tree[]>();
@@ -40,8 +43,16 @@ function byTile(trees: Tree[]) {
   }
   return [...tiles.values()];
 }
+/** The space that a tree of scale 1 fills in any wind. */
+function crownBounds({ trunk, foliage }: TreeGeometry) {
+  trunk.computeBoundingSphere();
+  foliage.computeBoundingSphere();
+  const bounds = trunk.boundingSphere!.clone().union(foliage.boundingSphere!);
+  bounds.radius += LARGEST_SWAY;
+  return bounds;
+}
 export class ForestView {
-  private readonly batches: Batch[] = [];
+  private readonly stands: Scatter<TreeSpot>[] = [];
   private readonly materials: TreeMaterials;
   private readonly planted: PlantedTrees;
   constructor(
@@ -56,61 +67,58 @@ export class ForestView {
     const random = rng(seed + 5);
     // One tile shows one individual of each species.
     for (const kind of ["pine", "spruce", "birch"] as const) {
-      const shapes = INDIVIDUALS[kind].map((individual) => {
-        const model = new TreeModel(kind, individual);
-        return { near: model.geometry("near"), far: model.geometry("far") };
-      });
+      const groves = INDIVIDUALS[kind].map((individual) =>
+        this.grove(new TreeModel(kind, individual)),
+      );
       const tiles = byTile(wild.filter((tree) => tree.kind === kind));
       tiles.forEach((trees, i) => {
-        const { near, far } = shapes[i % shapes.length]!;
-        const pairs = {
-          near: this.pair(near, kind, trees.length),
-          far: this.pair(far, kind, trees.length),
-        };
-        this.batches.push(this.fill(pairs, trees, random));
+        const { spots, crown } = groves[i % groves.length]!;
+        for (const tree of trees) spots.push(this.spot(tree, crown, random));
       });
+      for (const grove of groves) this.stands.push(this.stand(grove, kind));
     }
   }
-  private pair(shape: TreeGeometry, kind: TreeKind, count: number): Pair {
-    const { bark, leaves } = this.materials[kind];
-    const trunk = new THREE.InstancedMesh(shape.trunk, bark, count);
-    const leaf = new THREE.InstancedMesh(shape.foliage, leaves, count);
-    trunk.receiveShadow = leaf.receiveShadow = true;
-    this.scene.add(trunk, leaf);
-    return { trunk, leaf };
-  }
-  private fill(
-    { near, far }: Pick<Batch, "near" | "far">,
-    trees: Tree[],
-    random: () => number,
-  ): Batch {
-    const { sim } = this;
-    trees.forEach((tree, i) => {
-      const { x, z } = tree.position;
-      dummy.position.set(x, heightAt(x, z, sim.state.seed), z);
-      dummy.scale.setScalar(sim.treeAlive(tree) ? tree.scale : 0);
-      dummy.rotation.set(0, random() * Math.PI * 2, 0);
-      dummy.updateMatrix();
-      const color = leafColor(random);
-      for (const { trunk, leaf } of [near, far]) {
-        trunk.setMatrixAt(i, dummy.matrix);
-        leaf.setMatrixAt(i, dummy.matrix);
-        leaf.setColorAt(i, color);
-      }
-    });
-    for (const { trunk, leaf } of [near, far]) {
-      trunk.computeBoundingSphere();
-      leaf.computeBoundingSphere();
-    }
+  private grove(model: TreeModel): Grove {
+    const near = model.geometry("near");
     return {
       near,
-      far,
-      trees,
-      center: {
-        x: trees.reduce((sum, t) => sum + t.position.x, 0) / trees.length,
-        z: trees.reduce((sum, t) => sum + t.position.z, 0) / trees.length,
+      far: model.geometry("far"),
+      crown: crownBounds(near),
+      spots: [],
+    };
+  }
+  private stand({ near, far, spots }: Grove, kind: TreeKind) {
+    const { bark, leaves } = this.materials[kind];
+    const partsOf = ({ trunk, foliage }: TreeGeometry) => [
+      { geometry: trunk, material: bark },
+      { geometry: foliage, material: leaves, isTinted: true },
+    ];
+    return new Scatter(this.scene, spots, {
+      parts: partsOf(near),
+      renderOrder: DRAW_ORDER.nearTrees,
+      distant: {
+        parts: partsOf(far),
+        from: NEAR_DISTANCE,
+        renderOrder: DRAW_ORDER.farTrees,
       },
-      hidden: new Set(trees.filter((t) => !sim.treeAlive(t)).map((t) => t.id)),
+    });
+  }
+  private spot(
+    tree: Tree,
+    crown: THREE.Sphere,
+    random: () => number,
+  ): TreeSpot {
+    const { x, z } = tree.position;
+    dummy.position.set(x, heightAt(x, z, this.sim.state.seed), z);
+    dummy.scale.setScalar(tree.scale);
+    dummy.rotation.set(0, random() * Math.PI * 2, 0);
+    dummy.updateMatrix();
+    const matrix = dummy.matrix.clone();
+    return {
+      tree,
+      matrix,
+      bounds: crown.clone().applyMatrix4(matrix),
+      color: leafColor(random),
     };
   }
   /** Moves the leaves. Runs in every frame, unlike sync. */
@@ -121,28 +129,17 @@ export class ForestView {
   sync() {
     const { night, state } = this.sim;
     const viewDistance = VIEW_DISTANCE[night ? "night" : "day"];
-    for (const batch of this.batches) {
-      const gap = distance(batch.center, state.player.position);
-      const isVisible = gap < viewDistance,
-        isNear = gap < NEAR_DISTANCE;
-      const { near, far } = batch;
-      near.trunk.visible = near.leaf.visible = isVisible && isNear;
-      far.trunk.visible = far.leaf.visible = isVisible && !isNear;
-      near.trunk.castShadow = near.leaf.castShadow = gap < SHADOW_DISTANCE;
-      if (isVisible) this.hideFelled(batch);
+    for (const stand of this.stands) {
+      stand.removeWhere(({ tree }) => !this.sim.treeAlive(tree));
+      stand.sync(state.player.position, viewDistance);
     }
     this.planted.sync(viewDistance);
   }
-  private hideFelled({ near, far, trees, hidden }: Batch) {
-    trees.forEach((tree, i) => {
-      if (this.sim.treeAlive(tree) || hidden.has(tree.id)) return;
-      dummy.scale.setScalar(0);
-      dummy.updateMatrix();
-      for (const mesh of [near.trunk, near.leaf, far.trunk, far.leaf]) {
-        mesh.setMatrixAt(i, dummy.matrix);
-        mesh.instanceMatrix.needsUpdate = true;
-      }
-      hidden.add(tree.id);
-    });
+  /** Picks the trees that the camera sees. Runs in every frame. */
+  draw(frustum: THREE.Frustum) {
+    for (const stand of this.stands) stand.draw(frustum);
+  }
+  drawShadows(frustum: THREE.Frustum) {
+    for (const stand of this.stands) stand.drawShadows(frustum);
   }
 }

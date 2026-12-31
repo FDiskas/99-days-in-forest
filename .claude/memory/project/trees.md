@@ -18,7 +18,7 @@ updated: 2026-12-31
 
 ### How to apply
 - Never repeat a game duration as a number in the renderer.
-- All individuals of a tile and species share one shape. More shapes per tile multiply the draw calls.
+- All individuals of a tile and species share one shape. Draw calls depend only on the number of shapes, not of tiles. See [[render-performance]].
 - Keep the triangle budget in `tests/unit/tree-geometry.test.ts`: about 1600 trees can be in range by day.
 
 Related: [[multiplayer-and-webgpu]], [[game-direction]]

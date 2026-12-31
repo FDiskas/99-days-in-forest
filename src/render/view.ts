@@ -19,6 +19,7 @@ import { SafeRing } from "./safe-ring";
 import { bestPixelRatio, type GraphicsDevice } from "./renderer";
 import { SkyView } from "./sky";
 import { StructuresView } from "./structures/structures-view";
+import type { Scatter } from "./scatter";
 import { createTerrain } from "./terrain";
 import { Undergrowth } from "./undergrowth";
 const SHADOW_INTERVAL = { hardware: 1 / 30, software: 0.5 } as const;
@@ -57,7 +58,7 @@ export class GameView {
   private nextSync = 0;
   private nextShadow = 0;
   private sky: SkyView;
-  private disposeTerrain: () => void;
+  private readonly rocks: Scatter;
   private undergrowth: Undergrowth;
   private pixelScale = 1;
   private maxPixelScale = 1;
@@ -77,7 +78,7 @@ export class GameView {
     this.scene.add(this.view.camera);
     this.composer = new Composer(device, this.scene, this.view.camera);
     this.sky = new SkyView(this.scene);
-    this.disposeTerrain = createTerrain(this.scene, sim);
+    this.rocks = createTerrain(this.scene, sim).rocks;
     this.undergrowth = new Undergrowth(this.scene, sim, isSoftware);
     this.undergrowth.sync();
     this.forest = new ForestView(this.scene, sim);
@@ -112,12 +113,14 @@ export class GameView {
     await this.characters.prepare();
     this.fire.warmUp(this.renderer);
     this.structures.prepare();
+    this.props.prepare();
     await this.composer.compile();
     this.atmosphere.refreshShadow();
     this.composer.render();
     await nextFrame();
     this.characters.hideModels();
     this.structures.hideModels();
+    this.props.hideModels();
   }
   render(frame: ViewFrame) {
     const { dt, speed, isAirborne } = frame;
@@ -139,8 +142,9 @@ export class GameView {
     this.sky.update(camera.position, this.atmosphere);
     if (this.clock >= this.nextSync) {
       this.forest.sync();
+      this.rocks.sync(carrier.position, this.view.reach);
       this.undergrowth.sync();
-      this.props.sync(this.clock);
+      this.props.sync(this.clock, this.view.reach);
       this.structures.sync();
       this.nextSync = this.clock + 0.12;
     }
@@ -161,13 +165,22 @@ export class GameView {
     );
     this.blood.update(dt);
     this.hands.update(player, { dt, speed: isAirborne ? 0 : speed });
+    const visibleSpace = this.view.frustum();
+    this.forest.draw(visibleSpace);
+    this.rocks.draw(visibleSpace);
     if (this.clock >= this.nextShadow) {
-      this.atmosphere.refreshShadow();
+      this.refreshShadow();
       this.nextShadow =
         this.clock +
         SHADOW_INTERVAL[this.device.isSoftware ? "software" : "hardware"];
     }
     this.composer.render();
+  }
+  private refreshShadow() {
+    const litSpace = this.atmosphere.shadowFrustum();
+    this.forest.drawShadows(litSpace);
+    this.rocks.drawShadows(litSpace);
+    this.atmosphere.refreshShadow();
   }
   /**
    * Who carries the camera. A watched friend must be taken from the drawn body:
@@ -283,7 +296,7 @@ export class GameView {
     this.composer.dispose();
     this.fire.dispose();
     this.characters.dispose();
-    this.disposeTerrain();
+    this.props.dispose();
     this.scene.traverse((object) => {
       if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
         object.geometry.dispose();

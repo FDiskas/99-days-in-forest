@@ -4,7 +4,7 @@ Tested in headless Chrome on one computer with an RTX 4080 SUPER. No other devic
 
 ## Results
 - `bun run typecheck`, `bun run lint`, `bun run build` passed.
-- `bun run test`: 257 tests, 12829 assertions passed.
+- `bun run test`: 265 tests, 12840 assertions passed.
 - Browser scenarios with WebGPU: 24 of 24 passed in one run, without page or shader errors.
 - Browser scenarios without a graphics card (WebGL 2 in software): 8 of 9 passed in an earlier version. The long survival scenario failed, because the page needed more than 30 s to load again. This was not repeated after the changes of sound, wheel and spectator camera. With the new trees only planting and all ages of planted trees were checked this way, without errors. The workshop scenario (number 10) also passed this way.
 - Production build: 25 MB, main script 6.14 MB raw (about 2.21 MB gzip). The Vite large-chunk warning remains.
@@ -75,6 +75,24 @@ Camera of a player who is out and watches a running friend, two tabs, 2.5 s at 6
 Two different networks, three or four real players and slow connections were not tested.
 
 ## Performance
+### Fewer draw calls, 2026-12-31
+2560×1440, high quality, without the 60 Hz limit, 240 frames, the same saves before and after. Each value is the middle one of three runs. The time of the graphics card comes from GPU timestamps.
+
+| Scene | Frame, median before / after | Frame, p95 before / after | Graphics card, median before / after | Draw calls before / after |
+|---|---|---|---|---|
+| Dense forest by day | 4.0 / 1.9 ms | 5.2 / 3.0 ms | 2.55 / 1.87 ms | 417 / 129 |
+| Clearing by day | 3.2 / 1.5 ms | 4.0 / 2.3 ms | 1.80 / 1.40 ms | 335 / 102 |
+| Night, fire, 7 wolves, 6 wild humans, 26 fences, 12 torches | 4.0 / 2.1 ms | 5.4 / 3.4 ms | 2.57 / 2.09 ms | 244 / 196 |
+
+- 11 s of running in the forest: the longest frame fell from 9.3 to 5.4 ms (one run each).
+- WebGL 2 on the same card, the same run: median 3.8 / 2.9 ms, longest frame 15.0 / 9.0 ms (one run each).
+- With the 60 Hz limit the game still shows 16.7 ms, so this card hides the difference. No weak card was tested.
+- Pictures of the three scenes were compared by eye. Trees, rocks, shadows and light stand in the same places.
+- The fur of the wolves is now most of the triangles of a night fight (3.4 of 4.8 million). It was not changed.
+- The clouds above the horizon no longer show vertical bars. Checked by day, at dusk and in a storm.
+
+The tables below are older.
+
 Frame times without the 60 Hz limit, 2560×1440, high quality, 240 frames each. "Before" is the WebGL version of the same day. The times come from the browser's frame loop and do not measure the graphics card directly.
 
 | Scene | Before, median / p95 | WebGPU, median / p95 |

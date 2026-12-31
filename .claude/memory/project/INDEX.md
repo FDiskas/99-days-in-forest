@@ -5,4 +5,5 @@
 - [animal-movement](animal-movement.md) — animals never move sideways, library turn controller overshoots. tags: wolf, heading, steering, sideways
 - [sound](sound.md) — recordings in audio-sources, cutting script, ruled-out sources. tags: audio, mp3, footsteps, envato
 - [trees](trees.md) — ez-tree from patch, species controls, random kind and shape of planted seeds, visible growth. tags: trees, planting, random, growth, wind, lod
+- [render-performance](render-performance.md) — one draw per shape, culling, draw order, clouds, how to measure. tags: performance, fps, draw calls, sky, clouds
 - [main-character](main-character.md) — man and woman low-poly bodies, whole first person arms, holds, crouch and jump rules. tags: player, woman, rig, animation, weapon, crouch, jump

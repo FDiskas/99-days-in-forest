@@ -118,6 +118,13 @@ export class Atmosphere {
     const { shadow } = this.key;
     shadow.needsUpdate = shadow.intensity > 0;
   }
+  /** The space whose objects throw shadows into the picture. */
+  shadowFrustum() {
+    const { shadow } = this.key;
+    this.key.updateMatrixWorld();
+    shadow.updateMatrices(this.key);
+    return shadow.getFrustum();
+  }
   /** `castShadow` stays on, because a change of it rebuilds every shader. */
   setShadows(isEnabled: boolean) {
     this.key.shadow.intensity = isEnabled ? 1 : 0;

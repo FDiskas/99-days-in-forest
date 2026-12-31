@@ -1,10 +1,17 @@
 import * as THREE from "three";
-import { heightAt } from "../domain/math";
+import { distance, heightAt, towards } from "../domain/math";
 import type { Simulation } from "../domain/simulation";
-import type { Chest, Resource, ResourceKind, Loot } from "../domain/types";
+import type {
+  Chest,
+  Resource,
+  ResourceKind,
+  Loot,
+  Vec2,
+} from "../domain/types";
 import { axeAsset, pbr } from "./assets";
 import { rockGeometry } from "./terrain";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { joinParts } from "./join-parts";
 import { forestMaterial } from "./materials";
 const mats = {
   log: forestMaterial({ color: "#90623b", roughness: 1 }),
@@ -29,6 +36,11 @@ const mats = {
     roughness: 0.4,
   }),
 };
+const RESOURCE_KINDS: ResourceKind[] = ["log", "coal", "gas", "seed"];
+const MODEL_DISTANCE = 4;
+/** Half the size of the largest thing. */
+const LARGEST_RADIUS = 1.5;
+type ChestModel = { group: THREE.Group; lid: THREE.Object3D };
 function mesh(
   geometry: THREE.BufferGeometry,
   material: THREE.Material,
@@ -159,7 +171,7 @@ function lootModel(loot: Loot) {
   }
   return group;
 }
-function chestModel() {
+function chestModel(): ChestModel {
   const group = new THREE.Group();
   const boards = forestMaterial({
     ...pbr("bark"),
@@ -212,23 +224,58 @@ function chestModel() {
   }
   group.add(
     mesh(new THREE.BoxGeometry(0.25, 0.22, 0.12), mats.metal, 0, 0.62, 0.48),
-    lid,
   );
-  return { group, lid };
+  const chest = joinParts(group);
+  const joinedLid = joinParts(lid);
+  joinedLid.position.copy(lid.position);
+  chest.add(joinedLid);
+  return { group: chest, lid: joinedLid };
+}
+/** A copy shares the geometry of its model. */
+function copyOf({ group, lid }: ChestModel): ChestModel {
+  const copy = group.clone();
+  return { group: copy, lid: copy.children[group.children.indexOf(lid)]! };
 }
 export class PropsView {
+  private readonly resourceModels = new Map(
+    RESOURCE_KINDS.map((kind) => [kind, joinParts(resourceModel(kind))]),
+  );
+  private readonly chestModel: ChestModel;
   private resources = new Map<string, THREE.Group>();
-  private chests = new Map<
-    string,
-    { group: THREE.Group; lid: THREE.Group; loot?: THREE.Group }
-  >();
+  private chests = new Map<string, ChestModel & { loot?: THREE.Group }>();
   constructor(
     private scene: THREE.Scene,
     private sim: Simulation,
   ) {
     Object.assign(mats.log, pbr("bark"));
+    this.chestModel = chestModel();
     for (const chest of sim.world.chests) this.addChest(chest);
-    this.sync(0);
+  }
+  private get models() {
+    return [...this.resourceModels.values(), this.chestModel.group];
+  }
+  /** Shows one of each thing, so that the first real one does not wait for its shaders. */
+  prepare() {
+    const { position, yaw } = this.sim.state.player;
+    for (const model of this.models) {
+      this.locate(model, towards(position, yaw, MODEL_DISTANCE));
+      this.scene.add(model);
+    }
+  }
+  hideModels() {
+    for (const model of this.models) model.removeFromParent();
+  }
+  dispose() {
+    for (const model of this.models)
+      model.traverse((part) => {
+        if (part instanceof THREE.Mesh) part.geometry.dispose();
+      });
+  }
+  /** What nobody can see leaves the scene, because even hidden things cost time in it. */
+  private showWithin(reach: number, group: THREE.Group, position: Vec2) {
+    const gap = distance(position, this.sim.state.player.position);
+    if (gap > reach + LARGEST_RADIUS) group.removeFromParent();
+    else if (!group.parent) this.scene.add(group);
   }
   private locate(group: THREE.Object3D, position: { x: number; z: number }) {
     group.position.set(
@@ -238,33 +285,34 @@ export class PropsView {
     );
   }
   private addResource(resource: Resource) {
-    const group = resourceModel(resource.kind);
+    const group = this.resourceModels.get(resource.kind)!.clone();
     this.locate(group, resource.position);
-    this.scene.add(group);
     this.resources.set(resource.id, group);
   }
   private addChest(chest: Chest) {
-    const model = chestModel();
+    const model = copyOf(this.chestModel);
     this.locate(model.group, chest.position);
     model.group.rotation.y = (Number(chest.id.slice(1)) * 0.87) % 6;
-    this.scene.add(model.group);
     this.chests.set(chest.id, model);
   }
-  sync(time: number) {
+  /** @param reach Metres from the player to the end of the view. */
+  sync(time: number, reach: number) {
     const active = this.sim.activeResources;
     const ids = new Set(active.map((r) => r.id));
     for (const r of active) {
       if (!this.resources.has(r.id)) this.addResource(r);
       const group = this.resources.get(r.id)!;
       group.rotation.y = time * 0.22 + Number(r.id.slice(1)) * 0.4;
+      this.showWithin(reach, group, r.position);
     }
     for (const [id, group] of this.resources)
       if (!ids.has(id)) {
-        this.scene.remove(group);
+        group.removeFromParent();
         this.resources.delete(id);
       }
     for (const chest of this.sim.world.chests) {
       const model = this.chests.get(chest.id)!;
+      this.showWithin(reach, model.group, chest.position);
       const open = this.sim.state.openedChests.includes(chest.id);
       model.lid.rotation.x = open ? -1.48 : 0;
       if (open && !this.sim.state.lootedChests.includes(chest.id)) {

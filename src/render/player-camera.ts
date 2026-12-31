@@ -43,6 +43,8 @@ export class PlayerCamera {
   private lastGround: number | null = null;
   private fallSpeed = 0;
   private readonly landing = new Spring(LANDING);
+  private readonly view = new THREE.Frustum();
+  private readonly toClipSpace = new THREE.Matrix4();
   private readonly motionScale = matchMedia("(prefers-reduced-motion: reduce)")
     .matches
     ? REDUCED_MOTION_FACTOR
@@ -54,6 +56,26 @@ export class PlayerCamera {
   resize(aspect: number) {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
+  }
+  /** Metres to the corner of the picture at the end of the view. */
+  get reach() {
+    const { far, fov, aspect } = this.camera;
+    const height = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+    return far * Math.hypot(1, height, height * aspect);
+  }
+  /** The space that the next picture shows. */
+  frustum() {
+    const { camera } = this;
+    camera.updateMatrixWorld();
+    this.toClipSpace.multiplyMatrices(
+      camera.projectionMatrix,
+      camera.matrixWorldInverse,
+    );
+    return this.view.setFromProjectionMatrix(
+      this.toClipSpace,
+      camera.coordinateSystem,
+      camera.reversedDepth,
+    );
   }
   update(frame: CameraFrame, viewDistance: number) {
     const { position, groundY, speed, isAirborne, dt } = frame;

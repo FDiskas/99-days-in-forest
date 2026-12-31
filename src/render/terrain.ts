@@ -11,8 +11,11 @@ import { heightAt, rng, polar } from "../domain/math";
 import { WORLD_RADIUS } from "../domain/constants";
 import type { Simulation } from "../domain/simulation";
 import { pbr, texture } from "./assets";
+import { DRAW_ORDER } from "./layers";
 import { forestMaterial } from "./materials";
+import { Scatter, type Spot } from "./scatter";
 import { terrainData } from "./terrain-data";
+const ROCK_COUNT = 700;
 const dummy = new THREE.Object3D();
 export function rockGeometry(size: number, detail = 2) {
   const g = new THREE.IcosahedronGeometry(size, detail);
@@ -60,6 +63,35 @@ function groundMaterial() {
   material.normalNode = normalMap(layered("normal"), vec2(0.85));
   return material;
 }
+function createRocks(scene: THREE.Scene, seed: number) {
+  const random = rng(seed + 357);
+  const geometry = rockGeometry(1, 2);
+  geometry.computeBoundingSphere();
+  const spots = Array.from({ length: ROCK_COUNT }, (): Spot => {
+    const p = polar(
+      16 + Math.sqrt(random()) * (WORLD_RADIUS - 20),
+      random() * Math.PI * 2,
+    );
+    const scale = 0.2 + random() * 1.25;
+    dummy.position.set(p.x, heightAt(p.x, p.z, seed) + scale * 0.2, p.z);
+    dummy.scale.set(scale, scale * 0.65, scale * 0.85);
+    dummy.rotation.set(random(), random() * 6, random());
+    dummy.updateMatrix();
+    const matrix = dummy.matrix.clone();
+    const bounds = geometry.boundingSphere!.clone().applyMatrix4(matrix);
+    return { matrix, bounds };
+  });
+  const material = forestMaterial({
+    ...pbr("stone"),
+    color: "#a7aaa0",
+    roughness: 0.95,
+  });
+  return new Scatter(scene, spots, {
+    parts: [{ geometry, material }],
+    renderOrder: DRAW_ORDER.rocks,
+  });
+}
+/** Builds the ground. Its rocks are culled one by one, like the trees. */
 export function createTerrain(scene: THREE.Scene, sim: Simulation) {
   const seed = sim.state.seed,
     data = terrainData(seed);
@@ -90,29 +122,8 @@ export function createTerrain(scene: THREE.Scene, sim: Simulation) {
   const material = groundMaterial();
   const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
+  mesh.renderOrder = DRAW_ORDER.ground;
   scene.add(mesh);
-  const random = rng(seed + 357);
-  const rockMaterial = forestMaterial({
-    ...pbr("stone"),
-    color: "#a7aaa0",
-    roughness: 0.95,
-  });
-  const rocks = new THREE.InstancedMesh(rockGeometry(1, 2), rockMaterial, 700);
-  rocks.receiveShadow = true;
-  rocks.castShadow = true;
-  for (let i = 0; i < rocks.count; i++) {
-    const p = polar(
-      16 + Math.sqrt(random()) * (WORLD_RADIUS - 20),
-      random() * Math.PI * 2,
-    );
-    const scale = 0.2 + random() * 1.25;
-    dummy.position.set(p.x, heightAt(p.x, p.z, seed) + scale * 0.2, p.z);
-    dummy.scale.set(scale, scale * 0.65, scale * 0.85);
-    dummy.rotation.set(random(), random() * 6, random());
-    dummy.updateMatrix();
-    rocks.setMatrixAt(i, dummy.matrix);
-  }
-  scene.add(rocks);
   const border = new THREE.Line(
     new THREE.BufferGeometry().setFromPoints(
       Array.from({ length: 129 }, (_, i) => {
@@ -148,14 +159,5 @@ export function createTerrain(scene: THREE.Scene, sim: Simulation) {
     spots.setMatrixAt(i, dummy.matrix);
   });
   scene.add(spots);
-  return () => {
-    mesh.geometry.dispose();
-    material.dispose();
-    rocks.geometry.dispose();
-    rocks.material.dispose();
-    spots.geometry.dispose();
-    spots.material.dispose();
-    border.geometry.dispose();
-    border.material.dispose();
-  };
+  return { rocks: createRocks(scene, seed) };
 }
