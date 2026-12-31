@@ -1,0 +1,202 @@
+/* The goal, the banner of the morning, the chat and the last screens. */
+.goal {
+  position: absolute;
+  top: 158px;
+  left: 28px;
+  width: 185px;
+  padding: 9px 13px 10px;
+  background: linear-gradient(90deg, #101912cc, #10191266);
+  border-left: 2px solid #bfc9aa66;
+}
+.goal small {
+  font-size: 0.6rem;
+  font-weight: 750;
+  letter-spacing: 0.15em;
+  color: var(--gold);
+}
+.goal p {
+  margin: 4px 0 0;
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+.goal #forecast {
+  font-size: 0.7rem;
+  color: #c7d2c2;
+}
+.dawn {
+  position: absolute;
+  top: 21%;
+  left: 50%;
+  width: max-content;
+  max-width: 90vw;
+  padding: 16px 60px 18px;
+  text-align: center;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at center, #0f1812d9, transparent 72%);
+  animation: dawn 6s ease both;
+}
+.dawn small {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  color: #e8bd78;
+}
+.dawn strong {
+  display: block;
+  margin: 2px 0 6px;
+  font-size: 3rem;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  color: #f5ecd7;
+}
+.dawn p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+@keyframes dawn {
+  0% {
+    opacity: 0;
+    translate: 0 14px;
+  }
+  12%,
+  82% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dawn {
+    animation: none;
+  }
+}
+.messages .chat {
+  border-color: #7fa9c4;
+  color: #d3e8f5;
+  overflow-wrap: anywhere;
+}
+.messages .chat b {
+  color: #9fd0ee;
+}
+.chat[hidden] {
+  display: none;
+}
+form.chat {
+  position: absolute;
+  bottom: 128px;
+  left: 50%;
+  display: grid;
+  gap: 4px;
+  width: min(420px, 60vw);
+  padding: 10px;
+  transform: translateX(-50%);
+  background: #101914f2;
+  border: 1px solid #7fa9c4;
+  border-radius: 6px;
+  pointer-events: auto;
+}
+form.chat input {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 11px;
+  font: inherit;
+  color: #f3ecd9;
+  background: #0c140ecc;
+  border: 1px solid #697b6299;
+  border-radius: 4px;
+}
+form.chat small {
+  font-size: 0.66rem;
+  color: var(--muted);
+}
+.javelins {
+  color: #e3dbc4;
+}
+.tallies {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 0;
+  list-style: none;
+}
+.tallies li {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 6px;
+  background: #0d171280;
+  border: 1px solid #bcc8b429;
+  border-radius: 4px;
+}
+.tallies span {
+  font-size: 0.7rem;
+  color: #c3cebe;
+}
+.tallies strong {
+  order: -1;
+  font-size: 1.25rem;
+  color: #f5ecd7;
+}
+.death-cause {
+  font-weight: 700;
+}
+#next-goal {
+  color: #f0d7a2;
+}
+.rescue {
+  background: linear-gradient(#3a4a36e6, #1b2a1ee6);
+}
+.rescue h2 {
+  color: #e9d9a4;
+}
+.touch .dawn {
+  top: calc(var(--top) + 62px);
+  padding: 8px 40px 10px;
+}
+.touch .dawn strong {
+  font-size: 1.8rem;
+}
+.touch .dawn p {
+  font-size: 0.76rem;
+}
+.signals {
+  position: absolute;
+  top: var(--top);
+  right: calc(var(--right) + 104px);
+  display: flex;
+  gap: 4px;
+}
+#hud:not(.shared) .signals {
+  display: none;
+}
+.signals button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  padding: 0;
+  color: #f3ecd9;
+  background: #142019c7;
+  border: 1px solid #d5dac680;
+  border-radius: 4px;
+}
+.signals svg {
+  width: 22px;
+  height: 22px;
+}
+.touch form.chat {
+  top: calc(var(--top) + 48px);
+  bottom: auto;
+}
+/* Safari enlarges the page when the text of a field is smaller than this. */
+.touch form.chat input {
+  min-height: 44px;
+  font-size: 16px;
+}
+.touch .tallies {
+  grid-template-columns: repeat(4, 1fr);
+  margin: 6px 0;
+}

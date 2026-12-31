@@ -5,7 +5,7 @@ import { angleDelta } from "../../domain/math";
 import type { Cue, Enemy, EnemyKind } from "../../domain/types";
 import type { ActorFrame, EnemyActor } from "./actor";
 import { AnimalCoat } from "./animal-coat/dress";
-type AnimalKind = Exclude<EnemyKind, "human">;
+type AnimalKind = Extract<EnemyKind, "wolf" | "alpha" | "bear">;
 type Look = {
   species: "wolf" | "bear";
   variants: string[];

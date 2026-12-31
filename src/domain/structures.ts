@@ -2,13 +2,28 @@ import { CONFIG } from "../config";
 import { TABLE_LOGS } from "./constants";
 import { angleTo, distance, towards } from "./math";
 import { closestPoint, gapToPoint, type Segment } from "./segments";
-import type { State, Structure, StructureKind, Vec2 } from "./types";
+import type {
+  RecipeKind,
+  State,
+  Structure,
+  StructureKind,
+  Vec2,
+} from "./types";
 export const STRUCTURE_KINDS: StructureKind[] = [
   "fence",
   "torch",
   "tower",
   "gate",
+  "trap",
+  "bell",
 ];
+export const RECIPE_KINDS: RecipeKind[] = [
+  ...STRUCTURE_KINDS,
+  "coat",
+  "javelins",
+];
+export const isStructureKind = (kind: RecipeKind): kind is StructureKind =>
+  (STRUCTURE_KINDS as RecipeKind[]).includes(kind);
 export const FENCE_LENGTH: number = CONFIG.structures.fenceLength;
 export const FENCE_HEIGHT: number = CONFIG.structures.fenceHeight;
 export const TOWER_HEIGHT: number = CONFIG.structures.towerHeight;
@@ -33,6 +48,14 @@ export const GRINDER: Box = {
   halfWidth: 0.65,
   halfDepth: 0.45,
 };
+const RADIO_POSITION: Vec2 = { x: -4.6, z: -3.6 };
+/** The broken radio waits next to the fire from the first day on. */
+export const RADIO: Box = {
+  position: RADIO_POSITION,
+  yaw: angleTo(RADIO_POSITION, { x: 0, z: 0 }),
+  halfWidth: 0.5,
+  halfDepth: 0.35,
+};
 export const isTableBuilt = ({ tableLogs }: Pick<State, "tableLogs">) =>
   tableLogs >= TABLE_LOGS;
 export function wallsOf({
@@ -50,6 +73,9 @@ export function wallsOf({
   const corners = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
   return corners.map((a, i) => ({ a, b: corners[(i + 1) % 4]! }));
 }
+/** Bodies cannot walk through these. */
+export const isBlocking = ({ kind }: Pick<Structure, "kind">) =>
+  kind === "fence" || kind === "gate" || kind === "tower";
 /** A gate is a part of a fence that can open. */
 export const isFencing = ({ kind }: Pick<Structure, "kind">) =>
   kind === "fence" || kind === "gate";
@@ -75,7 +101,7 @@ export const towerBox = ({ position, yaw }: Place): Box => ({
   halfWidth: TOWER_HALF,
   halfDepth: TOWER_HALF,
 });
-/** The outline on the ground. A torch is a single point. */
+/** The outline on the ground. Small things are a single point. */
 export function outlineOf({
   kind,
   ...place
@@ -85,6 +111,8 @@ export function outlineOf({
     case "gate":
       return [fenceLine(place)];
     case "torch":
+    case "trap":
+    case "bell":
       return [{ a: place.position, b: place.position }];
     case "tower":
       return wallsOf(towerBox(place));

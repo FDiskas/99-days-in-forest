@@ -21,17 +21,28 @@ import { Input, type InputHandlers } from "./input";
 import { TouchControls } from "./touch/touch-controls";
 import { TouchMode } from "./touch/touch-mode";
 import { UI } from "./ui";
+import { ChatUI } from "./chat-ui";
 import { CraftingUI } from "./crafting-ui";
 import { KitUI } from "./kit-ui";
-import { isTableBuilt, STRUCTURE_KINDS } from "./domain/structures";
+import {
+  isTableBuilt,
+  RECIPE_KINDS,
+  STRUCTURE_KINDS,
+} from "./domain/structures";
+import { StoryUI } from "./story-ui";
+import { FALL_SECONDS } from "./render/tree-fall";
 import type {
   Cue,
+  EnemyCue,
+  Gesture,
   Player,
+  RecipeKind,
   Slot,
   State,
   StructureKind,
   SwingResult,
   Target,
+  Vec2,
 } from "./domain/types";
 import { ConnectionError } from "./net/link";
 import { Party } from "./net/party";
@@ -53,6 +64,9 @@ const LONGEST_FRAME_SECONDS = 0.5;
 /** Metres at which the blow of a friend becomes silent. */
 const SWING_AUDIBLE = 25;
 const WORK_REACH = 6;
+/** The bell and the radio are heard in the whole camp. */
+const SIGNAL_REACH = 22;
+const TREE_REACH = 9;
 /** The game holds its breath for a moment when a blow lands. */
 const HIT_STOP_SECONDS: Partial<Record<Cue["kind"], number>> = {
   playerHurt: 0.07,
@@ -64,6 +78,7 @@ const swingAt = (target: Target | null, { slot }: Player): SwingResult => {
   return target?.kind === "tree" && slot === 1 ? "wood" : "air";
 };
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
+const LAST_SLOT = 4;
 type Mode = "menu" | "playing" | "pause" | "dead";
 export class Game {
   private sim: Simulation | null = null;
@@ -85,12 +100,16 @@ export class Game {
   private speed = 0;
   private hitStop = 0;
   private changing = false;
+  /** What the player already knows: the day and whether help has come. */
+  private known = { day: 1, isRescued: false };
   /** Last position change by the rules that the physics already knows. */
   private placements = 0;
   private readonly party = new Party(localStorage);
   private readonly partyUI: PartyUI;
   private readonly craftingUI: CraftingUI;
   private readonly kitUI: KitUI;
+  private readonly storyUI: StoryUI;
+  private readonly chatUI: ChatUI;
   private readonly background = new BackgroundTicker(() =>
     this.run(performance.now()),
   );
@@ -111,6 +130,7 @@ export class Game {
       quality: () => this.changeQuality(),
       camera: () => this.switchCamera(),
       slot: (slot) => this.slot(slot),
+      throwJavelin: () => this.act("throw"),
       select: (n) => this.select(n),
       restart: () => {
         this.warmAudio();
@@ -128,6 +148,11 @@ export class Game {
     showLookPicker(this.party.look, (look) => (this.party.look = look));
     this.craftingUI = new CraftingUI((kind) => this.craft(kind));
     this.kitUI = new KitUI((kind) => this.selectKit(kind));
+    this.storyUI = new StoryUI();
+    this.chatUI = new ChatUI({
+      say: (text) => this.say(text),
+      gesture: (gesture) => this.gesture(gesture),
+    });
     const handlers: InputHandlers = {
       getSim: () => this.sim,
       playing: () => this.mode === "playing",
@@ -139,7 +164,10 @@ export class Game {
       plant: () => this.act("plant"),
       drop: () => this.drop(),
       dismantle: () => this.act("dismantle"),
-      slot: (slot) => this.slot(slot),
+      throwJavelin: () => this.act("throw"),
+      gesture: (gesture) => this.gesture(gesture),
+      chat: () => this.openChat(),
+      digit: (digit) => this.digit(digit),
       jump: () => this.jump(),
       crouch: () => this.crouch(),
       next: () => this.next(),
@@ -202,6 +230,7 @@ export class Game {
       await Promise.all([loadAssets(), prepareAnimals()]);
       this.sim = createWorld();
       this.placements = this.sim.state.player.placements;
+      this.known = this.newsOf(this.sim);
       this.view = new GameView(
         await this.startDevice(),
         this.sim,
@@ -223,6 +252,9 @@ export class Game {
       this.changing = false;
       this.ui.loading(false);
     }
+  }
+  private newsOf({ day, state: { isRescued } }: Simulation) {
+    return { day, isRescued };
   }
   /** One graphics device serves every game, because its start is slow. */
   private async startDevice() {
@@ -282,6 +314,7 @@ export class Game {
       const room = await this.party.openRoom();
       this.party.startHosting(sim, room);
       this.partyUI.showRoom({ code: room.code, isGuest: false });
+      this.chatUI.setShared(true);
       this.showPause();
     });
   }
@@ -325,6 +358,7 @@ export class Game {
       this.partyUI.showRoom({ code: null, isGuest: false });
     this.enter("playing");
     this.ui.showPlaying();
+    this.chatUI.setShared(this.party.session !== null);
     this.save();
     void this.audio
       .start()
@@ -380,6 +414,7 @@ export class Game {
     this.redraw();
   }
   private freeControls() {
+    this.chatUI.close();
     this.input.unlock();
     this.touch.release();
   }
@@ -420,7 +455,28 @@ export class Game {
     if (!this.party.guest) deleteSave(localStorage);
     this.party.leave();
     const record = recordGame(localStorage, this.sim.state.elapsed);
-    this.ui.showDeath(Math.floor(this.sim.state.elapsed / DAY_SECONDS), record);
+    const { state } = this.sim;
+    const days = Math.floor(state.elapsed / DAY_SECONDS);
+    this.storyUI.showDeath(state, { days, record });
+  }
+  /** Greets every new morning, and tells once that help has come. */
+  private followStory(sim: Simulation) {
+    const before = this.known;
+    this.known = this.newsOf(sim);
+    if (sim.state.dead) return;
+    if (this.known.isRescued && !before.isRescued) this.celebrate(sim);
+    else if (sim.day > before.day) {
+      this.storyUI.showDawn(sim);
+      this.audio.play({ name: "chime", volume: 0.5 });
+    }
+  }
+  private celebrate(sim: Simulation) {
+    this.save();
+    this.audio.play({ name: "chime", volume: 0.8 });
+    if (this.mode !== "playing") return;
+    this.enter("pause");
+    this.freeControls();
+    this.storyUI.showRescue(sim);
   }
   /** A crouching player stands up first and then jumps. */
   private jump() {
@@ -440,13 +496,31 @@ export class Game {
     if (!this.isRunning) this.renderFrame(0);
   }
   private slot(slot: Slot) {
-    if (!this.sim) return;
-    const recipe = STRUCTURE_KINDS[slot - 1];
-    if (this.craftingUI.isOpen && recipe) this.craft(recipe);
-    else this.sim.state.player.slot = slot;
+    if (this.sim) this.sim.state.player.slot = slot;
   }
-  private craft(kind: StructureKind) {
+  private digit(digit: number) {
+    const recipe = RECIPE_KINDS[digit - 1];
+    if (this.craftingUI.isOpen && recipe) this.craft(recipe);
+    else if (digit <= LAST_SLOT) this.slot(digit as Slot);
+  }
+  private craft(kind: RecipeKind) {
     this.act("craft", kind);
+  }
+  private gesture(gesture: Gesture) {
+    const { sim } = this;
+    if (this.mode !== "playing" || !sim) return;
+    const { guest } = this.party;
+    if (guest) guest.act({ kind: "gesture", gesture });
+    else perform(sim, { kind: "gesture", target: null, gesture });
+  }
+  private openChat() {
+    if (this.party.session) this.chatUI.open();
+    else this.sim?.emit("Rašyti gali, kai žaidi su draugais.");
+  }
+  private say(text: string) {
+    const { guest } = this.party;
+    if (guest) guest.say(text);
+    else this.sim?.say(text);
   }
   private next() {
     const player = this.sim?.state.player;
@@ -497,7 +571,7 @@ export class Game {
       this.sim.state.player.selected = index;
   }
   /** Guests ask the host. Everyone else changes the world directly. */
-  private act(kind: Action["kind"], item?: StructureKind) {
+  private act(kind: Action["kind"], item?: RecipeKind) {
     const { sim } = this;
     if (this.mode !== "playing" || !sim) return;
     const needsTarget = ["interact", "attack", "dismantle"].includes(kind);
@@ -554,6 +628,7 @@ export class Game {
       this.partyUI.update(this.sim.state);
       this.craftingUI.update(this.sim);
       this.kitUI.update(this.sim);
+      this.storyUI.update(this.sim);
       if (this.touchMode.isActive)
         this.touch.update(this.sim, { isCrafting: this.craftingUI.isOpen });
     }
@@ -607,6 +682,7 @@ export class Game {
       this.nextSave = sim.state.elapsed + 5;
     }
     if (sim.state.dead) this.death();
+    this.followStory(sim);
   }
   private tick(sim: Simulation) {
     const { player } = sim.state;
@@ -653,23 +729,50 @@ export class Game {
   }
   private react(cue: Cue) {
     if (!this.sim) return;
-    const { id, position, yaw } = this.sim.state.player;
     this.view?.react(cue);
-    if (cue.kind === "swing") {
-      const gap = distance(cue.position, position);
-      const isOwn = cue.playerId === id;
-      this.audio.swing(cue.result, isOwn ? 1 : 1 - gap / SWING_AUDIBLE);
-      return;
+    switch (cue.kind) {
+      case "swing": {
+        const { id, position } = this.sim.state.player;
+        const gap = distance(cue.position, position);
+        const isOwn = cue.playerId === id;
+        this.audio.swing(cue.result, isOwn ? 1 : 1 - gap / SWING_AUDIBLE);
+        break;
+      }
+      case "work":
+        this.playWork(cue);
+        break;
+      case "fell":
+        this.playFall(cue.position);
+        break;
+      case "throw":
+        this.audio.play({
+          name: "whoosh",
+          volume: 0.7,
+          rate: 1.15,
+          position: cue.position,
+        });
+        break;
+      case "gesture":
+        break;
+      default:
+        this.reactToEnemy(cue, this.sim.state.player);
     }
-    if (cue.kind === "work") {
-      this.audio.play({
-        name: cue.work,
-        volume: 0.8,
-        position: cue.position,
-        reach: WORK_REACH,
-      });
-      return;
-    }
+  }
+  private playWork({ work, position }: Extract<Cue, { kind: "work" }>) {
+    const isSignal = work === "bell" || work === "radio";
+    this.audio.play({
+      name: work,
+      volume: 0.8,
+      position,
+      reach: isSignal ? SIGNAL_REACH : WORK_REACH,
+    });
+  }
+  private playFall(position: Vec2) {
+    const shot = { position, reach: TREE_REACH };
+    this.audio.play({ ...shot, name: "crack", volume: 0.9 });
+    this.audio.play({ ...shot, name: "thud", volume: 1, delay: FALL_SECONDS });
+  }
+  private reactToEnemy(cue: EnemyCue, { id, position, yaw }: Player) {
     if (cue.kind === "playerHurt" && cue.playerId !== id) {
       this.audio.react({ ...cue, kind: "wound" });
       return;

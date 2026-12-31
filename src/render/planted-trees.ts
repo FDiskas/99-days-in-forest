@@ -4,6 +4,7 @@ import { chanceOf, growthOf, treeFrom } from "../domain/rules";
 import type { Simulation } from "../domain/simulation";
 import type { Plant, TreeKind } from "../domain/types";
 import type { Fineness } from "./detail";
+import type { TreeBody } from "./falling-trees";
 import { leafColor } from "./leaf-color";
 import { TreeModel, type TreeDetail } from "./tree-geometry";
 import type { TreeMaterials } from "./tree-materials";
@@ -156,6 +157,9 @@ class GrowingShape {
     this.steps.set(key, step);
     return step;
   }
+  grownShape() {
+    return this.look.model.geometry("near");
+  }
   clear() {
     for (const step of this.steps.values()) step.clear();
   }
@@ -207,6 +211,20 @@ export class PlantedTrees {
       .get(look.model)!
       .stepFor(age, gap, this.fineness)
       .add(dummy, age, look);
+  }
+  /** The full-grown body of a plant, for its fall. */
+  bodyOf(plant: Plant): Omit<TreeBody, "tree"> {
+    const look = this.lookOf(plant);
+    dummy.position.set(0, 0, 0);
+    dummy.rotation.copy(look.rotation);
+    const width = look.scale * look.width;
+    dummy.scale.set(width, look.scale, width);
+    dummy.updateMatrix();
+    return {
+      shape: this.shapes.get(look.model)!.grownShape(),
+      matrix: dummy.matrix.clone(),
+      color: look.color,
+    };
   }
   private lookOf(plant: Plant) {
     const known = this.individuals.get(plant.id);

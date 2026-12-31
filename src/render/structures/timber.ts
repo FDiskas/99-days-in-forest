@@ -70,6 +70,19 @@ export function pole(
   const cylinder = new THREE.CylinderGeometry(radius, radius, length, 12);
   return place(grain(cylinder.toNonIndexed(), 1, shiftOf(spot.at)), spot);
 }
+/** A sharpened stake. `at` is its middle. */
+export function stake(
+  [radius, length]: [number, number],
+  spot: Omit<Board, "size">,
+) {
+  const cone = new THREE.ConeGeometry(radius, length, 7);
+  return place(grain(cone.toNonIndexed(), 1, shiftOf(spot.at)), spot);
+}
+/** A body that turns around the Y axis, from its outline of [radius, height]. */
+export function turned(outline: [number, number][], at: THREE.Vector3Tuple) {
+  const points = outline.map(([x, y]) => new THREE.Vector2(x, y));
+  return new THREE.LatheGeometry(points, 20).toNonIndexed().translate(...at);
+}
 export function join(parts: THREE.BufferGeometry[]) {
   const joined = mergeGeometries(parts)!;
   for (const part of parts) part.dispose();

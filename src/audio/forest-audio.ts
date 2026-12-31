@@ -8,7 +8,14 @@ import {
 import { distance, polar } from "../domain/math";
 import { stormStrength } from "../domain/weather";
 import type { Simulation } from "../domain/simulation";
-import type { Enemy, EnemyCue, SwingResult, Vec2 } from "../domain/types";
+import { isAnimal } from "../domain/players";
+import type {
+  Enemy,
+  EnemyCue,
+  EnemyKind,
+  SwingResult,
+  Vec2,
+} from "../domain/types";
 import { soundsFor } from "./cue-sounds";
 import { Footfalls } from "./footfalls";
 import { SoundBank, type Loop, type Shot } from "./sound-bank";
@@ -26,6 +33,18 @@ const WHOOSH_VOLUME = 0.55;
 const STORM_VOLUME = 0.75;
 /** More steps at once only make noise. */
 const MOST_STEPS = 3;
+/** Playback speed of the growls and mutters. */
+const VOICE_RATES: Record<EnemyKind, number> = {
+  wolf: 1.05,
+  alpha: 0.85,
+  bear: 0.62,
+  human: 1.3,
+  thrower: 1.45,
+  brute: 0.85,
+  chief: 1,
+};
+/** Heavy bodies make deeper steps. */
+const HEAVY_KINDS = new Set<EnemyKind>(["bear", "brute"]);
 const HUNTING_MODES = new Set<Enemy["mode"]>([
   "attack",
   "raid",
@@ -178,7 +197,7 @@ export class ForestAudio {
       this.mixer!.bank.play({
         name: "step",
         volume: 0.9,
-        rate: enemy.kind === "bear" ? 0.65 : 0.95,
+        rate: HEAVY_KINDS.has(enemy.kind) ? 0.65 : 0.95,
         position: enemy.position,
         reach: 5,
         echo: true,
@@ -188,11 +207,11 @@ export class ForestAudio {
     const now = this.mixer!.context.currentTime;
     if (now < this.next.growl || this.gap(sim, hunter) > SOUND_DISTANCE) return;
     this.next.growl = now + between(2.6, 5.5);
-    const isHuman = hunter.kind === "human";
+    const isHuman = !isAnimal(hunter.kind);
     this.mixer!.bank.play({
       name: isHuman ? "mutter" : "growl",
       volume: isHuman ? 0.45 : 0.9,
-      rate: { wolf: 1.05, alpha: 0.85, bear: 0.62, human: 1.3 }[hunter.kind],
+      rate: VOICE_RATES[hunter.kind],
       position: hunter.position,
       reach: 6,
     });

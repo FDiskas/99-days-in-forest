@@ -78,6 +78,9 @@ export class GuestSession {
     this.sendPose();
     this.send({ type: "act", action });
   }
+  say(text: string) {
+    this.send({ type: "say", text });
+  }
   /** Follows the host. Returns true when the rules moved this player. */
   update(dt: number) {
     const isMoved = this.applySnapshots();

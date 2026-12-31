@@ -5,7 +5,9 @@ const build = spawn(["bun", "x", "vite", "build", "--outDir", "dist-test"], {
   stderr: "inherit",
 });
 if ((await build.exited) !== 0) process.exit(1);
-const test = spawn(["bun", "x", "playwright", "test"], {
+/** Arguments choose tests, for example `bun run e2e adventure --workers=3`. */
+const choice = process.argv.slice(2);
+const test = spawn(["bun", "x", "playwright", "test", ...choice], {
   env: process.env,
   stdout: "inherit",
   stderr: "inherit",

@@ -153,7 +153,7 @@ describe("enemies against a team", () => {
     state.fuel = 100;
     host.position = { x: 2, z: 0 };
     friend.position = { x: -60, z: 0 };
-    const near = { kind: "wolf", position: { x: 20, z: 0 } };
+    const near = { kind: "wolf", position: { x: 20, z: 0 } } as const;
     expect(preyFor(near, state)).toBe(friend);
     expect(preyFor({ ...near, kind: "human" }, state)).toBe(host);
   });
@@ -170,6 +170,7 @@ describe("enemies against a team", () => {
       updateEnemy(wolf, {
         state,
         trees: sim.trees,
+        obstacles: sim.obstacles,
         barriers: new Barriers(),
         cues: [],
         dt: TICK,

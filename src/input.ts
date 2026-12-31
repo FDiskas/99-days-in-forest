@@ -1,6 +1,6 @@
 import { clamp } from "./domain/math";
 import type { Simulation } from "./domain/simulation";
-import type { Slot, Vec2 } from "./domain/types";
+import type { Gesture, Slot, Vec2 } from "./domain/types";
 import { isTestPage } from "./test-mode";
 import { STANDING, type Steering } from "./touch/stick";
 import type { TouchMode } from "./touch/touch-mode";
@@ -16,7 +16,12 @@ export type InputHandlers = {
   plant: () => void;
   drop: () => void;
   dismantle: () => void;
-  slot: (slot: Slot) => void;
+  throwJavelin: () => void;
+  gesture: (gesture: Gesture) => void;
+  /** Opens the line for a message to friends. */
+  chat: () => void;
+  /** The number keys choose a tool, or a recipe while the table is open. */
+  digit: (digit: number) => void;
   jump: () => void;
   crouch: () => void;
   /** Picks the next thing in the bag or the next kit. */
@@ -79,8 +84,16 @@ export class Input {
       if (event.code === "KeyR") handlers.next();
       if (event.code === "KeyK") handlers.quality();
       if (event.code === "KeyC") handlers.camera();
-      if (/^Digit[1-4]$/.test(event.code))
-        handlers.slot(Number(event.code.at(-1)) as Slot);
+      if (event.code === "KeyT") handlers.throwJavelin();
+      if (event.code === "KeyV") handlers.gesture("wave");
+      if (event.code === "KeyB") handlers.gesture("point");
+      if (event.code === "Enter") {
+        // The same key press must not send the empty line at once.
+        event.preventDefault();
+        handlers.chat();
+      }
+      if (/^Digit[1-8]$/.test(event.code))
+        handlers.digit(Number(event.code.at(-1)));
     });
     window.addEventListener("keyup", (event) => this.keys.delete(event.code));
     addEventListener("blur", () => {
@@ -110,9 +123,11 @@ export class Input {
   bind(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     canvas.addEventListener("mousedown", (event) => {
-      if (event.button !== 0 || !this.handlers.playing()) return;
-      if (this.touchMode.isActive) return;
-      if (document.pointerLockElement !== canvas && !isTestPage) {
+      if (!this.handlers.playing() || this.touchMode.isActive) return;
+      const isLocked = document.pointerLockElement === canvas || isTestPage;
+      if (event.button === 2 && isLocked) this.handlers.throwJavelin();
+      if (event.button !== 0) return;
+      if (!isLocked) {
         this.lock();
         return;
       }

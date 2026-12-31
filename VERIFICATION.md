@@ -1,14 +1,35 @@
-# Verification report – 2026-12-31 (Windows 11)
+# Verification report – 2027-01-01 (Windows 11)
 
 Tested in headless Chrome on one computer with an RTX 4080 SUPER. No other device or browser was tested, and nobody has played the shared game by hand.
 
 ## Results
 
-- `bun run typecheck`, `bun run lint`, `bun run build` passed.
-- `bun run test`: 304 tests, 12926 assertions passed.
-- Browser scenarios with WebGPU: 33 of 33 passed in one run, without page or shader errors.
-- Browser scenarios without a graphics card (WebGL 2 in software): 25 of 33 passed with four at once. Alone, 5 of the other 8 passed. The survival scenario and the wolf that turns its head failed, because about 3 frames per second are too few for their time limits. Scenario 6 passed alone after its fence step got more time.
-- Production build: 25 MB, main script 6.14 MB raw (about 2.21 MB gzip). The Vite large-chunk warning remains.
+- `bun run typecheck`, `bun run lint` and the production build passed.
+- `bun run test`: 373 tests, 16637 assertions passed.
+- Browser scenarios with WebGPU, 1280×720, six at once: 46 of 46 passed in one run (1.8 min), without page or shader errors.
+- `adventure.spec.ts` without a graphics card (WebGL 2 in software), six at once: 11 of 12 passed. The scenario of the radio failed at a limit of 5 s and passed alone. The other files were not repeated there with this version. In the version before, 30 of 33 passed there, 5 of them only when they ran alone.
+- Production build: 27 MB, main script 6.35 MB raw (about 2.28 MB gzip). The Vite large-chunk warning remains.
+
+## Landmarks, loot, special nights and the siege
+
+Checked in Chrome with WebGPU by `adventure.spec.ts` and by eye in its pictures:
+
+- All 7 landmarks stand in a clearing, and each gives a part of the radio.
+- The smoke was seen from the camp at a landmark 86 m away, by day as a dark column and at night as a glow.
+- A felled tree cracks, falls and leaves its wood. Four kinds of nights, four kinds of enemies, the coat, the trap, the bell and the thrown spear were seen in pictures.
+- Four parts repair the radio, the call sets the siege for the next night, and the rescue comes in the morning after it. The test moves the clock, so nobody has played this way from day 1.
+- Two tabs: a friend writes, waves and points, and the other one sees it. The buttons for this work on a touch screen of 667×375, and no buttons cover each other at 640×360, 667×375 and 932×430.
+- Frames took 16.7 ms (median) and 16.8 ms (p95) with the 60 Hz limit. The cost of the new parts without the limit was not measured.
+
+Siege, 16 simulated fights for each value. A scripted fighter with the best spear, no fences, no traps and no throwing spears. "Dodge" is the share of blows that the fighter avoids:
+
+| Siege on day | Survived, dodge 0.5 | Dodge 0.8 | Dodge 0.95 |
+| ------------ | ------------------- | --------- | ---------- |
+| 31           | 13                  | 16        | 16         |
+| 60           | 1                   | 7         | 13         |
+| 99           | 1                   | 9         | 13         |
+
+No person has judged the balance, the sounds or the fun of these parts in play.
 
 ## Day length
 

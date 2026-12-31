@@ -1,11 +1,13 @@
 import * as THREE from "three";
 import { BEHAVIOR } from "../../domain/enemies";
-import type { Cue, Enemy } from "../../domain/types";
+import type { Cue, Enemy, EnemyKind } from "../../domain/types";
+import { forestMaterial } from "../materials";
+import { rockGeometry } from "../terrain";
 import { axeAsset } from "../assets";
 import type { ActorFrame, EnemyActor } from "./actor";
 import type { GroundHeight } from "./animal-actor";
 import { HumanMotion, type HumanPose } from "./human-motion";
-import { createHumanRig, WILD_OUTFIT } from "./human-rig";
+import { createHumanRig, WILD_OUTFIT, type Dye } from "./human-rig";
 import { createAntlers, createSkullMask } from "./skull-mask";
 const POSITION_SMOOTHING = 20;
 const HEIGHT_SMOOTHING = 14;
@@ -21,24 +23,76 @@ export function mountAxe(grip: THREE.Group) {
   grip.add(axe);
   return axe;
 }
+type Look = {
+  size: number;
+  dye?: Dye;
+  hasMask: boolean;
+  /** Size of the antlers. Without it only some people wear them. */
+  antlers?: number;
+  /** Size of the axe. People without an axe throw stones. */
+  axe?: number;
+};
+type HumanKind = "human" | "thrower" | "brute" | "chief";
+const LOOKS: Record<HumanKind, Look> = {
+  human: { size: 1, hasMask: true, axe: 1 },
+  thrower: {
+    size: 0.95,
+    dye: { fur: "#6e6248", clothes: "#c9c2a8" },
+    hasMask: false,
+  },
+  brute: {
+    size: 1.3,
+    dye: { fur: "#1d1916", clothes: "#8d7f78" },
+    hasMask: true,
+    axe: 1.35,
+  },
+  chief: {
+    size: 1.14,
+    dye: { fur: "#e4ddcf", clothes: "#b98a7c" },
+    hasMask: true,
+    antlers: 1.6,
+    axe: 1.2,
+  },
+};
+const lookOf = (kind: EnemyKind) => LOOKS[kind as HumanKind];
+const STONE_SIZE = 0.09;
+let stoneInHand: THREE.Mesh | undefined;
+function createStone() {
+  stoneInHand ??= new THREE.Mesh(
+    rockGeometry(STONE_SIZE, 1),
+    forestMaterial({ color: "#8f8d84", roughness: 0.95 }),
+  );
+  return stoneInHand.clone();
+}
 export class HumanActor implements EnemyActor {
-  private readonly rig = createHumanRig(WILD_OUTFIT);
+  private readonly rig;
   private readonly motion: HumanMotion;
   private sinceStrike = Infinity;
   private sinceStagger = Infinity;
   private speed = 0;
   private altitude: number;
+  private readonly stone: THREE.Object3D | null = null;
   constructor(
     enemy: Enemy,
     private readonly ground: GroundHeight,
   ) {
+    const { size, dye, hasMask, antlers, axe } = lookOf(enemy.kind);
+    this.rig = createHumanRig(WILD_OUTFIT, dye);
     this.altitude = enemy.altitude;
     const individual = Number(enemy.id.slice(1));
     this.motion = new HumanMotion(this.rig, individual * 1.7);
-    this.rig.joints.head.add(createSkullMask());
-    if (individual % 2) this.rig.joints.head.add(createAntlers());
-    mountAxe(this.rig.grip);
-    this.object.scale.setScalar(1 + (individual % 3) * 0.045);
+    const { head } = this.rig.joints;
+    if (hasMask) head.add(createSkullMask());
+    if (antlers ?? (hasMask && individual % 2)) {
+      const crown = createAntlers();
+      crown.scale.setScalar(antlers ?? 1);
+      // Larger antlers must still grow out of the top of the skull.
+      crown.position.y = (1 - (antlers ?? 1)) * 0.19;
+      head.add(crown);
+    }
+    if (axe) mountAxe(this.rig.grip).scale.setScalar(axe);
+    else this.rig.grip.add((this.stone = createStone()));
+    this.object.scale.setScalar(size * (1 + (individual % 3) * 0.045));
     this.object.position.set(enemy.position.x, 0, enemy.position.z);
     this.object.rotation.y = enemy.heading;
   }
@@ -54,6 +108,7 @@ export class HumanActor implements EnemyActor {
       (enemy.altitude - this.altitude) * (1 - Math.exp(-HEIGHT_SMOOTHING * dt));
     position.y = this.ground(position.x, position.z) + this.altitude;
     this.motion.update(this.poseFor(enemy), dt);
+    if (this.stone) this.stone.visible = enemy.phase !== "recover";
   }
   private followBody({ position: target, heading }: Enemy, dt: number) {
     const { position, rotation } = this.object;
@@ -71,7 +126,7 @@ export class HumanActor implements EnemyActor {
   }
   private poseFor(enemy: Enemy): HumanPose {
     const isAlive = enemy.hp > 0;
-    const { windupSeconds } = BEHAVIOR.human;
+    const { windupSeconds } = BEHAVIOR[enemy.kind];
     return {
       speed: isAlive ? this.speed : 0,
       crouch: enemy.mode === "raid" ? 0.55 : 0.18,

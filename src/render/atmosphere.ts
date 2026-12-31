@@ -11,6 +11,7 @@ import {
   positionWorld,
   uniform,
 } from "three/tsl";
+import { CONFIG } from "../config";
 import {
   DAY_SECONDS,
   DAY_VISIBILITY,
@@ -18,6 +19,7 @@ import {
   NIGHT_VISIBILITY,
 } from "../domain/constants";
 import type { Vec2 } from "../domain/types";
+import type { NightKind } from "../domain/weather";
 import type { FlameLights } from "./flame-lights";
 import { SHADOW_ONLY_LAYER, SUN_SHADOW_LAYER } from "./layers";
 import { daylight } from "./materials";
@@ -70,6 +72,47 @@ const STORM = {
   fill: 0.62,
   sight: 0.55,
 } as const;
+/** What a special night changes. Shares multiply the values of a usual night. */
+type NightLook = {
+  sky: THREE.Color;
+  zenith: THREE.Color;
+  light: THREE.Color;
+  lightShare: number;
+  fillShare: number;
+  sight: number;
+  /** Colour and strength of the moon in the sky. */
+  moon: THREE.Color;
+};
+const nightLook = (
+  [sky, zenith, light]: [string, string, string],
+  rest: Omit<NightLook, "sky" | "zenith" | "light">,
+): NightLook => ({
+  sky: new THREE.Color(sky),
+  zenith: new THREE.Color(zenith),
+  light: new THREE.Color(light),
+  ...rest,
+});
+const SPECIAL_NIGHTS: Record<Exclude<NightKind, "calm">, NightLook> = {
+  fog: nightLook(["#28313a", "#1c232b", "#9fb0c4"], {
+    lightShare: 0.45,
+    fillShare: 1.25,
+    sight: CONFIG.specialNights.fogSight,
+    moon: new THREE.Color(0.22, 0.24, 0.27),
+  }),
+  bloodMoon: nightLook(["#2c0e0d", "#150506", "#e0705a"], {
+    lightShare: 1.15,
+    fillShare: 1,
+    sight: 1,
+    moon: new THREE.Color(1.15, 0.24, 0.13),
+  }),
+  frost: nightLook(["#22384f", "#0c1828", "#cfe2ff"], {
+    lightShare: 1.45,
+    fillShare: 1.35,
+    sight: 1,
+    moon: new THREE.Color(1.05, 1.12, 1.2),
+  }),
+};
+const USUAL_MOON = new THREE.Color(1, 1, 1);
 const SUN_OFFSET = new THREE.Vector3(-38, 50, 25);
 const MOON_OFFSET = new THREE.Vector3(40, 44, -34);
 /** From the player to the moon, so that the moon in the sky matches its shadows. */
@@ -94,6 +137,9 @@ export class Atmosphere {
   darkness = 0;
   /** 0 in calm weather, 1 at the height of a storm. */
   storm = 0;
+  /** 0 in clear air, 1 when nothing far away can be seen. */
+  haze = 0;
+  readonly moon = USUAL_MOON.clone();
   private readonly fill = new THREE.HemisphereLight("#c3d0dc", "#443f2f");
   private readonly key = new THREE.DirectionalLight();
   constructor(
@@ -161,7 +207,11 @@ export class Atmosphere {
   setShadows(isEnabled: boolean) {
     this.key.castShadow = isEnabled;
   }
-  update(elapsed: number, player: Vec2, storm: number) {
+  update(
+    elapsed: number,
+    player: Vec2,
+    { storm, night }: { storm: number; night: NightKind },
+  ) {
     this.storm = storm;
     const hour = elapsed % DAY_SECONDS;
     const isNight = hour >= DAYLIGHT_SECONDS;
@@ -178,6 +228,8 @@ export class Atmosphere {
     this.darkness = isNight ? amount : 0;
     daylight.value = isNight ? 0.25 * (1 - amount) : lerp(0.25, 1, amount);
     this.blend(isNight ? NIGHT : DAY, amount);
+    this.changeNight(night);
+    this.haze = Math.max(storm, night === "fog" ? this.darkness : 0);
     this.overcast(storm);
     const offset = isNight ? MOON_OFFSET : SUN_OFFSET;
     this.key.position.set(player.x + offset.x, offset.y, player.z + offset.z);
@@ -199,6 +251,20 @@ export class Atmosphere {
     this.fill.intensity *= lerp(1, STORM.fill, storm);
     this.fog.far.value *= lerp(1, STORM.sight, storm * daylight.value);
     daylight.value *= lerp(1, 0.55, storm);
+  }
+  /** Special nights come and go with the darkness. */
+  private changeNight(night: NightKind) {
+    this.moon.copy(USUAL_MOON);
+    if (night === "calm") return;
+    const look = SPECIAL_NIGHTS[night];
+    const share = this.darkness;
+    this.moon.lerp(look.moon, share);
+    this.fog.color.value.lerp(look.sky, share);
+    this.zenith.lerp(look.zenith, share);
+    this.key.color.lerp(look.light, share);
+    this.key.intensity *= lerp(1, look.lightShare, share);
+    this.fill.intensity *= lerp(1, look.fillShare, share);
+    this.fog.far.value *= lerp(1, look.sight, share);
   }
   private blend(goal: Mood, amount: number) {
     const mix = (pick: (mood: Mood) => number) =>

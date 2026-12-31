@@ -59,7 +59,12 @@ const noise = /*@__PURE__*/ Fn(([p]: [Vec2Node]) => {
 });
 /** Adds the moon with dark seas and a soft halo to the colour of the sky behind it. */
 const withMoon = /*@__PURE__*/ Fn(
-  ([sky, direction, strength]: [Node<"vec3">, Node<"vec3">, Node<"float">]) => {
+  ([sky, direction, strength, tint]: [
+    Node<"vec3">,
+    Node<"vec3">,
+    Node<"float">,
+    Node<"vec3">,
+  ]) => {
     const radii = direction
       .sub(uniform(MOON_DIRECTION))
       .length()
@@ -73,7 +78,7 @@ const withMoon = /*@__PURE__*/ Fn(
       .mul(0.7)
       .add(noise(face.mul(4.5).add(2.1)).mul(0.3))
       .smoothstep(float(0.42), float(0.7));
-    const surface = MOON_COLOR.mul(seas.mul(0.32).oneMinus());
+    const surface = MOON_COLOR.mul(tint).mul(seas.mul(0.32).oneMinus());
     const disc = radii
       .smoothstep(float(1 - MOON_EDGE), float(1 + MOON_EDGE))
       .oneMinus();
@@ -82,7 +87,7 @@ const withMoon = /*@__PURE__*/ Fn(
       .exp()
       .mul(0.45)
       .add(radii.mul(-0.12).exp().mul(0.1));
-    const glowing = sky.add(HALO_COLOR.mul(halo).mul(strength));
+    const glowing = sky.add(HALO_COLOR.mul(tint).mul(halo).mul(strength));
     return mix(glowing, surface, disc.mul(strength));
   },
 );
@@ -90,6 +95,7 @@ export class SkyView {
   private readonly horizon = uniform(new THREE.Color("#b5cad8"));
   private readonly zenith = uniform(new THREE.Color("#7198be"));
   private readonly moonlight = uniform(0);
+  private readonly moonTint = uniform(new THREE.Vector3(1, 1, 1));
   private readonly storm = uniform(0);
   private readonly mesh: THREE.Mesh;
   constructor(scene: THREE.Scene) {
@@ -128,17 +134,20 @@ export class SkyView {
         this.storm,
       );
       const clouded = mix(gradient, cloudColor, cover);
-      return beforeToneMapping(withMoon(clouded, direction, this.moonlight));
+      return beforeToneMapping(
+        withMoon(clouded, direction, this.moonlight, this.moonTint),
+      );
     })();
   }
   update(
     position: THREE.Vector3,
-    { sky, zenith, darkness, storm }: Atmosphere,
+    { sky, zenith, darkness, storm, moon }: Atmosphere,
   ) {
     this.mesh.position.copy(position);
     this.horizon.value.copy(sky);
     this.zenith.value.copy(zenith);
     this.moonlight.value = darkness * (1 - 0.9 * storm);
+    this.moonTint.value.set(moon.r, moon.g, moon.b);
     this.storm.value = storm;
   }
 }

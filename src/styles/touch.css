@@ -167,6 +167,9 @@ html:not(.touch) .touch-only,
   --column: 1;
   --row: 2;
 }
+.touch-button[data-command="throwJavelin"] {
+  --column: 1;
+}
 .touch-button[data-command="drop"] {
   --column: 2;
   --row: 1;
@@ -281,6 +284,12 @@ html:not(.touch) .touch-only,
   font-size: 10px;
   letter-spacing: 0;
 }
+/* Leaves room for the button beside the tools on the smallest phones. */
+@media (max-width: 660px) {
+  .touch .slot {
+    width: 44px;
+  }
+}
 /* The bag is a tool on a phone: it opens when the player takes it into the hand. */
 .touch #hud:not(:has([data-slot="3"].selected)) #bag {
   display: none;
@@ -363,7 +372,7 @@ html:not(.touch) .touch-only,
   z-index: 1;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 5px;
+  gap: 4px;
   width: min(430px, calc(100% - var(--left) - var(--right) - 190px));
   padding: 8px;
 }
@@ -374,7 +383,7 @@ html:not(.touch) .touch-only,
 }
 .touch .recipe {
   gap: 7px;
-  min-height: 50px;
+  min-height: 44px;
   margin: 0;
   padding: 4px 7px;
 }

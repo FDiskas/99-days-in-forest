@@ -1,6 +1,6 @@
 # 99 dienos miške
 
-Naršyklinis 3D išgyvenimo žaidimas. Atsitiktinis baigtinis miškas, 5 minučių paros (3 min. dienos, 2 min. nakties), dinamiška laužo teritorija, audros ir šaltis, ištekliai, tobulinami įrankiai, gamybos stalas, tvoros, vartai ir bokštai, sėklos, plėšrūnai ir naktiniai laukinių žmonių užpuolimai. Po 99 dienų galima tęsti. Vienas išsaugojimas, mirtis jį panaikina, o rekordas išlieka. Galima žaisti vienam arba su draugais (iki 4 žaidėjų). Meniu pasirenkamas veikėjas: vyras arba moteris.
+Naršyklinis 3D išgyvenimo žaidimas. Atsitiktinis baigtinis miškas, 5 minučių paros (3 min. dienos, 2 min. nakties), dinamiška laužo teritorija, audros ir šaltis, ištekliai, tobulinami įrankiai, gamybos stalas, tvoros, vartai ir bokštai, sėklos, plėšrūnai ir naktiniai laukinių žmonių užpuolimai. Tikslas – surinkti radijo dalis, išsikviesti pagalbą ir atlaikyti paskutinę apgultį; po jos galima žaisti toliau. Vienas išsaugojimas, mirtis jį panaikina, o rekordas išlieka. Galima žaisti vienam arba su draugais (iki 4 žaidėjų). Meniu pasirenkamas veikėjas: vyras arba moteris.
 
 ## Paleidimas Windows
 
@@ -22,6 +22,8 @@ Atidarykite http://127.0.0.1:5180. Nereikia serverio paskyros ar API rakto. Po p
 - 1, 2, 3 – kirvis, ietis, maišas. R – pasirinkti kitą kuro vienetą. Pelės ratukas keičia įrankį arba maišo pasirinkimą: vienas piršto judesys – vienas žingsnis. Greitai sukant vaizdą ratukas neveikia, kad ginklas nepasikeistų netyčia.
 - 4 – statyba: vietoj maišo matai visus pagamintus statinius ir jų kiekį. Pelės mygtukas pastato pasirinktą, R arba ratukas parenka kitą. Žalias vaizdas – vieta tinka, raudonas – netinka. X – išardyti statinį ir atgauti jį visą. G padeda vieną pasirinktą statinį ant žemės kaip medinę dėžę; ją su E gali paimti bet kuris žaidėjas.
 - Prie bokšto kopėčių W – lipti aukštyn, S – žemyn.
+- T arba dešinys pelės mygtukas – mesti metamąją ietį. Nepataikiusią ietį galima pasiimti.
+- V – pamojuoti, B – parodyti pirštu, Enter – rašyti draugams.
 - C – kamera; P / Esc – pauzė.
 - Medžiai yra trijų lygių: paprastas (45 HP, 3 malkos), didelis (90 HP, 4 malkos) ir milžiniškas (135 HP, 5 malkos, auga ne arčiau kaip 150 m nuo laužo). Reikia ne žemesnio lygio kirvio nei medis. Kiekvienas medis dar duoda sėklą, o pasodintas visada užauga paprastas.
 - Užgesusį laužą užkuria bet kuris kuras: malka, anglis, degalai ar sėkla. R parenka kurą, Q jį sunaudoja.
@@ -34,6 +36,7 @@ Atidarykite http://127.0.0.1:5180. Nereikia serverio paskyros ar API rakto. Po p
 - Dešinė pusė – brauk, kad dairytumeisi.
 - Didysis mygtukas – kirsti, durti arba statyti. Laikant smūgiai kartojasi, o braukiant kartu sukasi vaizdas.
 - „Šokti“ ir „Tupėti“ matomi visada. „Paimti“ (arba „Atidaryti“, „Įmesti“, „Gaminti“, „Padėti“), „Į laužą“, „Sodinti“ ir „Ardyti“ atsiranda tik tada, kai veiksmas galimas. „Išmesti“ matomas rankoje laikant maišą arba statinį.
+- „Mesti“ matomas, kai turi metamųjų iečių. Žaidžiant su draugais viršuje yra mygtukai pamojuoti, parodyti pirštu ir rašyti.
 - Maišas atsidaro palietus trečią langelį: ten pasirenkamas kuras. Pasirinktą kurą rodo ir mygtukas „Į laužą“.
 - Kamera, grafikos kokybė ir garsas yra pauzės meniu.
 
@@ -45,7 +48,7 @@ Išbandyti telefone tame pačiame Wi-Fi tinkle: `bun run dev:phone`, tada telefo
 
 - Šalia laužo stovi permatomas gamybos stalo brėžinys. Įmesk į jį 15 malkų (E) ir atsiras stalas su lentpjūve.
 - Lentpjūvė iš 1 malkos padaro 2 lentas. Lentos kaupiasi prie stalo ir yra bendros visiems žaidėjams.
-- Prie stalo spausk E, tada 1, 2, 3 arba 4:
+- Prie stalo spausk E, tada skaičių nuo 1 iki 8:
 
 | Daiktas | Kaina | Ką daro |
 |---|---|---|
@@ -53,9 +56,25 @@ Išbandyti telefone tame pačiame Wi-Fi tinkle: `bun run dev:phone`, tada telefo
 | Fakelas | 2 lentos ir 1 anglis | Šviečia visada, bet priešų nestabdo. |
 | Bokštas (4 m) | 24 lentos | Žvėrys viršuje nepasiekia. Laukiniai žmonės užlipa kopėčiomis ir puola viršuje. |
 | Vartai (3 m) | 16 lentų | Atsidaro, kai žaidėjas prieina arčiau kaip 2,6 m, ir patys užsidaro. Priešai jų neatidaro, bet pro atidarytus prabėga. |
+| Spąstai | 4 lentos ir 2 kaulai | Sužeidžia užlipusį priešą (34). Susidėvi po 5 kartų. |
+| Pavojaus varpas | 8 lentos ir 1 radijo detalė | Suskamba ir parodo kryptį, kai medžiojantis priešas priartėja iki 30 m. |
+| Šiltas kailis | 4 kailiai | Naktį šaltis atima perpus mažiau sveikatos. |
+| Metamosios ietys (3 vnt.) | 2 lentos ir 1 kaulas | Pasiekia priešą iš toli (30 žalos). Pataikiusi ietis sulūžta. |
 
 - Vartai jungiasi su tvoromis. Norėdamas juos įstatyti į baigtą aptvarą, išardyk vieną tvorą (X) ir toje vietoje statyk vartus: jie patys tiksliai įsistato į tarpą.
 - Tvora, vartai ir bokštas statomi ne arčiau kaip 6,2 m nuo laužo, fakelas – 2,2 m.
+
+### Vietos miške ir grobis
+
+- Kiekviename miške yra 7 ypatingos vietos, tarp jų namelis, ola, lėktuvas, stiebas ir laukinių žmonių stovykla. Dieną jas iš toli rodo dūmų stulpas, naktį – jo švytėjimas. Kai vieta apiplėšta, dūmai dingsta.
+- Kiekvienoje vietoje yra skrynia su radijo detale ir antra skrynia su kitu radiniu.
+- Vilkai ir meškos palieka kailių, žmonės – kaulų, galiūnai ir vadas – dar ir radijo detalę. Grobis užima vietą maiše ir po paros dingsta.
+
+### Radijas ir paskutinė apgultis
+
+- Prie laužo stovi sugedęs radijas. Įdėk į jį 4 detales (E).
+- Nuo 30 dienos sutaisytu radiju galima kviesti pagalbą. Kitą naktį prasideda apgultis: trys priešų bangos. Niekam nekvietus ji ateina 99 naktį.
+- Ryte po apgulties atvyksta pagalba. Tada gali baigti arba žaisti toliau be pabaigos.
 
 ### Laužas, šaltis ir audros
 
@@ -84,6 +103,8 @@ Priešų sveikata ir žala, ginklų galia, paros trukmė, žaidėjo sveikata, ku
 - Pirma ietis visada guli skrynioje 34–44 m nuo laužo. Kryptį parodo žinutė žaidimo pradžioje.
 - Naktį vilkų gaujos medžioja kas 38–62 s, dieną rečiau. Plėšrūnai atsiranda ne arčiau kaip 150 m nuo bet kurio žaidėjo ir ateina pėdsakais. Gyvūnai nedrįsta įeiti į laužo šviesą, bet laukiniai žmonės ugnies nebijo.
 - Nuo 3 dienos naktimis ateina pavieniai laukiniai žmonės, kas 5 dieną – būrys: pradžioje 2, vėliau iki 6.
+- Nuo 10 dienos ateina metikai: jie mėto akmenis ir per tvorą. Nuo 25 dienos – galiūnai, nuo 50 – vadas, šalia kurio kiti puola dažniau.
+- Maždaug viena naktis iš 7 yra ypatinga: kraujo mėnulis (daugiau vilkų, dvigubai kailių), migla arba speigas (dvigubai šalčiau). Apie ją pranešama dieną prieš.
 - Kuro laikas: sėkla 20 s, malka 1 min., anglis 2 min., degalai 5 min. Laužas telpa ne daugiau kaip 3 paroms.
 - Senas 2 arba 10 minučių parų išsaugojimas perskaičiuojamas: dienos numeris, paros metas ir įranga išlieka.
 

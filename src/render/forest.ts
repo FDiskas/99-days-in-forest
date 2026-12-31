@@ -6,6 +6,7 @@ import { DRAW_ORDER } from "./layers";
 import { leafColor } from "./leaf-color";
 import { PlantedTrees } from "./planted-trees";
 import type { Fineness } from "./detail";
+import { FallingTrees, type TreeBody } from "./falling-trees";
 import { NOWHERE, Scatter, type Range, type Spot } from "./scatter";
 import { TreeModel, type TreeDetail, type TreeGeometry } from "./tree-geometry";
 import { INDIVIDUALS } from "./tree-species";
@@ -70,6 +71,9 @@ export class ForestView {
   private readonly stands: Scatter<TreeSpot>[] = [];
   private readonly materials: TreeMaterials;
   private readonly planted: PlantedTrees;
+  private readonly falling: FallingTrees;
+  /** The shape and place of every wild tree. */
+  private readonly bodies = new Map<string, TreeBody>();
   constructor(
     private readonly scene: THREE.Scene,
     private readonly sim: Simulation,
@@ -77,6 +81,7 @@ export class ForestView {
     const { seed, plants } = sim.state;
     this.materials = treeMaterials(seed);
     this.planted = new PlantedTrees(scene, sim, this.materials);
+    this.falling = new FallingTrees(scene, seed, this.materials);
     const plantIds = new Set(plants.map((plant) => plant.id));
     const wild = sim.world.trees.filter((tree) => !plantIds.has(tree.id));
     const random = rng(seed + 5);
@@ -87,8 +92,12 @@ export class ForestView {
       );
       const tiles = byTile(wild.filter((tree) => tree.kind === kind));
       tiles.forEach((trees, i) => {
-        const { spots, crown } = groves[i % groves.length]!;
-        for (const tree of trees) spots.push(this.spot(tree, crown, random));
+        const { spots, crown, shapes } = groves[i % groves.length]!;
+        for (const tree of trees) {
+          const spot = this.spot(tree, crown, random);
+          spots.push(spot);
+          this.bodies.set(tree.id, { ...spot, shape: shapes.near });
+        }
       });
       for (const grove of groves) this.stands.push(this.stand(grove, kind));
     }
@@ -146,6 +155,20 @@ export class ForestView {
       bounds: crown.clone().applyMatrix4(matrix),
       color: leafColor(random),
     };
+  }
+  /** Lets a tree fall that has just got its last blow. */
+  fell(treeId: string, heading: number) {
+    const plant = this.sim.state.plants.find(({ id }) => id === treeId);
+    const tree = this.sim.world.trees.find(({ id }) => id === treeId);
+    const body =
+      plant && tree
+        ? { tree, ...this.planted.bodyOf(plant) }
+        : this.bodies.get(treeId);
+    if (body) this.falling.fell(body, heading);
+  }
+  /** Moves the falling trees. Returns those that hit the ground now. */
+  fall(dt: number) {
+    return this.falling.update(dt);
   }
   /** Moves the leaves. Runs in every frame, unlike sync. */
   blow(dt: number, storm: number) {

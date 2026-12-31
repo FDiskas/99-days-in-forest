@@ -9,7 +9,9 @@ import {
 } from "three/tsl";
 import { heightAt, rng, polar } from "../domain/math";
 import { WORLD_RADIUS } from "../domain/constants";
+import { isInClearing } from "../domain/landmarks";
 import type { Simulation } from "../domain/simulation";
+import type { Landmark } from "../domain/types";
 import { pbr, texture } from "./assets";
 import { DRAW_ORDER } from "./layers";
 import { forestMaterial } from "./materials";
@@ -63,11 +65,16 @@ function groundMaterial() {
   material.normalNode = normalMap(layered("normal"), vec2(0.85));
   return material;
 }
-function createRocks(scene: THREE.Scene, seed: number) {
+/** Rocks may lie at the edge of a landmark, but not inside of it. */
+const ROCK_MARGIN = -1.5;
+function createRocks(
+  scene: THREE.Scene,
+  { seed, landmarks }: { seed: number; landmarks: Landmark[] },
+) {
   const random = rng(seed + 357);
   const geometry = rockGeometry(1, 2);
   geometry.computeBoundingSphere();
-  const spots = Array.from({ length: ROCK_COUNT }, (): Spot => {
+  const spots = Array.from({ length: ROCK_COUNT }, (): Spot | null => {
     const p = polar(
       16 + Math.sqrt(random()) * (WORLD_RADIUS - 20),
       random() * Math.PI * 2,
@@ -79,8 +86,8 @@ function createRocks(scene: THREE.Scene, seed: number) {
     dummy.updateMatrix();
     const matrix = dummy.matrix.clone();
     const bounds = geometry.boundingSphere!.clone().applyMatrix4(matrix);
-    return { matrix, bounds };
-  });
+    return isInClearing(landmarks, p, ROCK_MARGIN) ? null : { matrix, bounds };
+  }).filter((spot) => spot !== null);
   const material = forestMaterial({
     ...pbr("stone"),
     color: "#a7aaa0",
@@ -161,5 +168,6 @@ export function createTerrain(scene: THREE.Scene, sim: Simulation) {
     spots.setMatrixAt(i, dummy.matrix);
   });
   scene.add(spots);
-  return { rocks: createRocks(scene, seed) };
+  const { landmarks } = sim.world;
+  return { rocks: createRocks(scene, { seed, landmarks }) };
 }

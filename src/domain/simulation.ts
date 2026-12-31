@@ -2,10 +2,10 @@ import {
   ATTACK_COOLDOWN,
   AXE_REACH,
   CROUCH_SPEED,
-  COLD_DAMAGE_PER_SECOND,
   FIRE_HEALING_PER_SECOND,
   MAX_FUEL,
   MAX_HP,
+  MAX_JAVELINS,
   MAX_STAMINA,
   LOGS_PER_TREE,
   PLANT_DISTANCE,
@@ -21,6 +21,7 @@ import {
   WORLD_RADIUS,
   RESOURCE_NAMES,
   TOOL_NAMES,
+  LANDMARK_NAMES,
 } from "./constants";
 import {
   angleDelta,
@@ -28,6 +29,7 @@ import {
   bound,
   clamp,
   distance,
+  headingLabel,
   polar,
   radius,
   towards,
@@ -43,6 +45,7 @@ import {
   createState,
   dayFrom,
   fireRadius,
+  fuelIndex,
   growthOf,
   isNight,
   lootName,
@@ -53,15 +56,35 @@ import {
   activePlayers,
   isExposed,
   isUp,
+  playerById,
   shareTools,
   standingPlayers,
 } from "./players";
 import { offerHelp, updateRecovery } from "./recovery";
 import { Barriers } from "./barriers";
 import { descend, isOnTop, isSameLevel, towerUnder } from "./climbing";
-import { GRINDER, isTableBuilt, nearestPointOf, TABLE } from "./structures";
+import {
+  GRINDER,
+  isTableBuilt,
+  nearestPointOf,
+  RADIO,
+  TABLE,
+} from "./structures";
+import { Devices } from "./devices";
+import { NIGHTFALL_NEWS } from "./forecast";
+import { DISCOVERY_DISTANCE, LANDMARK_COUNT, obstaclesOf } from "./landmarks";
+import { dropLoot, removeOldLoot } from "./loot";
+import { javelinOf, updateMissiles } from "./missiles";
+import { Story } from "./story";
 import { isFenceBetween, openGates } from "./gates";
-import { fuelBurnRate, isCold, isFreezing, isStormy } from "./weather";
+import {
+  coldDamage,
+  fuelBurnRate,
+  isCold,
+  isFreezing,
+  isStormy,
+  nightKind,
+} from "./weather";
 import { hasRoomForSeed } from "./placement";
 import { Workshop } from "./workshop";
 import { Grid, generateWorld } from "./world";
@@ -76,13 +99,16 @@ import {
   smells,
   updateEnemy,
 } from "./enemies";
-import { removeGoneEnemies, updateSpawns } from "./spawns";
+import { placeGuards, removeGoneEnemies, updateSpawns } from "./spawns";
 import type {
   Cue,
   Enemy,
   GameEvent,
   GeneratedWorld,
+  Gesture,
   Loot,
+  Missile,
+  Obstacle,
   Plant,
   Player,
   Resource,
@@ -98,6 +124,12 @@ const FIRE_REACH = 5.2;
 const USUAL_TOUCH = 1.6;
 const TABLE_REACH = 3.2;
 const GRINDER_REACH = 2.8;
+const RADIO_REACH = 2.8;
+/** A longer step was not walked: the rules have moved the player. */
+const LONGEST_STEP = 3;
+const GESTURE_PAUSE_SECONDS = 1;
+export const MAX_CHAT_LENGTH = 90;
+const CHAT_PAUSE_SECONDS = 0.7;
 const STRUCTURE_REACH = 2.6;
 /** Things next to a structure are more important than the structure. */
 const STRUCTURE_HANDICAP = 1.5;
@@ -124,13 +156,23 @@ export const strikingDistance = (enemy: Enemy, slot: State["player"]["slot"]) =>
     slot === 2 ? SPEAR_REACH : AXE_REACH,
     BEHAVIOR[enemy.kind].standoff + BODY_DEPTH,
   );
+const markOf = (target: Target | null) => {
+  if (target?.kind === "tree") return target.tree.position;
+  return target?.kind === "enemy" ? target.enemy.position : null;
+};
 export class Simulation {
   readonly state: State;
   readonly world: GeneratedWorld;
   readonly trees: Grid<Tree>;
   readonly events: GameEvent[] = [];
   readonly workshop: Workshop;
+  readonly story: Story;
+  /** The walls and stones of landmarks. */
+  readonly obstacles: Grid<Obstacle>;
   private readonly barriers = new Barriers();
+  private readonly devices: Devices;
+  /** When each player made the last gesture or said something. */
+  private readonly lastSignals = new Map<string, number>();
   private cues: Cue[] = [];
   private nextEventId = 1;
   private grown = new Set<string>();
@@ -139,12 +181,28 @@ export class Simulation {
     this.state = saved || createState(seed);
     this.world = generateWorld(this.state.seed);
     this.trees = new Grid(this.world.trees);
-    this.workshop = new Workshop(this, {
-      tell: (player, message, tone) => this.tell(player, message, tone),
-      emit: (message, tone) => this.emit(message, tone),
-      cue: (cue) => this.cues.push(cue),
+    this.obstacles = new Grid(this.world.landmarks.flatMap(obstaclesOf));
+    const voice = {
+      tell: (player: Player, message: string, tone?: GameEvent["tone"]) =>
+        this.tell(player, message, tone),
+      emit: (message: string, tone?: GameEvent["tone"]) =>
+        this.emit(message, tone),
+      cue: (cue: Cue) => {
+        this.cues.push(cue);
+      },
+    };
+    this.workshop = new Workshop(this, voice);
+    this.story = new Story(this.state, voice);
+    this.devices = new Devices({
+      hurt: (enemy, damage) => this.harmEnemy(enemy, damage),
+      warn: (message) => this.emit(message, "danger"),
+      sound: (work, position) =>
+        this.cues.push({ kind: "work", work, position }),
     });
     if (!saved) initialEnemies(this.state);
+    if (!saved || saved.needsGuards)
+      placeGuards(this.state, this.world.landmarks);
+    delete this.state.needsGuards;
     this.growPlants();
   }
   get day() {
@@ -195,7 +253,41 @@ export class Simulation {
   ) {
     this.announce({ message, tone, playerId });
   }
-  private announce(event: Pick<GameEvent, "message" | "tone" | "playerId">) {
+  /** Says something to the whole team. Braces would look like names of commands. */
+  say(text: string, player = this.state.player) {
+    const message = text
+      .replace(/[{}]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, MAX_CHAT_LENGTH);
+    if (!message || !this.maySignal("chat", player)) return false;
+    this.announce({ message, tone: "chat", speakerId: player.id });
+    return true;
+  }
+  /** Shows something to the team with the hands. */
+  gesture(gesture: Gesture, player = this.state.player) {
+    if (!isUp(player) || !this.maySignal("gesture", player)) return false;
+    const { id: playerId, name, yaw } = player;
+    this.cues.push({ kind: "gesture", playerId, gesture });
+    const message =
+      gesture === "wave"
+        ? `${name} moja ranka.`
+        : `${name} rodo kryptį: ${headingLabel(yaw)}.`;
+    for (const friend of activePlayers(this.state))
+      if (friend !== player) this.tell(friend, message);
+    return true;
+  }
+  private maySignal(kind: "chat" | "gesture", { id }: Player) {
+    const now = this.state.elapsed;
+    const pause = kind === "chat" ? CHAT_PAUSE_SECONDS : GESTURE_PAUSE_SECONDS;
+    const last = this.lastSignals.get(kind + id);
+    if (last !== undefined && now - last < pause) return false;
+    this.lastSignals.set(kind + id, now);
+    return true;
+  }
+  private announce(
+    event: Pick<GameEvent, "message" | "tone" | "playerId" | "speakerId">,
+  ) {
     const at = this.state.elapsed;
     const last = this.events
       .filter((e) => e.playerId === event.playerId)
@@ -240,6 +332,8 @@ export class Simulation {
     const before = { seed: s.seed, elapsed: s.elapsed, fuel: s.fuel };
     this.passTime(dt);
     this.tellWeather(before);
+    this.story.update();
+    removeOldLoot(s);
     for (const player of activePlayers(s)) this.updatePlayer(player, dt);
     this.growPlants();
     this.updateEnemies(dt);
@@ -264,6 +358,8 @@ export class Simulation {
       if (isStormy(state))
         this.emit("Kyla audra! Laužas silpsta greičiau.", "danger");
       else this.emit("Audra nurimo.", "success");
+    const news = NIGHTFALL_NEWS[nightKind(state)];
+    if (news && nightKind(before) === "calm") this.emit(news, "danger");
     if (isCold(state) && !isCold(before))
       this.emit(
         state.fuel > 0
@@ -292,13 +388,32 @@ export class Simulation {
   private updatePlayer(player: Player, dt: number) {
     player.attackCooldown = Math.max(0, player.attackCooldown - dt);
     if (!isUp(player) || player.hp <= 0) return;
+    this.discover(player);
     if (!isExposed(player, this.state))
       player.hp = Math.min(MAX_HP, player.hp + dt * FIRE_HEALING_PER_SECOND);
-    else if (isFreezing(player, this.state))
-      player.hp = Math.max(0, player.hp - dt * COLD_DAMAGE_PER_SECOND);
+    else if (isFreezing(player, this.state)) {
+      const damage = dt * coldDamage(player, this.state);
+      player.hp = Math.max(0, player.hp - damage);
+      if (!player.hp) player.harm = "cold";
+    }
+  }
+  private discover({ position }: Player) {
+    const { foundLandmarks } = this.state;
+    const place = this.world.landmarks.find(
+      (landmark) =>
+        !foundLandmarks.includes(landmark.id) &&
+        distance(landmark.position, position) < DISCOVERY_DISTANCE,
+    );
+    if (!place) return;
+    foundLandmarks.push(place.id);
+    const progress = `${foundLandmarks.length}/${LANDMARK_COUNT}`;
+    this.emit(
+      `Rasta vieta: ${LANDMARK_NAMES[place.kind]} (${progress})`,
+      "success",
+    );
   }
   private updateEnemies(dt: number) {
-    const { state, trees, cues, barriers } = this;
+    const { state, trees, obstacles, cues, barriers } = this;
     this.swingGates();
     barriers.sync(state, this.openGateIds);
     updateSpawns({
@@ -309,15 +424,44 @@ export class Simulation {
     const living = state.enemies.filter((enemy) => enemy.hp > 0);
     const before = living.map(({ position }) => position);
     for (const enemy of living)
-      updateEnemy(enemy, { state, trees, barriers, cues, dt });
+      updateEnemy(enemy, { state, trees, obstacles, barriers, cues, dt });
     separate(living);
     for (const player of standingPlayers(state)) keepStandoff(living, player);
     living.forEach((enemy, i) =>
       settle(enemy, before[i]!, { state, barriers }),
     );
+    updateMissiles({
+      state,
+      trees,
+      obstacles,
+      dt,
+      hitEnemy: (missile, enemy) => this.hitWithJavelin(missile, enemy),
+      hitPlayer: (missile, player) => this.hitWithStone(missile, player),
+    });
+    this.devices.update(state);
     for (const enemy of state.enemies)
       if (enemy.hp <= 0) this.updateCorpse(enemy, dt);
     removeGoneEnemies(state);
+  }
+  private hitWithJavelin({ damage, throwerId }: Missile, enemy: Enemy) {
+    const player = playerById(this.state, throwerId);
+    if (player) this.hitEnemy(enemy, damage, player);
+    else this.harmEnemy(enemy, damage);
+  }
+  private hitWithStone(missile: Missile, player: Player) {
+    const { damage, throwerId: enemyId, position } = missile;
+    player.hp = Math.max(0, player.hp - damage);
+    player.harm = "thrower";
+    this.cues.push({
+      kind: "playerHurt",
+      enemyId,
+      enemyKind: "thrower",
+      position:
+        this.state.enemies.find(({ id }) => id === enemyId)?.position ??
+        position,
+      damage,
+      playerId: player.id,
+    });
   }
   private swingGates() {
     const open = openGates(this.state);
@@ -339,7 +483,10 @@ export class Simulation {
     { x, z, altitude = 0 }: Vec2 & { altitude?: number },
     player = this.state.player,
   ) {
-    player.position = bound({ x, z }, WORLD_RADIUS - 2);
+    const place = bound({ x, z }, WORLD_RADIUS - 2);
+    const step = distance(player.position, place);
+    if (step < LONGEST_STEP) player.deeds.metres += step;
+    player.position = place;
     player.altitude = altitude;
   }
   private growPlants() {
@@ -467,8 +614,15 @@ export class Simulation {
       reach: FIRE_REACH,
       angle: 1.6,
     };
+    const radio: Candidate = {
+      target: { kind: "radio" },
+      position: RADIO.position,
+      reach: RADIO_REACH,
+      angle: 1,
+    };
     return [
       table,
+      radio,
       ...(isTableBuilt(this.state) ? [grinder] : []),
       ...(radius(p) < FIRE_REACH ? [fire] : []),
     ];
@@ -505,6 +659,9 @@ export class Simulation {
       case "grinder":
         this.workshop.saw(player);
         break;
+      case "radio":
+        this.story.useRadio(player);
+        break;
       case "crate":
         this.workshop.pickUp(target.crate, player);
         break;
@@ -521,14 +678,26 @@ export class Simulation {
   private pickup(resource: Resource, player: Player) {
     const { state } = this;
     if (state.collected.includes(resource.id)) return;
-    if (!canPickup(player)) {
-      this.tell(player, BAG_IS_FULL, "danger");
+    const problem = this.stow(resource.kind, player);
+    if (problem) {
+      this.tell(player, problem, "danger");
       return;
     }
-    player.inventory.push(resource.kind);
     state.collected.push(resource.id);
     state.drops = state.drops.filter((r) => r.id !== resource.id);
     this.tell(player, "Paimta: " + RESOURCE_NAMES[resource.kind], "success");
+  }
+  /** Puts a thing into the bag or to the spears. Returns what is wrong. */
+  private stow(kind: Resource["kind"], player: Player) {
+    if (kind === "javelin") {
+      if (player.javelins >= MAX_JAVELINS)
+        return `Daugiau kaip ${MAX_JAVELINS} iečių nepaneši.`;
+      player.javelins++;
+      return null;
+    }
+    if (!canPickup(player)) return BAG_IS_FULL;
+    player.inventory.push(kind);
+    return null;
   }
   dropSelected(player = this.state.player) {
     if (!isUp(player)) return false;
@@ -546,10 +715,10 @@ export class Simulation {
     return true;
   }
   /** Why the fire takes no fuel from this player now. */
-  feedingProblem({ position, inventory }: Player): Problem | null {
-    if (radius(position) > FIRE_REACH)
+  feedingProblem(player: Player): Problem | null {
+    if (radius(player.position) > FIRE_REACH)
       return { message: "Priartėk prie laužo.", tone: "info" };
-    if (!inventory.length)
+    if (fuelIndex(player) < 0)
       return {
         message: "Maiše nėra kuro. Surink malkų, anglies, degalų arba sėklų.",
         tone: "danger",
@@ -567,8 +736,7 @@ export class Simulation {
       return false;
     }
     const wasOff = !s.fuel;
-    const index = clamp(player.selected, 0, player.inventory.length - 1);
-    const kind = addFuel(s, index, player);
+    const kind = addFuel(s, fuelIndex(player), player);
     if (!kind) return false;
     if (wasOff) this.emit("Laužas užkurtas!", "success");
     else this.tell(player, "Pridėta: " + RESOURCE_NAMES[kind], "success");
@@ -671,8 +839,28 @@ export class Simulation {
     player.attackCooldown = ATTACK_COOLDOWN;
     const result = this.strike(target, player);
     const { id: playerId, position } = player;
-    this.cues.push({ kind: "swing", playerId, position, result });
+    const mark = result !== "air" && markOf(target);
+    this.cues.push({
+      kind: "swing",
+      playerId,
+      position,
+      result,
+      ...(mark && { mark }),
+    });
     return result !== "air";
+  }
+  throwJavelin(player = this.state.player) {
+    if (!isUp(player) || player.attackCooldown > 0) return false;
+    if (!player.javelins) {
+      this.tell(player, "Metamųjų iečių neturi. Pasigamink jų prie stalo.");
+      return false;
+    }
+    player.javelins--;
+    player.attackCooldown = ATTACK_COOLDOWN;
+    this.state.missiles.push(javelinOf(player, this.state));
+    const { id: playerId, position } = player;
+    this.cues.push({ kind: "throw", playerId, position });
+    return true;
   }
   private strike(target: Target | null, player: Player): SwingResult {
     if (target?.kind === "tree" && player.slot === 1)
@@ -698,6 +886,13 @@ export class Simulation {
     const hp = Math.max(0, (treeHp[tree.id] ?? tree.hp) - damage);
     treeHp[tree.id] = hp;
     if (!hp) {
+      player.deeds.trees++;
+      this.cues.push({
+        kind: "fell",
+        treeId: tree.id,
+        position: tree.position,
+        heading: angleTo(player.position, tree.position),
+      });
       this.scatterWood(tree);
       this.tell(
         player,
@@ -721,10 +916,18 @@ export class Simulation {
     }
   }
   hitEnemy(enemy: Enemy, damage: number, player = this.state.player) {
+    if (enemy.hp <= 0) return;
+    this.harmEnemy(enemy, damage);
+    if (enemy.hp > 0) return;
+    player.deeds.kills++;
+    this.tell(player, "Priešas nugalėtas.", "success");
+  }
+  /** Players and traps hurt enemies in the same way. */
+  private harmEnemy(enemy: Enemy, damage: number) {
     enemy.hp = Math.max(0, enemy.hp - damage);
     if (!enemy.hp) {
       this.cues.push(cueFor("death", enemy));
-      this.tell(player, "Priešas nugalėtas.", "success");
+      dropLoot(enemy, this.state);
     } else
       this.cues.push(
         cueFor(interruptAttack(enemy) ? "stagger" : "wound", enemy),

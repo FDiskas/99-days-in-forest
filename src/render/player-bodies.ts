@@ -6,10 +6,13 @@ import type { Player, State, SwingResult, Vec2 } from "../domain/types";
 import { AdventurerMotion } from "./actors/adventurer-motion";
 import { createAdventurerRig, type Outfit } from "./actors/adventurer-rig";
 import type { GroundHeight } from "./actors/animal-actor";
+import { NO_SIGN, type Sign, type SignMoment } from "./actors/left-arm-signs";
 import type { Blow } from "./actors/tool-holds";
+import { FurCollar } from "./fur-collar";
 import { SHADOW_ONLY_LAYER } from "./layers";
 import { NameTag } from "./name-tag";
 import { SmoothFollow } from "./smooth-follow";
+import { SpeechBubble } from "./speech-bubble";
 import { ToolSet } from "./tool-set";
 const COLLAPSE_SECONDS = 0.6;
 const TURN_SMOOTHING = 12;
@@ -37,7 +40,9 @@ class Survivor {
   private readonly rig;
   private readonly motion;
   private readonly tools = new ToolSet();
+  private readonly collar = new FurCollar();
   private blow: Blow = { sinceSwing: Infinity, result: "air" };
+  private sign: SignMoment = NO_SIGN;
   private altitude: number | null = null;
   private rise = 0;
   constructor(
@@ -47,12 +52,16 @@ class Survivor {
     this.rig = createAdventurerRig(outfit);
     this.motion = new AdventurerMotion(this.rig);
     this.rig.grip.add(this.tools.group);
+    this.rig.joints.chest.add(this.collar.object);
   }
   get object() {
     return this.rig.group;
   }
   swing(result: SwingResult) {
     this.blow = { sinceSwing: 0, result };
+  }
+  show(sign: Sign) {
+    this.sign = { sign, since: 0 };
   }
   /** The body of the own player leaves the picture, but keeps its shadow. */
   showOnlyShadow(isHidden: boolean) {
@@ -63,6 +72,8 @@ class Survivor {
   sync(player: Player, frame: BodyFrame) {
     const { velocity, altitude, collapse, isOnLadder, dt } = frame;
     this.blow.sinceSwing += dt;
+    this.sign = { ...this.sign, since: this.sign.since + dt };
+    this.collar.object.visible = player.hasCoat;
     this.updateRise(altitude, dt);
     const { y: yaw } = this.object.rotation;
     const sin = Math.sin(yaw),
@@ -76,6 +87,7 @@ class Survivor {
         yaw,
         pitch: player.pitch,
         slot: player.slot,
+        sign: this.sign,
         isCrouching: player.isCrouching,
         isOnLadder,
         collapse,
@@ -89,6 +101,7 @@ class Survivor {
     this.stowTools(player);
   }
   dispose() {
+    this.collar.dispose();
     this.rig.dispose();
   }
   /** The ground beside the feet. Everything that players climb on is flat. */
@@ -149,6 +162,9 @@ export class PlayerBody {
   swing(result: SwingResult) {
     this.body.swing(result);
   }
+  show(sign: Sign) {
+    this.body.show(sign);
+  }
   sync({ groundY, dt }: PlayerFrame) {
     const { player } = this.sim.state;
     const { position, altitude, yaw } = player;
@@ -172,6 +188,7 @@ export class PlayerBody {
 export class CompanionBody {
   private readonly body: Survivor;
   private readonly tag: NameTag;
+  private readonly bubble = new SpeechBubble();
   readonly object: THREE.Object3D;
   private readonly path: SmoothFollow;
   private collapse = 0;
@@ -190,10 +207,16 @@ export class CompanionBody {
     this.path = new SmoothFollow(position);
     this.object.rotation.y = yaw;
     this.tag = new NameTag(name);
-    this.object.add(this.tag.object);
+    this.object.add(this.tag.object, this.bubble.object);
   }
   swing(result: SwingResult) {
     this.body.swing(result);
+  }
+  show(sign: Sign) {
+    this.body.show(sign);
+  }
+  say(text: string) {
+    this.bubble.say(text);
   }
   sync(player: Player, { dt, camera }: { dt: number; camera: THREE.Camera }) {
     this.object.visible = player.condition !== "out";
@@ -207,7 +230,9 @@ export class CompanionBody {
       isOnLadder: isAtLadder(player, this.place.state),
       dt,
     });
-    this.tag.sync(player, camera.position.distanceTo(this.object.position));
+    const distance = camera.position.distanceTo(this.object.position);
+    this.tag.sync(player, distance);
+    this.bubble.sync(distance, dt);
   }
   /** Moves the body. A camera that follows it must read the position after this. */
   follow({ position: goal, yaw, altitude }: Player, dt: number) {
@@ -223,6 +248,7 @@ export class CompanionBody {
   dispose() {
     this.object.removeFromParent();
     this.tag.dispose();
+    this.bubble.dispose();
     this.body.dispose();
   }
 }

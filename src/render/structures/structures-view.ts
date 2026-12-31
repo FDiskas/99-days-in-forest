@@ -6,6 +6,7 @@ import type { Simulation } from "../../domain/simulation";
 import {
   GRINDER,
   isTableBuilt,
+  RADIO,
   STRUCTURE_KINDS,
   TABLE,
   type Place,
@@ -17,6 +18,7 @@ import { pbr } from "../assets";
 import type { FlameLights } from "../flame-lights";
 import { forestMaterial } from "../materials";
 import {
+  bellModel,
   BLADE_HEIGHT,
   crateModel,
   fenceModel,
@@ -25,12 +27,15 @@ import {
   gateFrameModel,
   gateLeafModel,
   grinderModel,
+  radioStandModel,
   tableModel,
   torchModel,
   towerModel,
+  trapModel,
   type LocalGround,
   type Model,
 } from "./models";
+import { RadioView } from "./radio-view";
 import { board, pole } from "./timber";
 import { Torches, type TorchFrame } from "./torches";
 import { createWoodTexture } from "./wood-texture";
@@ -57,6 +62,10 @@ function createParts(kind: StructureKind, ground: LocalGround): Part[] {
       return [{ model: torchModel() }];
     case "tower":
       return [{ model: towerModel() }];
+    case "trap":
+      return [{ model: trapModel() }];
+    case "bell":
+      return [{ model: bellModel() }];
     case "gate":
       return [
         { model: gateFrameModel(ground) },
@@ -140,6 +149,7 @@ export class StructuresView {
   private readonly torches: Torches;
   private readonly gates = new Gates();
   private readonly crates: Crates;
+  private readonly radio: RadioView;
   private sinceSaw = Infinity;
   constructor(
     private readonly scene: THREE.Scene,
@@ -159,6 +169,9 @@ export class StructuresView {
     this.logs = this.createLogs();
     this.boards = this.createBoards();
     this.buildWorkshop();
+    this.radio = new RadioView(this.dressed(radioStandModel()));
+    this.locate(this.radio.object, RADIO);
+    scene.add(this.radio.object);
     this.previews = this.createPreviews();
     this.sync();
   }
@@ -237,22 +250,18 @@ export class StructuresView {
     this.scene.add(this.workshop, this.blueprint);
   }
   private createPreviews() {
-    const create = (kind: StructureKind) => {
+    const previews = STRUCTURE_KINDS.map((kind) => {
       const group = this.assembled(kind, flatGround, this.ghosts.good);
       this.scene.add(group);
-      return group;
-    };
-    return {
-      fence: create("fence"),
-      torch: create("torch"),
-      tower: create("tower"),
-      gate: create("gate"),
-    };
+      return [kind, group] as const;
+    });
+    return Object.fromEntries(previews) as Record<StructureKind, THREE.Group>;
   }
   /** Everything stays visible while the shaders are prepared. Then only real things do. */
   prepare() {
     const { player } = this.sim.state;
     this.workshop.visible = this.blueprint.visible = true;
+    this.radio.prepare();
     for (const kind of STRUCTURE_KINDS) {
       this.previews[kind].visible = true;
       this.locate(this.previews[kind], player);
@@ -276,6 +285,7 @@ export class StructuresView {
     this.boards.forEach((plank, i) => (plank.visible = i < shown));
     this.syncBuilt(state.structures);
     this.crates.sync(state.crates);
+    this.radio.sync(state);
   }
   private syncBuilt(structures: Structure[]) {
     const ids = new Set(structures.map(({ id }) => id));

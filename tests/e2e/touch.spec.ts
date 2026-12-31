@@ -47,12 +47,12 @@ class Hand {
     await this.session.send("Input.dispatchTouchEvent", { type, touchPoints });
   }
 }
-async function continueFrom(page: Page, state: State) {
+async function continueFrom(page: Page, state: State, address = "/?test=1") {
   await page.addInitScript(
     (save) => localStorage.setItem("forest99:save:v1", JSON.stringify(save)),
     state,
   );
-  await page.goto("/?test=1");
+  await page.goto(address);
   await expect(page.locator("#loading")).toBeHidden({ timeout: 60000 });
   await page.locator("#continue-game").tap();
   await expect(page.locator("#hud")).toBeVisible({ timeout: 30000 });
@@ -197,6 +197,53 @@ test("the buttons jump, crouch, feed the fire, plant and throw away", async ({
   await expect
     .poll(async () => (await playerOf(page)).inventory)
     .not.toContain("seed");
+});
+/** Notes every sign that the picture shows from now on. */
+const watchSigns = (page: Page) =>
+  page.evaluate(() => {
+    const { view } = window.__forestTest as unknown as {
+      view: {
+        characters: { show(playerId: string, sign: string): void };
+      };
+    };
+    const { characters } = view;
+    const show = characters.show.bind(characters);
+    characters.show = (playerId, sign) => {
+      document.body.dataset.signs = `${document.body.dataset.signs ?? ""} ${sign}`;
+      show(playerId, sign);
+    };
+  });
+test("the buttons throw a spear, wave, point and write to friends", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await continueFrom(page, quietState({ javelins: 2 }), "/?test=1&net=tabs");
+  await expect(command(page, "throwJavelin")).toContainText("Mesti 2");
+  await expect(page.locator(".signals")).toBeHidden();
+  await page.locator("#pause").tap();
+  await page.locator("#invite").tap();
+  await expect(page.locator("#room-code")).toHaveText(/^[A-Z0-9]{6}$/);
+  await page.locator("#resume").tap();
+  await expect(page.locator(".signals")).toBeVisible();
+  await page.screenshot({ path: "test-results/touch-signals.png" });
+  await expectFreeButtons(page);
+  await command(page, "throwJavelin").tap();
+  await expect.poll(async () => (await playerOf(page)).javelins).toBe(1);
+  await watchSigns(page);
+  await page.locator('[data-signal="wave"]').tap();
+  await expect(page.locator("body")).toHaveAttribute("data-signs", /wave$/);
+  await page.waitForTimeout(2500);
+  await page.locator('[data-signal="point"]').tap();
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-signs",
+    /wave point$/,
+  );
+  await page.locator('[data-signal="chat"]').tap();
+  await expect(page.locator("#chat-text")).toBeFocused();
+  await page.screenshot({ path: "test-results/touch-chat.png" });
+  await page.keyboard.type("Einam");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#messages .chat")).toContainText("Einam");
 });
 test("the table, a kit and a fence work without a keyboard", async ({
   page,

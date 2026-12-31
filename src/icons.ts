@@ -21,6 +21,20 @@ export const ICONS = {
     '<svg viewBox="0 0 32 32"><path d="M16 28 4 16C-4 6 10-1 16 9 22-1 36 6 28 16Z" fill="currentColor"/></svg>',
   compass:
     '<svg viewBox="0 0 32 32"><path d="M16 2 25 27 16 22 7 27z" fill="currentColor"/></svg>',
+  pelt: '<svg viewBox="0 0 32 32"><path d="M16 4c2 0 3 2 6 1l5-2-2 7c3 2 2 5 1 8l3 8-7-1c-2 3-4 4-6 4s-4-1-6-4l-7 1 3-8c-1-3-2-6 1-8L5 3l5 2c3 1 4-1 6-1z" fill="#9a7650"/><path d="M12 13v3m4-5v4m4-2v3m-6 4v3m5-2v3" stroke="#d9bd92" stroke-width="1.6"/></svg>',
+  bone: '<svg viewBox="0 0 32 32"><path d="m10 19 9-9a4 4 0 1 1 6-3 4 4 0 1 1-3 6l-9 9a4 4 0 1 1-6 3 4 4 0 1 1 3-6z" fill="#e4dbc2"/></svg>',
+  part: '<svg viewBox="0 0 32 32"><path d="M4 12h24v14H4z" fill="#3b7a52"/><path d="M9 12V6a3 3 0 0 1 6 0v6m3 0V6a3 3 0 0 1 6 0v6" fill="#ffb45a" stroke="#ffe0a8" stroke-width="1.6"/><path d="M8 26v3m5-3v3m6-3v3m5-3v3M8 18h7m3 3h6" stroke-width="1.8"/></svg>',
+  javelin:
+    '<svg viewBox="0 0 32 32"><path d="M4 28 23 9" stroke-width="2.4"/><path d="m21 7 8-4-4 8-3 1-2-2z" fill="#e4dbc2"/><path d="m17 12 3 3" stroke-width="3"/></svg>',
+  javelins:
+    '<svg viewBox="0 0 32 32"><path d="M3 26 18 6M11 29 24 8M20 30l9-20" stroke-width="2"/><path d="m16 7 5-5-1 7zm6 2 5-6 0 8zm5 2 4-6 0 8z" fill="#e4dbc2"/></svg>',
+  trap: '<svg viewBox="0 0 32 32"><path d="M2 27h28" stroke-width="3.4"/><path d="m4 25 3-15 3 15zm8 0 4-19 4 19zm10 0 3-15 3 15z" fill="currentColor"/></svg>',
+  bell: '<svg viewBox="0 0 32 32"><path d="M16 4v3M6 24c3-3 3-6 3-10a7 7 0 0 1 14 0c0 4 0 7 3 10z" fill="currentColor"/><path d="M13 27a3 3 0 0 0 6 0" stroke-width="2.4"/></svg>',
+  coat: '<svg viewBox="0 0 32 32"><path d="m10 5 6 4 6-4 7 6-3 7-3-1v12H9V17l-3 1-3-7z" fill="#8c6b48"/><path d="M10 5c1 4 3 6 6 7 3-1 5-3 6-7" stroke="#e8d3ae" stroke-width="3.4"/><path d="M16 13v15" stroke-width="1.6"/></svg>',
+  wave: '<svg viewBox="0 0 32 32"><path d="M11 18V9a2 2 0 0 1 4 0v6-9a2 2 0 0 1 4 0v9-7a2 2 0 0 1 4 0v8-4a2 2 0 0 1 4 0v8c0 5-3 9-8 9s-7-2-9-6l-3-6c-1-2 2-4 4-2zM4 11c0-3 1-5 3-7M3 17l-1-2" stroke-width="2.2"/></svg>',
+  point:
+    '<svg viewBox="0 0 32 32"><path d="M12 12h15a2.4 2.4 0 0 1 0 5h-9 3a2 2 0 0 1 0 4h-1a2 2 0 0 1 0 4h-1a2 2 0 0 1-1 3h-7c-5 0-8-3-8-8s2-7 5-9l5-5c2-1 4 1 3 3z" stroke-width="2.2"/></svg>',
+  chat: '<svg viewBox="0 0 32 32"><path d="M4 6h24v16H15l-7 6v-6H4z" stroke-width="2.4"/><path d="M10 12h12m-12 5h8" stroke-width="2.4"/></svg>',
   hand: '<svg viewBox="0 0 32 32"><path d="M10 18V8a2 2 0 0 1 4 0v7-10a2 2 0 0 1 4 0v10-8a2 2 0 0 1 4 0v9-5a2 2 0 0 1 4 0v9c0 6-3 10-9 10-5 0-7-2-9-6l-4-7c-1-2 2-4 4-2z" stroke-width="2.2"/></svg>',
   jump: '<svg viewBox="0 0 32 32"><path d="M16 23V5m-8 8 8-8 8 8M7 28h18" stroke-width="3"/></svg>',
   crouch:

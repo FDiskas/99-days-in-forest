@@ -1,6 +1,6 @@
 import { DAY_SECONDS, MAX_FUEL, MAX_HP, MAX_STAMINA } from "./constants";
 import { isUp, revive } from "./players";
-import { createPlayer, enemyStats, HOST_ID } from "./rules";
+import { createPlayer, createState, enemyStats, HOST_ID } from "./rules";
 import type { Enemy, Plant, Player, State } from "./types";
 const V1_DAY_SECONDS = 120;
 const V2_DAY_SECONDS = 600;
@@ -8,7 +8,21 @@ const V3_DAY_SECONDS = 300;
 const V1_TIME_SCALE = V2_DAY_SECONDS / V1_DAY_SECONDS;
 /** Towers came with version 4. Before, everybody stood on the ground. */
 type Grounded<Body> = Omit<Body, "altitude"> & { altitude?: number };
-type Added = "daySeconds" | "tableLogs" | "planks" | "structures" | "crates";
+type Added =
+  | "daySeconds"
+  | "tableLogs"
+  | "planks"
+  | "structures"
+  | "crates"
+  | AddedWithLandmarks;
+/** Landmarks came after the first version 4 saves. */
+type AddedWithLandmarks =
+  | "missiles"
+  | "foundLandmarks"
+  | "radioParts"
+  | "siegeDay"
+  | "siegeWaves"
+  | "isRescued";
 type EnemyV1 = Pick<
   Enemy,
   | "id"
@@ -52,9 +66,9 @@ type StateV3 = Omit<StateV2, "version"> & { version: 3 };
 /** Crates came after the first version 4 saves. */
 type StateV4 = Omit<StateV3, "version"> & { version: 4 } & Pick<
     State,
-    Exclude<Added, "crates">
+    Exclude<Added, "crates" | AddedWithLandmarks>
   > &
-  Partial<Pick<State, "crates">>;
+  Partial<Pick<State, "crates" | AddedWithLandmarks>>;
 export type StoredState = StateV4 | StateV3 | StateV2 | StateV1;
 const migrateEnemy = (old: EnemyV1): Enemy => ({
   id: old.id,
@@ -143,7 +157,9 @@ function complete(stored: StateV4): State {
     isConnected: false,
   }));
   return {
+    ...createState(save.seed),
     ...save,
+    ...(!save.foundLandmarks && { needsGuards: true }),
     daySeconds: DAY_SECONDS,
     enemies: save.enemies.map((enemy) => ({ altitude: 0, ...enemy })),
     player,

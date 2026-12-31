@@ -1,5 +1,5 @@
 import type { Action, PlaceKind, TargetRef } from "../domain/actions";
-import { STRUCTURE_KINDS } from "../domain/structures";
+import { RECIPE_KINDS } from "../domain/structures";
 import type {
   AttackPhase,
   Cue,
@@ -7,16 +7,17 @@ import type {
   EnemyKind,
   EnemyMode,
   GameEvent,
+  Gesture,
   Level,
   Look,
+  Missile,
   Player,
   Slot,
   State,
-  StructureKind,
   Vec2,
 } from "../domain/types";
 /** Raise this number with every change of the messages or of the rules. */
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 export const MAX_NAME_LENGTH = 16;
 /** What a guest decides alone: movement and the choice of tools. */
 export type Pose = Pick<
@@ -36,6 +37,7 @@ export type GuestMessage =
   | { type: "join"; version: number; name: string; look: Look; key: string }
   | { type: "pose"; pose: Pose }
   | { type: "act"; action: Action }
+  | { type: "say"; text: string }
   | { type: "leave" };
 export type EnemyTuple = [
   id: string,
@@ -63,6 +65,11 @@ export const WORLD_KEYS = [
   "planks",
   "structures",
   "crates",
+  "foundLandmarks",
+  "radioParts",
+  "siegeDay",
+  "siegeWaves",
+  "isRescued",
 ] as const;
 export type WorldPart = Partial<Pick<State, (typeof WORLD_KEYS)[number]>>;
 export type Snapshot = {
@@ -71,6 +78,7 @@ export type Snapshot = {
   dead: boolean;
   players: Player[];
   enemies: EnemyTuple[];
+  missiles: Missile[];
   world: WorldPart;
   events: GameEvent[];
 };
@@ -83,17 +91,22 @@ export type HostMessage =
   | { type: "close" };
 const LARGEST_GUEST_MESSAGE = 2000;
 const LONGEST_KEY = 64;
+/** The rules shorten chat further. This only keeps nonsense out. */
+const LONGEST_CHAT = 400;
 const ACTIONS: Action["kind"][] = [
   "interact",
   "feed",
   "plant",
   "drop",
   "attack",
+  "throw",
+  "gesture",
   "craft",
   "build",
   "dismantle",
 ];
-const PLACES: PlaceKind[] = ["fire", "table", "grinder"];
+const PLACES: PlaceKind[] = ["fire", "table", "grinder", "radio"];
+const GESTURES: Gesture[] = ["wave", "point"];
 const TARGETS: string[] = [
   "tree",
   "resource",
@@ -147,10 +160,14 @@ function readAction(value: unknown): Action | null {
   const kind = ACTIONS.find((known) => known === value.kind);
   if (!kind) return null;
   const target = readTarget(value.target);
-  const item = STRUCTURE_KINDS.find(
-    (known): known is StructureKind => known === value.item,
-  );
-  return { kind, ...(target && { target }), ...(item && { item }) };
+  const item = RECIPE_KINDS.find((known) => known === value.item);
+  const gesture = GESTURES.find((known) => known === value.gesture);
+  return {
+    kind,
+    ...(target && { target }),
+    ...(item && { item }),
+    ...(gesture && { gesture }),
+  };
 }
 /** Everything that is not a known look, also a damaged setting, is the first one. */
 export const readLook = (value: unknown): Look =>
@@ -183,6 +200,12 @@ export function readGuestMessage(text: string): GuestMessage | null {
       const action = readAction(value.action);
       return action && { type: "act", action };
     }
+    case "say": {
+      const { text: words } = value;
+      return typeof words === "string" && words.length <= LONGEST_CHAT
+        ? { type: "say", text: words }
+        : null;
+    }
     case "leave":
       return { type: "leave" };
     default:
@@ -194,7 +217,9 @@ const isSnapshot = (value: unknown): value is Snapshot =>
   Number.isFinite(value.elapsed) &&
   Number.isFinite(value.fuel) &&
   isObject(value.world) &&
-  [value.players, value.enemies, value.events].every(Array.isArray);
+  [value.players, value.enemies, value.missiles, value.events].every(
+    Array.isArray,
+  );
 /** The guest trusts the rules of the host, but not the shape of its messages. */
 export function readHostMessage(text: string): HostMessage | null {
   const value = parse(text);

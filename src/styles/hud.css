@@ -359,13 +359,14 @@
 }
 #kit-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
 }
 #kit-grid .inventory-cell {
   position: relative;
   width: 100%;
-  height: 48px;
+  height: 44px;
+  padding: 0;
   color: #e3c386;
 }
 #kit-grid .inventory-cell:disabled svg {
@@ -470,10 +471,11 @@
 }
 .crafting {
   position: absolute;
-  top: 130px;
-  left: calc(50% + 60px);
-  width: min(400px, calc(50vw - 70px));
-  padding: 14px;
+  top: 66px;
+  left: calc(50% + 40px);
+  z-index: 1;
+  width: clamp(290px, calc(50vw - 325px), 400px);
+  padding: 12px;
   background: #101914f2;
   border: 1px solid #d5bb78;
   border-radius: 6px;
@@ -497,9 +499,9 @@
   align-items: center;
   gap: 11px;
   width: 100%;
-  min-height: 52px;
-  margin-bottom: 6px;
-  padding: 7px 10px;
+  min-height: 45px;
+  margin-bottom: 3px;
+  padding: 4px 10px;
   text-align: left;
   background: #1f2b22;
   border: 1px solid #c0cdb540;
@@ -507,8 +509,8 @@
 }
 .recipe svg {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   color: #e7c68e;
 }
 .recipe span {
@@ -527,7 +529,9 @@
 }
 .recipe em {
   font-style: normal;
-  font-size: 0.72rem;
+  max-width: 88px;
+  font-size: 0.7rem;
+  text-align: right;
   color: #f0d7a2;
 }
 .crafting kbd {

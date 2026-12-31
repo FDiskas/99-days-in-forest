@@ -6,6 +6,7 @@ import {
   FENCE_HEIGHT,
   fencingUnder,
   GRINDER,
+  RADIO,
   TABLE,
   TOWER_HEIGHT,
 } from "../domain/structures";
@@ -121,6 +122,7 @@ export class HostSession {
     if (!player) return;
     if (message.type === "pose") this.applyPose(player, message.pose);
     else if (message.type === "act") this.act(player, message.action);
+    else if (message.type === "say") this.sim.say(message.text, player);
     else this.part(guest);
   }
   private admit(guest: Guest, request: JoinRequest) {
@@ -204,11 +206,12 @@ export class HostSession {
     if (fencingUnder(pose.position, state)) return FENCE_HEIGHT + UNEVEN_GROUND;
     return HIGHEST_JUMP;
   }
-  private act(player: Player, { kind, target, item }: Action) {
-    if (kind === "attack" && player.attackCooldown < LAG_COOLDOWN_SECONDS)
+  private act(player: Player, { target, ...request }: Action) {
+    const isBlow = request.kind === "attack" || request.kind === "throw";
+    if (isBlow && player.attackCooldown < LAG_COOLDOWN_SECONDS)
       player.attackCooldown = 0;
     const found = target ? this.find(target, player) : null;
-    perform(this.sim, { kind, target: found, ...(item && { item }) }, player);
+    perform(this.sim, { ...request, target: found }, player);
   }
   /** Finds what the guest pointed at, unless it is gone or out of reach. */
   private find(ref: TargetRef, player: Player): Target | null {
@@ -266,6 +269,8 @@ export class HostSession {
         return { position: TABLE.position, reach };
       case "grinder":
         return { position: GRINDER.position, reach };
+      case "radio":
+        return { position: RADIO.position, reach };
       case "structure":
         return { position: target.structure.position, reach };
       case "crate":
@@ -308,6 +313,7 @@ export class HostSession {
       enemies: state.enemies
         .filter((e) => distance(e.position, player.position) < ENEMY_RANGE)
         .map(packEnemy),
+      missiles: state.missiles,
       world: this.changedWorld(guest),
       events: news,
     };

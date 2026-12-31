@@ -76,6 +76,10 @@ describe("crafting", () => {
       torch: { planks: 2, coal: 1 },
       tower: { planks: 24, coal: 0 },
       gate: { planks: 16, coal: 0 },
+      trap: { planks: 4, bone: 2 },
+      bell: { planks: 8, part: 1 },
+      coat: { planks: 0, pelt: 4 },
+      javelins: { planks: 2, bone: 1 },
     });
   });
   test.each(["fence", "torch", "tower", "gate"] as const)(
@@ -97,7 +101,7 @@ describe("crafting", () => {
     expect(sim.workshop.craft("fence", player)).toBe(false);
     expect(sim.workshop.craft("torch", player)).toBe(false);
     expect(state.planks).toBe(11);
-    expect(player.kits).toEqual({ fence: 0, torch: 0, tower: 0, gate: 0 });
+    expect(Object.values(player.kits)).toEqual([0, 0, 0, 0, 0, 0]);
   });
   test("nobody crafts far from the table", () => {
     const { sim, player } = withTable({ planks: 99 });

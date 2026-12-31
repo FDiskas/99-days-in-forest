@@ -18,6 +18,8 @@ export type Shot = {
   reach?: number;
   /** Lets the forest answer with a faint echo. */
   echo?: boolean;
+  /** Seconds until the sound starts. */
+  delay?: number;
 };
 export type Loop = { gain: GainNode; rate: AudioParam };
 const PITCH_SPREAD = 0.14;
@@ -102,6 +104,7 @@ export class SoundBank {
     position,
     reach = DEFAULT_REACH,
     echo = false,
+    delay = 0,
   }: Shot) {
     const buffer = this.pickTake(name);
     if (!buffer || this.voices >= MAX_VOICES) return;
@@ -120,6 +123,6 @@ export class SoundBank {
       gain.disconnect();
       panner?.disconnect();
     };
-    source.start();
+    source.start(this.context.currentTime + delay);
   }
 }

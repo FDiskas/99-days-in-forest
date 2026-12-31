@@ -2,7 +2,9 @@ import * as THREE from "three";
 import { createEnemy } from "../domain/enemies";
 import { distance, heightAt, towards } from "../domain/math";
 import type { Simulation } from "../domain/simulation";
+import { isAnimal } from "../domain/players";
 import type { Enemy, EnemyCue, EnemyKind, SwingResult } from "../domain/types";
+import type { Sign } from "./actors/left-arm-signs";
 import type { ActorFrame, EnemyActor } from "./actors/actor";
 import { AnimalActor } from "./actors/animal-actor";
 import { HumanActor } from "./actors/human-actor";
@@ -11,7 +13,7 @@ import { CompanionBody, PlayerBody, type PlayerFrame } from "./player-bodies";
 /** Bodies exist only near the player. The gap between the limits prevents flicker. */
 const APPEAR_DISTANCE = { day: 120, night: 62 } as const;
 const DISAPPEAR_MARGIN = 14;
-const MODEL_KINDS: EnemyKind[] = ["wolf", "alpha", "bear", "human"];
+const MODEL_KINDS: EnemyKind[] = ["wolf", "alpha", "bear", "human", "thrower"];
 const MODEL_DISTANCE = 6;
 export class CharactersView {
   private readonly actors = new Map<string, EnemyActor>();
@@ -21,10 +23,13 @@ export class CharactersView {
   /** Hidden bodies that keep shaders and textures on the graphics card. */
   private readonly models: EnemyActor[] = [];
   private isDisposed = false;
+  /** Friends show only words that are newer than this. */
+  private lastWords: number;
   constructor(
     private readonly scene: THREE.Scene,
     private readonly sim: Simulation,
   ) {
+    this.lastWords = sim.events.at(-1)?.id ?? 0;
     this.player = new PlayerBody(sim, this.drawnGround);
     scene.add(this.player.object);
   }
@@ -37,9 +42,9 @@ export class CharactersView {
     return distance(enemy.position, this.sim.state.player.position) < limit;
   }
   private async createActor(enemy: Enemy): Promise<EnemyActor> {
-    return enemy.kind === "human"
-      ? new HumanActor(enemy, this.ground)
-      : AnimalActor.create(enemy, this.ground);
+    return isAnimal(enemy.kind)
+      ? AnimalActor.create(enemy, this.ground)
+      : new HumanActor(enemy, this.ground);
   }
   async prepare() {
     const { player } = this.sim.state;
@@ -119,7 +124,16 @@ export class CharactersView {
       companions.filter((c) => c.isConnected).map((c) => [c.id, c]),
     );
   }
+  private speakUp() {
+    for (const { id, tone, speakerId, message } of this.sim.events) {
+      if (id <= this.lastWords) continue;
+      this.lastWords = id;
+      if (tone === "chat" && speakerId)
+        this.companions.get(speakerId)?.say(message);
+    }
+  }
   private poseCompanions({ dt, camera }: ActorFrame) {
+    this.speakUp();
     for (const [id, companion] of this.presentCompanions())
       this.companions.get(id)?.sync(companion, { dt, camera });
   }
@@ -136,6 +150,12 @@ export class CharactersView {
   swing(playerId: string, result: SwingResult) {
     const friend = this.companions.get(playerId);
     (friend ?? this.player).swing(result);
+  }
+  /** Shows what the left arm of the own player or of a friend does. */
+  show(playerId: string, sign: Sign) {
+    const friend = this.companions.get(playerId);
+    if (friend) friend.show(sign);
+    else if (playerId === this.sim.state.player.id) this.player.show(sign);
   }
   dispose() {
     this.isDisposed = true;

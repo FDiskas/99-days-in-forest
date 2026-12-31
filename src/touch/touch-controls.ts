@@ -11,7 +11,14 @@ const STICK_SHARE = 0.42;
 const KNOB_TRAVEL = STICK_RADIUS * 1.3;
 type Command = keyof Pick<
   InputHandlers,
-  "jump" | "crouch" | "interact" | "feed" | "plant" | "drop" | "dismantle"
+  | "jump"
+  | "crouch"
+  | "interact"
+  | "feed"
+  | "plant"
+  | "drop"
+  | "dismantle"
+  | "throwJavelin"
 >;
 const BUTTONS: Record<Command, { label: string; icon: string }> = {
   jump: { label: "Šokti", icon: ICONS.jump },
@@ -21,6 +28,7 @@ const BUTTONS: Record<Command, { label: string; icon: string }> = {
   plant: { label: "Sodinti", icon: ICONS.seed },
   drop: { label: "Išmesti", icon: ICONS.drop },
   dismantle: { label: "Ardyti", icon: ICONS.hammer },
+  throwJavelin: { label: "Mesti", icon: ICONS.javelin },
 };
 const COMMANDS = Object.keys(BUTTONS) as Command[];
 const face = (icon: string, label: string) =>
@@ -88,6 +96,11 @@ export class TouchControls {
     this.show("feed", actions.feed !== null);
     if (actions.feed)
       fill(this.find("feed"), face(ICONS[actions.feed], BUTTONS.feed.label));
+    this.show("throwJavelin", actions.javelins > 0);
+    fill(
+      this.find("throwJavelin"),
+      face(ICONS.javelin, `Mesti ${actions.javelins}`),
+    );
     for (const command of ["plant", "drop", "dismantle"] as const)
       this.show(command, actions[command]);
     this.find("crouch").classList.toggle(

@@ -1,5 +1,7 @@
 import { Vector3 } from "three";
 import type { Player } from "../domain/types";
+import type { HandShape } from "./actors/fist";
+import type { Sign } from "./actors/left-arm-signs";
 import {
   always,
   hold,
@@ -81,5 +83,19 @@ export const viewHoldAt = (
   player: Pick<Player, "slot" | "spear">,
   blow: Blow,
 ): Hold => strikeWith(holdsOf(player), blow);
+/** Below the picture, where the free left hand waits. */
+export const LEFT_HAND_REST = new Vector3(0.42, -0.85, 0.3);
+type Point = [number, number, number];
+const turnOf = (shaft: Point, edge: Point) =>
+  hold({ hand: [0, 0, 0], shaft, edge }).tool;
+/** The shape and the turn of the left hand in every sign. */
+export const SIGN_HANDS: Record<
+  Sign,
+  { shape: HandShape; turn: Hold["tool"] }
+> = {
+  wave: { shape: "open", turn: turnOf([-1, 0, 0], [0, 1, 0.1]) },
+  point: { shape: "pointing", turn: turnOf([-0.25, 1, 0], [-0.1, 0.05, 1]) },
+  throw: { shape: "fist", turn: turnOf([0, 0.15, 1], [0, 1, 0]) },
+};
 /** Where a shoulder is while its arm hangs, seen from the eyes. */
 export const SHOULDER_IN_VIEW = new Vector3(0.3, -0.36, 0);

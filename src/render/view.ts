@@ -1,12 +1,13 @@
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { distance, heightAt } from "../domain/math";
+import { angleTo, distance, heightAt, towards } from "../domain/math";
 import { activePlayers, watchedFriend } from "../domain/players";
 import type { Simulation } from "../domain/simulation";
-import type { Cue } from "../domain/types";
-import { stormStrength } from "../domain/weather";
+import type { Cue, EnemyCue } from "../domain/types";
+import { nightKind, stormStrength } from "../domain/weather";
 import { Atmosphere } from "./atmosphere";
-import { BloodView } from "./blood";
+import { BLOOD, BurstView, LEAVES, WOOD_CHIPS } from "./burst";
+import type { Sign } from "./actors/left-arm-signs";
 import { CampfireView } from "./campfire";
 import { CharactersView } from "./characters";
 import { Composer } from "./composer";
@@ -17,9 +18,12 @@ import {
   type DetailName,
   type Quality,
 } from "./detail";
+import type { Landing } from "./falling-trees";
 import { FlameLights } from "./flame-lights";
 import { ForestView } from "./forest";
 import { FirstPersonView } from "./first-person-view";
+import { LandmarksView } from "./landmarks-view";
+import { MissilesView } from "./missiles-view";
 import { PlayerCamera } from "./player-camera";
 import { PropsView } from "./props";
 import { Rain } from "./rain";
@@ -29,6 +33,7 @@ import { SkyView } from "./sky";
 import { StructuresView } from "./structures/structures-view";
 import type { Scatter } from "./scatter";
 import { createTerrain } from "./terrain";
+import { FALL_SECONDS } from "./tree-fall";
 import { Undergrowth } from "./undergrowth";
 const SHADOW_INTERVAL = { hardware: 1 / 30, software: 0.5 } as const;
 const LOW_PIXEL_SCALE = 0.65;
@@ -50,6 +55,10 @@ const LONGEST_FAIR_FRAME = 0.1;
 /** Blows of friends far away do not shake the camera. */
 const SHAKE_DISTANCE = 7;
 const HURT_SHAKE_PER_DAMAGE = 0.032;
+/** A falling tree shakes the ground around its crown. */
+const TREE_SHAKE = { distance: 16, strength: 0.34 } as const;
+/** Chips jump out of the bark on the side of the player. */
+const CHIP_PLACE = { reach: 0.4, height: 1 } as const;
 /** Passes of the render pipeline run once per animation frame of the browser. */
 const nextFrame = () =>
   new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -73,7 +82,11 @@ export class GameView {
   private props: PropsView;
   private structures: StructuresView;
   private characters: CharactersView;
-  private blood: BloodView;
+  private readonly blood: BurstView;
+  private readonly chips: BurstView;
+  private readonly leaves: BurstView;
+  private readonly landmarks: LandmarksView;
+  private readonly missiles: MissilesView;
   private hands: FirstPersonView;
   private readonly ring: SafeRing;
   private readonly rain = new Rain();
@@ -120,9 +133,12 @@ export class GameView {
     this.props = new PropsView(this.scene, sim);
     this.structures = new StructuresView(this.scene, sim, this.flames);
     this.characters = new CharactersView(this.scene, sim);
-    this.blood = new BloodView(this.scene, (x, z) =>
-      heightAt(x, z, sim.state.seed),
-    );
+    const ground = (x: number, z: number) => heightAt(x, z, sim.state.seed);
+    this.blood = new BurstView(this.scene, ground, BLOOD);
+    this.chips = new BurstView(this.scene, ground, WOOD_CHIPS);
+    this.leaves = new BurstView(this.scene, ground, LEAVES);
+    this.landmarks = new LandmarksView(this.scene, sim);
+    this.missiles = new MissilesView(this.scene);
     this.hands = new FirstPersonView(this.view.camera, sim.state.player.look);
     this.ring = new SafeRing(sim.state.seed);
     this.scene.add(this.ring.object, this.rain.object);
@@ -144,6 +160,7 @@ export class GameView {
     await this.characters.prepare();
     this.fire.warmUp(this.renderer);
     this.structures.prepare();
+    this.landmarks.prepare();
     this.props.prepare();
     await this.composer.compile();
     this.atmosphere.refreshShadow();
@@ -166,7 +183,8 @@ export class GameView {
     this.rain.update(storm, this.clock);
     this.ring.update(this.sim.radius, this.clock);
     const carrier = this.carrier(frame);
-    this.atmosphere.update(elapsed, carrier.position, storm);
+    const night = nightKind(this.sim.state);
+    this.atmosphere.update(elapsed, carrier.position, { storm, night });
     this.view.update(
       { ...carrier, speed, isAirborne, dt },
       this.atmosphere.viewDistanceFrom(camera.position) + 2,
@@ -179,6 +197,7 @@ export class GameView {
       this.undergrowth.sync();
       this.props.sync(this.clock, this.view.reach);
       this.structures.sync();
+      this.landmarks.sync(this.view.reach);
       this.nextSync = this.clock + 0.12;
     }
     this.fire.update(this.renderer, {
@@ -202,7 +221,16 @@ export class GameView {
       { dt, camera, darkness: this.atmosphere.darkness },
       frame,
     );
-    this.blood.update(dt);
+    for (const landing of this.forest.fall(dt)) this.land(landing);
+    for (const burst of [this.blood, this.chips, this.leaves]) burst.update(dt);
+    this.missiles.sync(this.sim.state.missiles, this.clock);
+    this.landmarks.update({
+      time: this.clock,
+      camera: camera.position,
+      sight: camera.far,
+      darkness: this.atmosphere.darkness,
+      haze: this.atmosphere.haze,
+    });
     this.hands.update(player, { dt, speed: isAirborne ? 0 : speed });
     if (hasNews) {
       const { shadowPools } = this.flames;
@@ -248,14 +276,43 @@ export class GameView {
       : { position: state.player.position, groundY };
   }
   react(cue: Cue) {
-    if (cue.kind === "swing") {
-      this.swing(cue);
-      return;
+    switch (cue.kind) {
+      case "swing":
+        this.swing(cue);
+        break;
+      case "work":
+        if (cue.work === "saw") this.structures.sawLog();
+        break;
+      case "fell":
+        this.fell(cue);
+        break;
+      case "throw":
+        if (cue.playerId) this.show(cue.playerId, "throw");
+        break;
+      case "gesture":
+        this.show(cue.playerId, cue.gesture);
+        break;
+      default:
+        this.reactToEnemy(cue);
     }
-    if (cue.kind === "work") {
-      if (cue.work === "saw") this.structures.sawLog();
-      return;
-    }
+  }
+  private show(playerId: string, sign: Sign) {
+    if (playerId === this.sim.state.player.id) this.hands.show(sign);
+    this.characters.show(playerId, sign);
+  }
+  private fell({ treeId, position, heading }: Extract<Cue, { kind: "fell" }>) {
+    this.forest.fell(treeId, heading);
+    this.props.hideNewWood(position, this.clock + FALL_SECONDS);
+    // The standing tree must be gone in the next frame.
+    this.nextSync = 0;
+  }
+  private land({ crown, size }: Landing) {
+    this.leaves.burst({ position: crown, count: 36, spread: 2.4 * size });
+    const away = distance(crown, this.sim.state.player.position);
+    const share = 1 - away / TREE_SHAKE.distance;
+    if (share > 0) this.view.shake(TREE_SHAKE.strength * share * size);
+  }
+  private reactToEnemy(cue: EnemyCue) {
     this.characters.react(cue);
     const { player } = this.sim.state;
     const isNear = distance(cue.position, player.position) < SHAKE_DISTANCE;
@@ -267,15 +324,21 @@ export class GameView {
       case "wound":
       case "stagger":
         if (isNear) this.view.shake(0.22);
-        this.blood.burst(cue.position, 14);
+        this.blood.burst({ position: cue.position, count: 14 });
         break;
       case "death":
         if (isNear) this.view.shake(0.35);
-        this.blood.burst(cue.position, 32);
+        this.blood.burst({ position: cue.position, count: 32 });
         break;
     }
   }
-  private swing({ playerId, result }: Extract<Cue, { kind: "swing" }>) {
+  private swing(cue: Extract<Cue, { kind: "swing" }>) {
+    const { playerId, result, position, mark } = cue;
+    if (result === "wood" && mark) {
+      const { reach, height } = CHIP_PLACE;
+      const place = towards(mark, angleTo(mark, position), reach);
+      this.chips.burst({ position: place, count: 9, height });
+    }
     if (playerId === this.sim.state.player.id) this.hands.swing(result);
     this.characters.swing(playerId, result);
   }
@@ -377,6 +440,7 @@ export class GameView {
     this.fire.dispose();
     this.characters.dispose();
     this.props.dispose();
+    this.landmarks.dispose();
     this.scene.traverse((object) => {
       if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
         object.geometry.dispose();

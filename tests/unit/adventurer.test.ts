@@ -19,6 +19,7 @@ import {
 import { bodyGeometry } from "../../src/render/actors/adventurer-body";
 import { loft, openShell } from "../../src/render/actors/block-mesh";
 import { reachFor } from "../../src/render/actors/limb-reach";
+import { NO_SIGN } from "../../src/render/actors/left-arm-signs";
 import {
   holdAt,
   supportPoint,
@@ -34,6 +35,7 @@ const STANDING: AdventurerPose = {
   yaw: 0,
   pitch: 0,
   slot: 1,
+  sign: NO_SIGN,
   isCrouching: false,
   isOnLadder: false,
   ground: () => 0,
