@@ -9,11 +9,11 @@ import {
   MAX_HP,
   MAX_STAMINA,
   NO_PLANT_RADIUS,
+  PLANTED_TREE_HP,
   PLANT_GROWTH_SECONDS,
   RESOURCE_NAMES,
   SPEAR_DAMAGE,
   TOOL_NAMES,
-  TREE_HP,
 } from "./constants";
 import { clamp, radius, rng } from "./math";
 import type {
@@ -63,8 +63,8 @@ export function treeFrom(plant: Plant, seed: number): Tree {
     position: plant.position,
     kind: TREE_KINDS[Math.floor(random() * TREE_KINDS.length)]!,
     scale: PLANTED_SCALE.least + random() * PLANTED_SCALE.spread,
-    large: false,
-    hp: TREE_HP,
+    level: 1,
+    hp: PLANTED_TREE_HP,
   };
 }
 export const capacity = (level: Level) => BAG_CAPACITY[level];
@@ -76,7 +76,7 @@ export function combatDamage(player: Player) {
   if (player.slot === 2) return SPEAR_DAMAGE[player.spear];
   return 0;
 }
-export const canCut = (tree: Tree, level: Level) => !tree.large || level > 1;
+export const canCut = (tree: Tree, axe: Level) => axe >= tree.level;
 export const enemyStats = (kind: EnemyKind, level: Level) =>
   ENEMY_STATS[kind][Math.min(ENEMY_STATS[kind].length - 1, level - 1)]!;
 export const HOST_ID = "P1";

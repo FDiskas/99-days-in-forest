@@ -18,11 +18,12 @@ Atidarykite http://127.0.0.1:5180. Nereikia serverio paskyros ar API rakto. Po p
 - Ctrl – atsitūpti, dar kartą Ctrl – atsistoti. Tupintis juda lėčiau, o priešai jį pamato ir užuodžia tik iš perpus mažesnio atstumo. Jau puolantis priešas iš arti nepasimeta. Bėgimas ir šuolis atstoja. Naršyklėje Ctrl+W uždaro kortelę, todėl žaidimas prieš tai paprašo patvirtinti.
 - Pelė – dairytis ir kirsti / durti; palaikius mygtuką kartojama kas 0,5 s.
 - E – paimti daiktą, atidaryti skrynią, paimti radinį, įdėti kuro į laužą, mesti malką į stalo brėžinį ar lentpjūvę, atidaryti gamybos stalą.
-- Q – papildyti arba užkurti laužą, F – sodinti sėklą. G – išmesti pasirinktą daiktą iš maišo, o pasirinkus 4 – pagamintą statinį. K – grafikos kokybė (Auto / Greita / Aukšta).
+- Q – papildyti arba užkurti laužą, F – sodinti sėklą 2,4 m priešais save. G – išmesti pasirinktą daiktą iš maišo, o pasirinkus 4 – pagamintą statinį. K – grafikos kokybė (Auto / Greita / Aukšta).
 - 1, 2, 3 – kirvis, ietis, maišas. R – pasirinkti kitą kuro vienetą. Pelės ratukas keičia įrankį arba maišo pasirinkimą: vienas piršto judesys – vienas žingsnis. Greitai sukant vaizdą ratukas neveikia, kad ginklas nepasikeistų netyčia.
 - 4 – statyba: vietoj maišo matai visus pagamintus statinius ir jų kiekį. Pelės mygtukas pastato pasirinktą, R arba ratukas parenka kitą. Žalias vaizdas – vieta tinka, raudonas – netinka. X – išardyti statinį ir atgauti jį visą. G padeda vieną pasirinktą statinį ant žemės kaip medinę dėžę; ją su E gali paimti bet kuris žaidėjas.
 - Prie bokšto kopėčių W – lipti aukštyn, S – žemyn.
 - C – kamera; P / Esc – pauzė.
+- Medžiai yra trijų lygių: paprastas (45 HP, 3 malkos), didelis (90 HP, 4 malkos) ir milžiniškas (135 HP, 5 malkos, auga ne arčiau kaip 150 m nuo laužo). Reikia ne žemesnio lygio kirvio nei medis. Kiekvienas medis dar duoda sėklą, o pasodintas visada užauga paprastas.
 - Užgesusį laužą užkuria bet kuris kuras: malka, anglis, degalai ar sėkla. R parenka kurą, Q jį sunaudoja.
 
 ### Gamyba ir statyba

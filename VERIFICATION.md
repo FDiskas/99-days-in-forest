@@ -4,7 +4,7 @@ Tested in headless Chrome on one computer with an RTX 4080 SUPER. No other devic
 
 ## Results
 - `bun run typecheck`, `bun run lint`, `bun run build` passed.
-- `bun run test`: 265 tests, 12840 assertions passed.
+- `bun run test`: 274 tests, 12858 assertions passed.
 - Browser scenarios with WebGPU: 24 of 24 passed in one run, without page or shader errors.
 - Browser scenarios without a graphics card (WebGL 2 in software): 8 of 9 passed in an earlier version. The long survival scenario failed, because the page needed more than 30 s to load again. This was not repeated after the changes of sound, wheel and spectator camera. With the new trees only planting and all ages of planted trees were checked this way, without errors. The workshop scenario (number 10) also passed this way.
 - Production build: 25 MB, main script 6.14 MB raw (about 2.21 MB gzip). The Vite large-chunk warning remains.
@@ -49,7 +49,13 @@ Checked in Chrome with WebGPU on 2026-12-31, with pictures from four sides and b
 - Frames took 16.7 ms (median) and 16.8 ms (p95) at 1280×720 with the 60 Hz limit. The cost without the limit was not measured.
 - WebGL 2 without a graphics card was not checked with these bodies, and no person has judged the movement in play.
 
+## Tree levels
+- Three seeds of the forest give the same place, number and kind of every tree, and the same chests and resources as before. Between 282 and 316 of about 2600 trees became level 3 there.
+- In Chrome with WebGPU an axe of level 2 could not hurt a tree with 135 HP. An axe of level 3 felled it with real mouse clicks, and 5 logs and a seed lay on the ground.
+
 ## Planted trees
+Seven seeds planted one after the other with F were seen from the same place at 12 moments of 3 days, also after a load, with WebGPU and with WebGL 2 on the graphics card. This was done before seeds went into the ground in front of the player. After that change, scenario 9 was repeated with WebGPU.
+
 300 seeds in a unit test gave more than 60 trees of each kind and more than 200 different sizes, all with the same HP. The same seed gives the same tree on every computer. A picture of 10 planted seeds in Chrome shows pines, spruces and birches with different shapes. Seeds that were planted before this version can change their kind.
 
 ## Shared game over the internet

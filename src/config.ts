@@ -64,10 +64,13 @@ export const CONFIG = {
     fuelBurnRate: 3,
   },
   trees: {
-    hp: 45,
-    largeHp: 90,
-    logsPerTree: 3,
+    /** A tree needs an axe of its own level or a better one. */
+    hp: [45, 90, 135],
+    logs: [3, 4, 5],
+    /** Planted trees always have level 1. */
     plantGrowthDays: 3,
+    /** A seed goes into the ground this far in front of the player. */
+    plantDistance: 2.4,
   },
   crafting: {
     /** Logs that turn the blueprint next to the fire into the table and the saw. */

@@ -1,4 +1,4 @@
-import { LARGE_TREE_HP, TREE_HP, WORLD_RADIUS } from "./constants";
+import { TREE_HP, WORLD_RADIUS } from "./constants";
 import { distance, polar, radius, rng } from "./math";
 import type {
   Chest,
@@ -11,6 +11,12 @@ import type {
   Level,
 } from "./types";
 const KINDS: TreeKind[] = ["pine", "spruce", "birch"];
+/** Trees of level 3 grow only this far from the camp. */
+const GIANTS_FROM = 150;
+/** This share of the large trees there is of level 3. */
+const GIANT_SHARE = 0.4;
+/** How much larger trees of each level are. */
+const LEVEL_SCALE: Record<Level, number> = { 1: 1, 2: 1.35, 3: 1.7 };
 const TOOLS = ["axe", "spear", "bag"] as const;
 export function chestLoot(depth: number, random: () => number): Loot {
   const chance = random();
@@ -47,16 +53,23 @@ export function generateWorld(seed: number): GeneratedWorld {
     trees: Tree[] = [],
     resources: Resource[] = [],
     chests: Chest[] = [];
+  // A separate stream: older saves keep the place and the number of every tree.
+  const giants = rng(seed ^ 0x2c9b57);
+  const levelOf = (position: Vec2, isLarge: boolean): Level => {
+    if (!isLarge) return 1;
+    return radius(position) >= GIANTS_FROM && giants() < GIANT_SHARE ? 3 : 2;
+  };
   const addTree = (position: Vec2, forceSmall = false) => {
     const depth = radius(position) / WORLD_RADIUS;
-    const large = !forceSmall && random() < 0.2 + depth * 0.35;
+    const isLarge = !forceSmall && random() < 0.2 + depth * 0.35;
+    const level = levelOf(position, isLarge);
     trees.push({
       id: "T" + trees.length,
       position,
       kind: KINDS[Math.floor(random() * KINDS.length)]!,
-      scale: (large ? 1.35 : 1) * (0.78 + random() * 0.42),
-      large,
-      hp: large ? LARGE_TREE_HP : TREE_HP,
+      scale: LEVEL_SCALE[level] * (0.78 + random() * 0.42),
+      level,
+      hp: TREE_HP[level],
     });
   };
   for (let i = 0; i < 20; i++)
@@ -112,8 +125,8 @@ export function generateWorld(seed: number): GeneratedWorld {
       position,
       kind: KINDS[Math.floor(dense() * KINDS.length)]!,
       scale: 0.72 + dense() * 0.55,
-      large: false,
-      hp: TREE_HP,
+      level: 1,
+      hp: TREE_HP[1],
     };
     trees.push(tree);
     local.add(tree);

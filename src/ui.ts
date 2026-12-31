@@ -6,6 +6,7 @@ import {
   MAX_STAMINA,
   NIGHT_SECONDS,
   RESOURCE_NAMES,
+  TREE_NAMES,
   STRUCTURE_NAMES,
   TABLE_LOGS,
 } from "./domain/constants";
@@ -135,7 +136,7 @@ export function targetLabel(target: Target | null, sim: Simulation) {
     }
     case "tree":
       return (
-        (target.tree.large ? "Didelis medis" : "Medis") +
+        TREE_NAMES[target.tree.level] +
         " · " +
         (sim.state.treeHp[target.tree.id] ?? target.tree.hp) +
         "/" +

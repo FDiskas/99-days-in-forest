@@ -11,7 +11,7 @@ export type Tree = {
   position: Vec2;
   kind: TreeKind;
   scale: number;
-  large: boolean;
+  level: Level;
   hp: number;
 };
 export type Resource = { id: string; position: Vec2; kind: ResourceKind };

@@ -109,6 +109,8 @@ test("a planted seed grows in sight for three days and can be felled", async ({
     page.evaluate(() => window.__forestTest.testState()!.plants);
   await expect.poll(async () => (await plants()).length).toBe(1);
   const [plant] = await plants();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "test-results/plant-from-planting-place.png" });
   const { x, z } = plant!.position;
   await page.evaluate(
     ([x, z]) => window.__forestTest.testPose({ x: x!, z: z! }, 1),

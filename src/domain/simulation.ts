@@ -8,7 +8,10 @@ import {
   MAX_HP,
   MAX_STAMINA,
   LOGS_PER_TREE,
+  PLANT_DISTANCE,
   PLANT_GROWTH_DAYS,
+  PLANT_GROWTH_SECONDS,
+  PLANTED_TREE_HP,
   PLAYER_SPEED,
   RUN_SPEED,
   SPEAR_REACH,
@@ -18,7 +21,6 @@ import {
   WORLD_RADIUS,
   RESOURCE_NAMES,
   TOOL_NAMES,
-  TREE_HP,
 } from "./constants";
 import {
   angleDelta,
@@ -60,6 +62,7 @@ import { descend, isOnTop, isSameLevel, towerUnder } from "./climbing";
 import { GRINDER, isTableBuilt, nearestPointOf, TABLE } from "./structures";
 import { isFenceBetween, openGates } from "./gates";
 import { fuelBurnRate, isCold, isStormy } from "./weather";
+import { hasRoomForSeed } from "./placement";
 import { Workshop } from "./workshop";
 import { Grid, generateWorld } from "./world";
 import {
@@ -89,6 +92,8 @@ import type {
   Tree,
   Vec2,
 } from "./types";
+/** After this time a grown plant is no news any more. */
+const GROWTH_NEWS_SECONDS = 2;
 const FIRE_REACH = 5.2;
 const USUAL_TOUCH = 1.6;
 const TABLE_REACH = 3.2;
@@ -174,7 +179,7 @@ export class Simulation {
   }
   /** A plant stands until the tree that it became is felled. */
   plantAlive({ id }: Plant) {
-    return (this.state.treeHp[id] ?? TREE_HP) > 0;
+    return (this.state.treeHp[id] ?? PLANTED_TREE_HP) > 0;
   }
   /** Tells something to everyone. */
   emit(message: string, tone: GameEvent["tone"] = "info") {
@@ -340,13 +345,19 @@ export class Simulation {
         this.grown.add(plant.id);
         this.world.trees.push(tree);
         this.trees.add(tree);
-        this.tell(
-          this.state.player,
-          "Pasodinta sėkla išaugo į medį.",
-          "success",
-        );
+        if (this.hasJustGrown(plant))
+          this.tell(
+            this.state.player,
+            "Pasodinta sėkla išaugo į medį.",
+            "success",
+          );
       }
     }
+  }
+  /** False for the old trees of a loaded or joined game. */
+  private hasJustGrown(plant: Plant) {
+    const age = this.state.elapsed - plant.plantedAt - PLANT_GROWTH_SECONDS;
+    return age < GROWTH_NEWS_SECONDS && this.plantAlive(plant);
   }
   target(player = this.state.player): Target | null {
     if (!isUp(player)) return null;
@@ -562,12 +573,15 @@ export class Simulation {
       this.tell(player, "Maiše nėra sėklos.");
       return false;
     }
-    const position = { ...player.position };
+    const position = bound(
+      towards(player.position, player.yaw, PLANT_DISTANCE),
+      WORLD_RADIUS - 2,
+    );
     if (!canPlant(position, s.fuel)) {
       this.tell(player, "Šioje teritorijoje sodinti negalima.", "danger");
       return false;
     }
-    if (this.trees.near(position, 2).some((t) => this.treeAlive(t))) {
+    if (!hasRoomForSeed(player.position, position, this)) {
       this.tell(player, "Pasirink laisvą vietą.");
       return false;
     }
@@ -649,7 +663,7 @@ export class Simulation {
     if (!canCut(tree, player.axe)) {
       this.tell(
         player,
-        "Dideliam medžiui reikia 2 arba 3 lygio kirvio.",
+        `Šiam medžiui reikia bent ${tree.level} lygio kirvio.`,
         "danger",
       );
       return false;
@@ -661,20 +675,22 @@ export class Simulation {
       this.scatterWood(tree);
       this.tell(
         player,
-        `Medis nukirstas: malkų – ${LOGS_PER_TREE} ir sėkla.`,
+        `Medis nukirstas: malkų – ${LOGS_PER_TREE[tree.level]} ir sėkla.`,
         "success",
       );
     }
     return true;
   }
-  private scatterWood({ position }: Tree) {
+  private scatterWood({ position, level }: Tree) {
     const s = this.state;
-    for (let i = 0; i <= LOGS_PER_TREE; i++) {
-      const offset = polar(1.05 + i * 0.13, (i * Math.PI) / 2 + 0.5);
+    const logs = LOGS_PER_TREE[level];
+    const turn = (Math.PI * 2) / (logs + 1);
+    for (let i = 0; i <= logs; i++) {
+      const offset = polar(1.05 + i * 0.13, i * turn + 0.5);
       s.drops.push({
         id: "D" + s.nextId++,
         position: { x: position.x + offset.x, z: position.z + offset.z },
-        kind: i === LOGS_PER_TREE ? "seed" : "log",
+        kind: i === logs ? "seed" : "log",
       });
     }
   }

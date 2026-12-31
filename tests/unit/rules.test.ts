@@ -32,6 +32,7 @@ import {
   FUEL_SECONDS,
   MAX_FUEL,
   NIGHT_SECONDS,
+  PLANT_DISTANCE,
   PLANT_GROWTH_SECONDS,
   WORLD_RADIUS,
 } from "../../src/domain/constants";
@@ -147,12 +148,47 @@ test("each 45 HP tree takes 15, 9, 5 hits, drops 3 logs and seed", () => {
     expect(sim.state.drops.filter((d) => d.kind === "seed")).toHaveLength(1);
   }
 });
-test("large trees need level two; bags do not stack", () => {
-  const sim = emptySim(),
-    tree = sim.world.trees.find((t) => t.large)!;
-  expect(sim.chop(tree, 3)).toBe(false);
-  sim.state.player.axe = 2;
-  expect(sim.chop(tree, 5)).toBe(true);
+test("a tree needs an axe of its own level", () => {
+  const sim = emptySim();
+  const canChop = (level: Level, axe: Level) => {
+    sim.state.player.axe = axe;
+    return sim.chop(
+      sim.world.trees.find((t) => t.level === level)!,
+      1,
+    );
+  };
+  const axesFor = (level: Level) =>
+    ([1, 2, 3] as const).filter((axe) => canChop(level, axe));
+  expect(axesFor(1)).toEqual([1, 2, 3]);
+  expect(axesFor(2)).toEqual([2, 3]);
+  expect(axesFor(3)).toEqual([3]);
+});
+test.each([
+  [1, 45, 3],
+  [2, 90, 4],
+  [3, 135, 5],
+] as const)(
+  "a tree of level %i has %i HP and gives %i logs",
+  (level, hp, logs) => {
+    const sim = emptySim();
+    sim.state.player.axe = 3;
+    const tree = sim.world.trees.find((t) => t.level === level)!;
+    sim.chop(tree, hp - 1);
+    expect(sim.state.drops).toEqual([]);
+    sim.chop(tree, 1);
+    const kinds = sim.state.drops.map(({ kind }) => kind);
+    expect(kinds).toEqual([...Array(logs).fill("log"), "seed"]);
+  },
+);
+test("trees of level three grow only far from the camp", () => {
+  const giants = generateWorld(42).trees.filter((t) => t.level === 3);
+  expect(giants.length).toBeGreaterThan(100);
+  expect(
+    Math.min(...giants.map(({ position }) => radius(position))),
+  ).toBeGreaterThanOrEqual(150);
+});
+test("bags do not stack", () => {
+  const sim = emptySim();
   expect(capacity(1)).toBe(5);
   expect(capacity(2)).toBe(10);
   expect(capacity(3)).toBe(15);
@@ -175,6 +211,53 @@ test("planting requires open ground outside both zones and grows in three days",
   expect(sim.world.trees).toHaveLength(count + 1);
   expect(sim.state.plants).toHaveLength(1);
 });
+/** A player on open ground who looks along the x axis. */
+function gardener() {
+  const sim = emptySim();
+  const { player } = sim.state;
+  player.inventory = ["seed", "seed"];
+  player.position = { x: 55, z: 0 };
+  player.yaw = Math.PI / 2;
+  return sim;
+}
+test("a seed goes into the ground in front of the player", () => {
+  const sim = gardener();
+  sim.plant();
+  const [plant] = sim.state.plants;
+  expect(plant!.position.x).toBeCloseTo(55 + PLANT_DISTANCE);
+  expect(plant!.position.z).toBeCloseTo(0);
+});
+test("two seeds do not share one place", () => {
+  const sim = gardener();
+  expect(sim.plant()).toBe(true);
+  expect(sim.plant()).toBe(false);
+  expect(sim.state.player.inventory).toEqual(["seed"]);
+});
+test("a seed does not go through a fence", () => {
+  const sim = gardener();
+  sim.state.structures.push({
+    id: "B1",
+    kind: "fence",
+    position: { x: 55 + PLANT_DISTANCE / 2, z: 0 },
+    yaw: Math.PI / 2,
+  });
+  expect(sim.plant()).toBe(false);
+});
+const growthNews = (sim: Simulation) =>
+  sim.events.filter(({ message }) => message.includes("išaugo")).length;
+test("the player hears once that a plant has grown, and not after a load", () => {
+  const sim = gardener();
+  sim.plant();
+  sim.state.elapsed += PLANT_GROWTH_SECONDS;
+  sim.step(0.1);
+  sim.step(0.1);
+  expect(growthNews(sim)).toBe(1);
+  sim.state.elapsed += 60;
+  const loaded = new Simulation(42, structuredClone(sim.state));
+  loaded.step(0.1);
+  expect(growthNews(loaded)).toBe(0);
+  expect(loaded.world.trees.some(({ id }) => id === "P1")).toBe(true);
+});
 test("predators see less at night, and trunks hide the player", () => {
   const s = createState(1);
   s.player.position = { x: 10, z: 0 };
@@ -190,7 +273,7 @@ test("predators see less at night, and trunks hide the player", () => {
     position: { x: 25, z: 0 },
     scale: 1,
     kind: "pine",
-    large: false,
+    level: 1,
     hp: 45,
   };
   expect(canSee(enemy, s, new Grid<Tree>([trunk]))).toBe(false);

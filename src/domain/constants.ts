@@ -15,9 +15,10 @@ export const WORLD_RADIUS = 420;
 export const NO_PLANT_RADIUS = 12;
 export const PLANT_GROWTH_DAYS: number = trees.plantGrowthDays;
 export const PLANT_GROWTH_SECONDS = PLANT_GROWTH_DAYS * DAY_SECONDS;
-export const TREE_HP: number = trees.hp;
-export const LARGE_TREE_HP: number = trees.largeHp;
-export const LOGS_PER_TREE: number = trees.logsPerTree;
+export const PLANT_DISTANCE: number = trees.plantDistance;
+export const TREE_HP = byLevel(trees.hp);
+export const PLANTED_TREE_HP: number = TREE_HP[1];
+export const LOGS_PER_TREE = byLevel(trees.logs);
 export const MAX_HP: number = player.maxHp;
 export const FIRE_HEALING_PER_SECOND: number = fire.healingPerSecond;
 export const COLD_DAMAGE_PER_SECOND: number = CONFIG.cold.damagePerSecond;
@@ -57,6 +58,11 @@ export const RESOURCE_NAMES = {
   coal: "Anglis",
   gas: "Degalai",
   seed: "Sėkla",
+} as const;
+export const TREE_NAMES = {
+  1: "Medis",
+  2: "Didelis medis",
+  3: "Milžiniškas medis",
 } as const;
 export const TOOL_NAMES = {
   axe: "Kirvis",

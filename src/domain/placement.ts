@@ -1,4 +1,4 @@
-import { TREE_HP, WORLD_RADIUS } from "./constants";
+import { PLANTED_TREE_HP, WORLD_RADIUS } from "./constants";
 import { isSameLevel } from "./climbing";
 import { isFenceBetween } from "./gates";
 import { angleDelta, angleTo, bound, distance, radius, towards } from "./math";
@@ -51,6 +51,8 @@ const WORKSHOP_GAP = 0.6;
 const STRUCTURE_GAP = 0.12;
 /** Joined fences touch at their ends, so the ends do not count as a collision. */
 const FENCE_END = 0.25;
+/** Free ground that a seed needs around it. */
+const SEED_SPACE = 2;
 const EDGE_OF_WORLD = 4;
 const SEARCH_RADIUS = 5;
 const CRATE_DISTANCE = 1.5;
@@ -177,7 +179,7 @@ function trunksNear(point: Vec2, { state, trees }: Surroundings) {
     .near(point, SEARCH_RADIUS)
     .filter((tree) => (state.treeHp[tree.id] ?? tree.hp) > 0);
   const seedlings = state.plants.filter(
-    ({ id }) => (state.treeHp[id] ?? TREE_HP) > 0,
+    ({ id }) => (state.treeHp[id] ?? PLANTED_TREE_HP) > 0,
   );
   return [...trunks, ...seedlings];
 }
@@ -208,6 +210,24 @@ export function placementProblem(
   if (state.structures.some((other) => collides(site, other)))
     return "Čia jau kažkas pastatyta.";
   return isOccupied(site, state) ? "Čia kažkas stovi." : null;
+}
+/** Whether a player who stands at `from` can put a seed into the ground at `spot`. */
+export function hasRoomForSeed(
+  from: Vec2,
+  spot: Vec2,
+  surroundings: Surroundings,
+) {
+  const { state, world } = surroundings;
+  return !(
+    isFenceBetween(state, from, spot) ||
+    state.structures.some((other) => gapTo(other, spot) < TRUNK_RADIUS) ||
+    world.chests.some(
+      ({ position }) => distance(position, spot) < CHEST_RADIUS + TRUNK_RADIUS,
+    ) ||
+    trunksNear(spot, surroundings).some(
+      ({ position }) => distance(position, spot) < SEED_SPACE,
+    )
+  );
 }
 function hasRoomForCrate(spot: Vec2, surroundings: Surroundings) {
   const { state, world } = surroundings;
