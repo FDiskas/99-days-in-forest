@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { distance, heightAt } from "../domain/math";
-import { watchedFriend } from "../domain/players";
+import { activePlayers, watchedFriend } from "../domain/players";
 import type { Simulation } from "../domain/simulation";
 import type { Cue } from "../domain/types";
 import { stormStrength } from "../domain/weather";
@@ -10,6 +10,14 @@ import { BloodView } from "./blood";
 import { CampfireView } from "./campfire";
 import { CharactersView } from "./characters";
 import { Composer } from "./composer";
+import {
+  cheaperThan,
+  detailFor,
+  DETAILS,
+  type DetailName,
+  type Quality,
+} from "./detail";
+import { FlameLights } from "./flame-lights";
 import { ForestView } from "./forest";
 import { FirstPersonView } from "./first-person-view";
 import { PlayerCamera } from "./player-camera";
@@ -23,6 +31,20 @@ import type { Scatter } from "./scatter";
 import { createTerrain } from "./terrain";
 import { Undergrowth } from "./undergrowth";
 const SHADOW_INTERVAL = { hardware: 1 / 30, software: 0.5 } as const;
+const LOW_PIXEL_SCALE = 0.65;
+const LEAST_PIXEL_SCALE = 0.58;
+/** A slow computer loses the shadows of flames before the picture gets very coarse. */
+const LEAST_SHARE_WITH_FLAME_SHADOWS = 0.8;
+const QUALITY_NAMES: Record<Quality, string> = {
+  auto: "Auto",
+  low: "Greita",
+  high: "Aukšta",
+};
+const NEXT_QUALITY: Record<Quality, Quality> = {
+  auto: "low",
+  low: "high",
+  high: "auto",
+};
 /** Longer frames are pauses or loading and say nothing about the graphics card. */
 const LONGEST_FAIR_FRAME = 0.1;
 /** Blows of friends far away do not shake the camera. */
@@ -44,6 +66,7 @@ export class GameView {
   private readonly renderer: WebGPURenderer;
   private readonly composer: Composer;
   private readonly atmosphere: Atmosphere;
+  private readonly flames: FlameLights;
   private readonly view: PlayerCamera;
   private forest: ForestView;
   private fire: CampfireView;
@@ -63,34 +86,39 @@ export class GameView {
   private pixelScale = 1;
   private maxPixelScale = 1;
   private samples: number[] = [];
-  private quality: "auto" | "low" | "high" = "auto";
+  private detail: DetailName;
   private nextQuality = 0;
   constructor(
     private readonly device: GraphicsDevice,
     private readonly sim: Simulation,
+    private quality: Quality = "auto",
   ) {
     const { renderer, isSoftware } = device;
     this.renderer = renderer;
     this.maxPixelScale = this.pixelScale = bestPixelRatio(device);
     renderer.setPixelRatio(this.pixelScale);
-    this.atmosphere = new Atmosphere(this.scene, isSoftware ? 1024 : 2048);
+    this.flames = new FlameLights(this.scene);
+    this.atmosphere = new Atmosphere(
+      this.scene,
+      isSoftware ? 1024 : 2048,
+      this.flames,
+    );
     this.view = new PlayerCamera(sim);
     this.scene.add(this.view.camera);
     this.composer = new Composer(device, this.scene, this.view.camera);
     this.sky = new SkyView(this.scene);
     this.rocks = createTerrain(this.scene, sim).rocks;
-    this.undergrowth = new Undergrowth(this.scene, sim, isSoftware);
-    this.undergrowth.sync();
+    this.undergrowth = new Undergrowth(this.scene, sim);
     this.forest = new ForestView(this.scene, sim);
     this.fire = new CampfireView({
       scene: this.scene,
       sim,
       composer: this.composer,
+      flames: this.flames,
       canSimulate: device.canSimulate,
     });
-    if (isSoftware) this.fire.setDetail("coarse");
     this.props = new PropsView(this.scene, sim);
-    this.structures = new StructuresView(this.scene, sim);
+    this.structures = new StructuresView(this.scene, sim, this.flames);
     this.characters = new CharactersView(this.scene, sim);
     this.blood = new BloodView(this.scene, (x, z) =>
       heightAt(x, z, sim.state.seed),
@@ -98,7 +126,10 @@ export class GameView {
     this.hands = new FirstPersonView(this.view.camera, sim.state.player.look);
     this.ring = new SafeRing(sim.state.seed);
     this.scene.add(this.ring.object, this.rain.object);
-    this.resize();
+    this.detail = detailFor(quality, device);
+    this.applyDetail();
+    this.undergrowth.sync();
+    this.setPixelScale(this.usualPixelScale);
   }
   resize() {
     const width =
@@ -116,6 +147,7 @@ export class GameView {
     this.props.prepare();
     await this.composer.compile();
     this.atmosphere.refreshShadow();
+    this.flames.prepareShadows();
     this.composer.render();
     await nextFrame();
     this.characters.hideModels();
@@ -137,11 +169,12 @@ export class GameView {
     this.atmosphere.update(elapsed, carrier.position, storm);
     this.view.update(
       { ...carrier, speed, isAirborne, dt },
-      this.atmosphere.viewDistance + 2,
+      this.atmosphere.viewDistanceFrom(camera.position) + 2,
     );
     this.sky.update(camera.position, this.atmosphere);
-    if (this.clock >= this.nextSync) {
-      this.forest.sync();
+    const hasNews = this.clock >= this.nextSync;
+    if (hasNews) {
+      this.forest.sync(this.view.reach);
       this.rocks.sync(carrier.position, this.view.reach);
       this.undergrowth.sync();
       this.props.sync(this.clock, this.view.reach);
@@ -151,13 +184,19 @@ export class GameView {
     this.fire.update(this.renderer, {
       time: this.clock,
       dt,
-      fogAtFire: this.atmosphere.fogAfter(camera.position.length()),
+      fogAtFire: this.atmosphere.fogOnFlame(camera.position.length()),
     });
     this.structures.update({
       time: this.clock,
       dt,
       viewer: carrier.position,
+      fogOnFlame: (metres) => this.atmosphere.fogOnFlame(metres),
+    });
+    this.flames.update({
+      viewer: camera.position,
+      darkness: this.atmosphere.darkness,
       fogAfter: (metres) => this.atmosphere.fogAfter(metres),
+      fogOnFlame: (metres) => this.atmosphere.fogOnFlame(metres),
     });
     this.characters.sync(
       { dt, camera, darkness: this.atmosphere.darkness },
@@ -165,6 +204,11 @@ export class GameView {
     );
     this.blood.update(dt);
     this.hands.update(player, { dt, speed: isAirborne ? 0 : speed });
+    if (hasNews) {
+      const { shadowPools } = this.flames;
+      this.forest.drawFlameShadows(shadowPools);
+      this.rocks.drawFlameShadows(shadowPools);
+    }
     const visibleSpace = this.view.frustum();
     this.forest.draw(visibleSpace);
     this.rocks.draw(visibleSpace);
@@ -174,12 +218,21 @@ export class GameView {
         this.clock +
         SHADOW_INTERVAL[this.device.isSoftware ? "software" : "hardware"];
     }
+    this.flames.castShadows(this.clock, visibleSpace, this.movers());
     this.composer.render();
   }
+  /** Everybody whose shadow can move. */
+  private movers() {
+    const { state } = this.sim;
+    return [...activePlayers(state), ...state.enemies].map(
+      ({ position }) => position,
+    );
+  }
   private refreshShadow() {
+    if (!DETAILS[this.detail].hasSunShadows) return;
     const litSpace = this.atmosphere.shadowFrustum();
-    this.forest.drawShadows(litSpace);
-    this.rocks.drawShadows(litSpace);
+    this.forest.drawSunShadows(litSpace);
+    this.rocks.drawSunShadows(litSpace);
     this.atmosphere.refreshShadow();
   }
   /**
@@ -247,29 +300,45 @@ export class GameView {
       calls: drawCalls,
       triangles,
       quality: this.quality,
+      detail: this.detail,
     };
   }
+  get chosenQuality() {
+    return this.quality;
+  }
+  get qualityName() {
+    return QUALITY_NAMES[this.quality];
+  }
   cycleQuality() {
-    this.quality =
-      this.quality === "auto"
-        ? "low"
-        : this.quality === "low"
-          ? "high"
-          : "auto";
-    this.setPixelScale(
-      this.quality === "low"
-        ? Math.min(0.65, this.maxPixelScale)
-        : this.maxPixelScale,
-    );
-    const detail = this.quality === "low" ? "coarse" : "fine";
-    this.atmosphere.setShadows(detail === "fine");
+    this.quality = NEXT_QUALITY[this.quality];
+    this.samples = [];
+    this.changeDetail(detailFor(this.quality, this.device));
+    this.setPixelScale(this.usualPixelScale);
+  }
+  /** Shows the world as a small model, for example behind the pause menu. */
+  setMiniature(isMiniature: boolean) {
+    this.composer.setMiniature(isMiniature);
+  }
+  private get usualPixelScale() {
+    return this.quality === "low"
+      ? Math.min(LOW_PIXEL_SCALE, this.maxPixelScale)
+      : this.maxPixelScale;
+  }
+  private changeDetail(name: DetailName) {
+    if (name === this.detail) return;
+    this.detail = name;
+    this.applyDetail();
+    // The next frame must already show the new shapes and shadows.
+    this.nextSync = this.nextShadow = 0;
+  }
+  private applyDetail() {
+    const detail = DETAILS[this.detail];
+    this.flames.setDetail(detail);
+    this.atmosphere.setShadows(detail.hasSunShadows);
+    this.forest.setDetail(detail.trees);
+    this.undergrowth.setDetail(detail.undergrowth);
     this.composer.setDetail(detail);
-    this.fire.setDetail(detail);
-    return this.quality === "auto"
-      ? "Auto"
-      : this.quality === "low"
-        ? "Greita"
-        : "Aukšta";
+    this.fire.setDetail(detail.fire);
   }
   private setPixelScale(scale: number) {
     this.pixelScale = scale;
@@ -284,16 +353,27 @@ export class GameView {
     this.nextQuality = this.clock + 3;
     const mean = this.samples.reduce((a, b) => a + b, 0) / this.samples.length;
     this.samples = [];
-    const next =
-      mean > 1 / 42
-        ? Math.max(0.58, this.pixelScale - 0.12)
-        : mean < 1 / 58
-          ? Math.min(this.maxPixelScale, this.pixelScale + 0.06)
-          : this.pixelScale;
-    if (Math.abs(next - this.pixelScale) > 0.015) this.setPixelScale(next);
+    if (mean > 1 / 42) this.drawLess();
+    else if (mean < 1 / 58) this.drawMorePixels();
+  }
+  /** Takes pixels first and then details. Details do not come back during the game. */
+  private drawLess() {
+    const floor =
+      this.detail === "finest"
+        ? this.maxPixelScale * LEAST_SHARE_WITH_FLAME_SHADOWS
+        : LEAST_PIXEL_SCALE;
+    const cheaper = cheaperThan(this.detail);
+    if (this.pixelScale > floor)
+      this.setPixelScale(Math.max(floor, this.pixelScale - 0.12));
+    else if (cheaper) this.changeDetail(cheaper);
+  }
+  private drawMorePixels() {
+    const next = Math.min(this.maxPixelScale, this.pixelScale + 0.06);
+    if (next - this.pixelScale > 0.015) this.setPixelScale(next);
   }
   dispose() {
     this.composer.dispose();
+    this.flames.dispose();
     this.fire.dispose();
     this.characters.dispose();
     this.props.dispose();

@@ -16,7 +16,7 @@ import { ICONS } from "./icons";
 import { screenBearing, headingLabel, radius } from "./domain/math";
 import type { Simulation } from "./domain/simulation";
 import { lootName } from "./domain/rules";
-import { isCold, isStormy } from "./domain/weather";
+import { isFreezing, isStormy } from "./domain/weather";
 import { isTableBuilt } from "./domain/structures";
 import type { ResourceKind, Slot, Target } from "./domain/types";
 import type { TouchMode } from "./touch/touch-mode";
@@ -316,15 +316,15 @@ export class UI {
     el("stamina-bar").classList.toggle("exhausted", p.exhausted);
     const weakness = Math.max(0, 1 - p.hp / (MAX_HP * LOW_HEALTH));
     el("vignette").style.setProperty("--weakness", weakness.toFixed(2));
-    el("frost").classList.toggle("cold", isCold(s) && p.condition === "up");
+    const isCold = p.condition === "up" && isFreezing(p, s);
+    el("frost").classList.toggle("cold", isCold);
     el("fuel").textContent = s.fuel > 0 ? formatTime(s.fuel) : "UŽGESĘS";
     el("fuel-bar").style.width =
       Math.min(100, (s.fuel / NIGHT_SECONDS) * 100) + "%";
-    el("safe-status").textContent =
-      s.fuel <= 0
-        ? isCold(s)
-          ? "ŠALTA · sveikata mažėja"
-          : "Apsaugos nėra"
+    el("safe-status").textContent = isCold
+      ? "ŠALTA · sveikata mažėja"
+      : s.fuel <= 0
+        ? "Apsaugos nėra"
         : sim.safe
           ? "SAUGU · teritorija " + sim.radius.toFixed(1) + " m"
           : "Už saugios teritorijos · " + sim.radius.toFixed(1) + " m";

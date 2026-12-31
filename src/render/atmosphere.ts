@@ -1,6 +1,16 @@
 import * as THREE from "three";
 import type { Node } from "three/webgpu";
-import { float, fog, positionView, positionWorld, uniform } from "three/tsl";
+import {
+  float,
+  Fn,
+  fog,
+  int,
+  Loop,
+  max,
+  positionView,
+  positionWorld,
+  uniform,
+} from "three/tsl";
 import {
   DAY_SECONDS,
   DAY_VISIBILITY,
@@ -8,7 +18,8 @@ import {
   NIGHT_VISIBILITY,
 } from "../domain/constants";
 import type { Vec2 } from "../domain/types";
-import { SHADOW_ONLY_LAYER } from "./layers";
+import type { FlameLights } from "./flame-lights";
+import { SHADOW_ONLY_LAYER, SUN_SHADOW_LAYER } from "./layers";
 import { daylight } from "./materials";
 import { beforeToneMapping } from "./tone";
 const SUNRISE_SECONDS = 15;
@@ -71,6 +82,10 @@ const createFogUniforms = () => ({
 });
 const cloudColor = new THREE.Color();
 type FogUniforms = ReturnType<typeof createFogUniforms>;
+/** Inside this share of its reach a flame drives the fog away completely. */
+const CLEAR_SHARE = 0.35;
+/** From this share of the largest distance on, the light of flames gets weaker. */
+const SIGHT_FADE = 0.55;
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 /** Owns the sky colour, fog and the one shadow-casting light: sun by day, moon by night. */
 export class Atmosphere {
@@ -81,7 +96,11 @@ export class Atmosphere {
   storm = 0;
   private readonly fill = new THREE.HemisphereLight("#c3d0dc", "#443f2f");
   private readonly key = new THREE.DirectionalLight();
-  constructor(scene: THREE.Scene, shadowMapSize: number) {
+  constructor(
+    scene: THREE.Scene,
+    shadowMapSize: number,
+    private readonly flames: FlameLights,
+  ) {
     const { shadow } = this.key;
     this.key.castShadow = true;
     shadow.mapSize.setScalar(shadowMapSize);
@@ -94,29 +113,42 @@ export class Atmosphere {
       far: 150,
     });
     shadow.camera.layers.enable(SHADOW_ONLY_LAYER);
+    shadow.camera.layers.enable(SUN_SHADOW_LAYER);
     shadow.bias = -0.0002;
     shadow.normalBias = 0.09;
     shadow.radius = 3;
     shadow.autoUpdate = false;
     shadow.needsUpdate = true;
-    (scene as THREE.Scene & { fogNode: Node }).fogNode = fogNode(this.fog);
+    (scene as THREE.Scene & { fogNode: Node }).fogNode = fogNode(
+      this.fog,
+      flames.fog,
+    );
     scene.add(this.key, this.key.target, this.fill);
   }
   get sky() {
     return this.fog.color.value;
   }
-  get viewDistance() {
-    return this.fog.far.value;
+  /** Metres to the end of the fog, or to the light of a flame behind it. */
+  viewDistanceFrom(viewer: THREE.Vector3) {
+    return Math.max(this.fog.far.value, this.flames.viewDistanceFrom(viewer));
   }
   /** Share of the light that fog takes on its way over this distance. */
   fogAfter(distance: number) {
     const { near, far } = this.fog;
     return smoothstep(distance, near.value, far.value) ** FOG_CURVE;
   }
+  /** Share of the light of a flame that is lost on its way over this distance. */
+  fogOnFlame(distance: number) {
+    const sight = this.flames.fog.sight.value;
+    if (!sight) return this.fogAfter(distance);
+    return Math.min(
+      this.fogAfter(distance),
+      smoothstep(distance, sight * SIGHT_FADE, sight),
+    );
+  }
   /** Shadows are drawn only when this is called, not for every frame. */
   refreshShadow() {
-    const { shadow } = this.key;
-    shadow.needsUpdate = shadow.intensity > 0;
+    this.key.shadow.needsUpdate = this.key.castShadow;
   }
   /** The space whose objects throw shadows into the picture. */
   shadowFrustum() {
@@ -125,9 +157,9 @@ export class Atmosphere {
     shadow.updateMatrices(this.key);
     return shadow.getFrustum();
   }
-  /** `castShadow` stays on, because a change of it rebuilds every shader. */
+  /** A change rebuilds every shader, so only a new level of detail may call this. */
   setShadows(isEnabled: boolean) {
-    this.key.shadow.intensity = isEnabled ? 1 : 0;
+    this.key.castShadow = isEnabled;
   }
   update(elapsed: number, player: Vec2, storm: number) {
     this.storm = storm;
@@ -181,11 +213,31 @@ export class Atmosphere {
     this.fog.far.value = mix((m) => m.fogFar);
   }
 }
+/** 1 where a flame lights the place, 0 in the dark and where the flame is too far away. */
+const litByFlame = ({ pools, count, sight }: FlameLights["fog"]) =>
+  Fn(() => {
+    const light = float(0).toVar();
+    Loop(
+      { start: int(0), end: count, type: "int", condition: "<" },
+      ({ i }) => {
+        const pool = pools.element(i);
+        const share = positionWorld.distance(pool.xyz).div(pool.w);
+        light.assign(max(light, share.smoothstep(CLEAR_SHARE, 1).oneMinus()));
+      },
+    );
+    const loss = positionView.z
+      .negate()
+      .smoothstep(sight.mul(SIGHT_FADE), sight.add(0.01));
+    return light.mul(loss.oneMinus());
+  })();
 /**
  * Distance fog and ground mist. The mix happens in linear light, where a pale fog
  * covers dark trees too early, so the curve starts slowly.
  */
-function fogNode({ color, near, far }: FogUniforms) {
+function fogNode(
+  { color, near, far }: FogUniforms,
+  flames: FlameLights["fog"],
+) {
   const depth = positionView.z.negate();
   const distanceFog = depth.smoothstep(near, far);
   const groundMist = positionWorld.y
@@ -193,6 +245,9 @@ function fogNode({ color, near, far }: FogUniforms) {
     .oneMinus()
     .mul(depth.smoothstep(float(6), float(70)))
     .mul(0.42);
-  const clearness = distanceFog.oneMinus().mul(groundMist.oneMinus());
+  const clearness = max(
+    distanceFog.oneMinus().mul(groundMist.oneMinus()),
+    litByFlame(flames),
+  );
   return fog(beforeToneMapping(color.rgb), clearness.oneMinus().pow(FOG_CURVE));
 }

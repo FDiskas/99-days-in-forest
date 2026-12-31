@@ -137,6 +137,62 @@ test("a storm brings rain, a weaker fire and cold", async ({ page }) => {
   await picture(page, "storm-cold");
   expect(errors).toEqual([]);
 });
+test("the night freezes people outside the ring of a burning fire", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const state = campState({ elapsed: DAYLIGHT_SECONDS + 20, fuel: 200 });
+  const edge = fireRadius(state.fuel);
+  state.player.position = { x: 0, z: edge - 3 };
+  const errors = await open(page, state);
+  await expect(page.locator("#safe-status")).toContainText("SAUGU");
+  await page.waitForTimeout(2500);
+  expect((await stateOf(page)).player.hp).toBe(100);
+  await page.evaluate(
+    (z) => window.__forestTest.testPose({ x: 0, z }, Math.PI),
+    edge + 4,
+  );
+  await expect(page.locator("#safe-status")).toContainText("ŠALTA");
+  await page.waitForTimeout(2500);
+  const frozen = (await stateOf(page)).player.hp;
+  expect(frozen).toBeLessThan(99.5);
+  await page.evaluate(
+    (z) => window.__forestTest.testPose({ x: 0, z }, Math.PI),
+    edge - 3,
+  );
+  await expect(page.locator("#safe-status")).toContainText("SAUGU");
+  await expect
+    .poll(async () => (await stateOf(page)).player.hp)
+    .toBeGreaterThan(frozen);
+  expect(errors).toEqual([]);
+});
+test("every graphics quality and the miniature of the pause draw without errors", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const state = campState({ elapsed: DAYLIGHT_SECONDS + 20, fuel: 200 });
+  const torch = { kind: "torch" as const, yaw: 0 };
+  state.structures = [
+    ...ring(),
+    { ...torch, id: "B90", position: { x: 4, z: 6 } },
+    { ...torch, id: "B91", position: { x: -5, z: 4 } },
+  ];
+  state.player.position = { x: 3, z: -5 };
+  const errors = await open(page, state);
+  const names = new Set<string>();
+  for (let step = 0; step < 4; step++) {
+    names.add(await page.locator("#quality").innerText());
+    await page.waitForTimeout(700);
+    await page.keyboard.press("KeyP");
+    await expect(page.locator("#pause-menu")).toBeVisible();
+    await page.waitForTimeout(300);
+    await picture(page, `pause-${step}`);
+    await page.locator("#resume").click();
+    await page.keyboard.press("KeyK");
+  }
+  expect(names.size).toBe(3);
+  expect(errors).toEqual([]);
+});
 test("a drawn wolf runs with its head first", async ({ page }) => {
   test.setTimeout(120000);
   const state = campState({ elapsed: 60 });

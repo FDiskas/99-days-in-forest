@@ -3,10 +3,9 @@ import { color, mix, vec4 } from "three/tsl";
 import { CONFIG } from "../../config";
 import { distance } from "../../domain/math";
 import type { Structure, Vec2 } from "../../domain/types";
+import type { FlameLight, FlameLights } from "../flame-lights";
 import { SpriteCloud } from "../sprite-cloud";
 import { TORCH_HEIGHT } from "./models";
-/** A new light would rebuild every shader, so a fixed number serves the nearest torches. */
-const LIGHT_COUNT = 4;
 const LIGHT_POWER = 26;
 const FADE_SECONDS = 0.35;
 const FLAME_COUNT = 24;
@@ -18,22 +17,14 @@ export type TorchFrame = {
   time: number;
   dt: number;
   viewer: Vec2;
-  /** Share of the light that fog takes on its way over this distance. */
-  fogAfter: (distance: number) => number;
+  /** Share of the light of a flame that fog takes on its way over this distance. */
+  fogOnFlame: (distance: number) => number;
 };
-type Lamp = { light: THREE.PointLight; torch: Structure | null; glow: number };
+type Lamp = { torch: Structure | null; glow: number };
 /** Flames and light of the torches near the viewer. */
 export class Torches {
-  private readonly lamps: Lamp[] = Array.from({ length: LIGHT_COUNT }, () => ({
-    light: new THREE.PointLight(
-      "#ff9440",
-      0,
-      CONFIG.structures.torchLightRadius,
-      1.6,
-    ),
-    torch: null,
-    glow: 0,
-  }));
+  /** The torch that each light serves now. */
+  private readonly lamps = new Map<FlameLight, Lamp>();
   private readonly flames = new SpriteCloud(
     FLAME_COUNT * PUFFS_PER_FLAME,
     (material, { look, softness }) => {
@@ -46,10 +37,11 @@ export class Torches {
   );
   constructor(
     scene: THREE.Scene,
+    private readonly lights: FlameLights,
     private readonly ground: (position: Vec2) => number,
   ) {
     this.flames.positions.array.fill(HIDDEN_HEIGHT);
-    scene.add(this.flames.object, ...this.lamps.map(({ light }) => light));
+    scene.add(this.flames.object);
   }
   update(structures: Structure[], frame: TorchFrame) {
     const near = structures
@@ -58,41 +50,76 @@ export class Torches {
       .sort((a, b) => a.gap - b.gap)
       .slice(0, FLAME_COUNT);
     this.shine(
-      near.slice(0, LIGHT_COUNT).map(({ torch }) => torch),
+      near.map(({ torch }) => torch),
       frame,
     );
     this.flames.object.visible = near.length > 0;
     if (near.length) this.burn(near, frame);
   }
-  private shine(wanted: Structure[], { time, dt }: TorchFrame) {
-    for (const lamp of this.lamps) {
-      const isWanted = lamp.torch !== null && wanted.includes(lamp.torch);
-      lamp.glow = THREE.MathUtils.clamp(
-        lamp.glow + (isWanted ? dt : -dt) / FADE_SECONDS,
-        0,
-        1,
-      );
-      if (!lamp.glow) this.moveLamp(lamp, wanted);
-    }
-    this.lamps.forEach(({ light, glow }, i) => {
+  /**
+   * The nearest torches get the lights with shadows. While such a light changes its
+   * torch, a light without shadows fills the gap, so that no torch goes dark.
+   */
+  private shine(near: Structure[], frame: TorchFrame) {
+    const { shadowTorches, plainTorches } = this.lights;
+    this.serve(shadowTorches, near, { ...frame, share: () => 1 });
+    const missing = (torch: Structure) => 1 - this.glowOf(torch, shadowTorches);
+    this.serve(
+      plainTorches,
+      near.filter((torch) => missing(torch) > 0),
+      { ...frame, share: missing },
+    );
+  }
+  private glowOf({ id }: Structure, lights: FlameLight[]) {
+    const lamp = lights
+      .map((light) => this.lampOf(light))
+      .find(({ torch }) => torch?.id === id);
+    return lamp?.glow ?? 0;
+  }
+  private lampOf(light: FlameLight): Lamp {
+    const known = this.lamps.get(light);
+    if (known) return known;
+    const lamp: Lamp = { torch: null, glow: 0 };
+    this.lamps.set(light, lamp);
+    return lamp;
+  }
+  private serve(
+    lights: FlameLight[],
+    near: Structure[],
+    { time, dt, share }: TorchFrame & { share: (torch: Structure) => number },
+  ) {
+    const wanted = near.slice(0, lights.length);
+    lights.forEach((light, i) => {
+      const lamp = this.lampOf(light);
+      const torch = wanted.find(({ id }) => id === lamp.torch?.id);
+      const goal = torch ? share(torch) : 0;
+      const step = dt / FADE_SECONDS;
+      lamp.glow += THREE.MathUtils.clamp(goal - lamp.glow, -step, step);
+      if (!lamp.glow && !torch) this.changeTorch(light, lights, wanted);
       const flicker =
         1 + 0.12 * Math.sin(time * 13.7 + i * 2) * Math.sin(time * 5.1 + i);
-      light.intensity = LIGHT_POWER * glow * flicker;
+      light.shine(
+        LIGHT_POWER * lamp.glow * flicker,
+        CONFIG.structures.torchLightRadius,
+      );
     });
   }
-  private moveLamp(lamp: Lamp, wanted: Structure[]) {
-    const next = wanted.find((torch) =>
-      this.lamps.every((other) => other.torch !== torch),
-    );
-    lamp.torch = next ?? null;
+  private changeTorch(
+    light: FlameLight,
+    lights: FlameLight[],
+    wanted: Structure[],
+  ) {
+    const served = lights.map((other) => this.lampOf(other).torch?.id);
+    const next = wanted.find(({ id }) => !served.includes(id));
+    this.lampOf(light).torch = next ?? null;
     if (!next) return;
     const { x, z } = next.position;
-    const y = this.ground(next.position) + TORCH_HEIGHT + 0.35;
-    lamp.light.position.set(x, y, z);
+    light.moveTo(x, this.ground(next.position) + TORCH_HEIGHT + 0.35, z);
+    light.hasNewPlace();
   }
   private burn(
     near: { torch: Structure; gap: number }[],
-    { time, fogAfter }: TorchFrame,
+    { time, fogOnFlame }: TorchFrame,
   ) {
     const { positions, looks } = this.flames;
     for (let flame = 0; flame < FLAME_COUNT; flame++) {
@@ -101,7 +128,7 @@ export class Torches {
         ? this.ground(source.torch.position) + TORCH_HEIGHT
         : HIDDEN_HEIGHT;
       const { x, z } = source?.torch.position ?? { x: 0, z: 0 };
-      const clearness = source ? 1 - fogAfter(source.gap) : 0;
+      const clearness = source ? 1 - fogOnFlame(source.gap) : 0;
       for (let puff = 0; puff < PUFFS_PER_FLAME; puff++) {
         const i = flame * PUFFS_PER_FLAME + puff;
         const age = (time * 1.7 + puff / PUFFS_PER_FLAME + flame * 0.37) % 1;

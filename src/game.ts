@@ -108,7 +108,7 @@ export class Game {
       pause: () => this.pause(),
       menu: () => this.menu(),
       mute: () => this.ui.mute(this.audio.toggle()),
-      quality: () => this.ui.quality(this.view?.cycleQuality() || "Auto"),
+      quality: () => this.changeQuality(),
       camera: () => this.switchCamera(),
       slot: (slot) => this.slot(slot),
       select: (n) => this.select(n),
@@ -144,7 +144,7 @@ export class Game {
       crouch: () => this.crouch(),
       next: () => this.next(),
       turnKit: (step) => this.turnKit(step),
-      quality: () => this.ui.quality(this.view?.cycleQuality() || "Auto"),
+      quality: () => this.changeQuality(),
       camera: () => this.switchCamera(),
       select: (n) => this.select(n),
     };
@@ -153,8 +153,7 @@ export class Game {
     new Fullscreen(container, this.touchMode, () => this.pause());
     addEventListener("resize", () => {
       this.view?.resize();
-      if (this.mode !== "playing")
-        requestAnimationFrame(() => this.renderFrame(0));
+      this.redraw();
     });
     addEventListener("beforeunload", (event) => {
       if (this.mode === "playing" || this.mode === "pause") this.save();
@@ -203,7 +202,11 @@ export class Game {
       await Promise.all([loadAssets(), prepareAnimals()]);
       this.sim = createWorld();
       this.placements = this.sim.state.player.placements;
-      this.view = new GameView(await this.startDevice(), this.sim);
+      this.view = new GameView(
+        await this.startDevice(),
+        this.sim,
+        this.view?.chosenQuality,
+      );
       const [physics] = await Promise.all([
         Physics.init(this.sim),
         this.view.warmUp(),
@@ -320,7 +323,7 @@ export class Game {
     if (!this.sim) return;
     if (!this.party.session)
       this.partyUI.showRoom({ code: null, isGuest: false });
-    this.mode = "playing";
+    this.enter("playing");
     this.ui.showPlaying();
     this.save();
     void this.audio
@@ -358,6 +361,24 @@ export class Game {
     if (!ok) this.sim.emit("Nepavyko išsaugoti žaidimo.", "danger");
     return ok;
   }
+  /** Behind the pause menu the forest looks like a small model. */
+  private enter(mode: Mode) {
+    this.mode = mode;
+    this.view?.setMiniature(mode === "pause");
+    this.redraw();
+  }
+  /** Shows a change while the game stands still. */
+  private redraw() {
+    requestAnimationFrame(() => {
+      if (!this.isRunning && !this.changing) this.renderFrame(0);
+    });
+  }
+  private changeQuality() {
+    if (!this.view) return;
+    this.view.cycleQuality();
+    this.ui.quality(this.view.qualityName);
+    this.redraw();
+  }
   private freeControls() {
     this.input.unlock();
     this.touch.release();
@@ -367,7 +388,7 @@ export class Game {
   }
   private pause() {
     if (this.mode !== "playing") return;
-    this.mode = "pause";
+    this.enter("pause");
     this.freeControls();
     this.showPause();
   }
@@ -380,7 +401,7 @@ export class Game {
   }
   private resume() {
     if (this.mode !== "pause") return;
-    this.mode = "playing";
+    this.enter("playing");
     this.ui.showPlaying();
     this.input.lock();
     void this.audio.start().catch(() => {});
@@ -388,13 +409,13 @@ export class Game {
   private menu() {
     if (this.mode === "playing" || this.mode === "pause") this.save();
     this.party.leave();
-    this.mode = "menu";
+    this.enter("menu");
     this.freeControls();
     this.ui.showMenu(readRecord(localStorage), !!readSave(localStorage));
   }
   private death() {
     if (!this.sim) return;
-    this.mode = "dead";
+    this.enter("dead");
     this.freeControls();
     if (!this.party.guest) deleteSave(localStorage);
     this.party.leave();
@@ -706,11 +727,11 @@ export class Game {
     const chest = sim.world.chests[0];
     return chest ? { kind: "chest", chest } : null;
   }
-  testPose(position: { x: number; z: number }, yaw: number) {
+  testPose(position: { x: number; z: number }, yaw: number, altitude = 0) {
     if (!this.sim || !this.physics) return;
     this.physics.teleport(
       position,
-      heightAt(position.x, position.z, this.sim.state.seed),
+      heightAt(position.x, position.z, this.sim.state.seed) + altitude,
     );
     this.sim.state.player.yaw = yaw;
   }

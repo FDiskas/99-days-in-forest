@@ -14,6 +14,7 @@ import type { Structure, StructureKind, Vec2 } from "../../domain/types";
 import { Crates } from "./crates";
 import { Gates } from "./gates";
 import { pbr } from "../assets";
+import type { FlameLights } from "../flame-lights";
 import { forestMaterial } from "../materials";
 import {
   BLADE_HEIGHT,
@@ -96,6 +97,13 @@ function bladeGeometry() {
     bevelEnabled: false,
   }).translate(0, 0, -0.006);
 }
+/** The flame burns right above the head of its torch, so this shadow would be a large disc. */
+function dropHeadShadow(torch: THREE.Object3D, head: THREE.Material) {
+  torch.traverse((mesh) => {
+    if (mesh instanceof THREE.Mesh && mesh.material === head)
+      mesh.castShadow = false;
+  });
+}
 /** The rows of a pyramid, from the lowest log to the top. */
 function logPile() {
   return Array.from({ length: PILE_WIDTH }, (_, row) =>
@@ -136,8 +144,11 @@ export class StructuresView {
   constructor(
     private readonly scene: THREE.Scene,
     private readonly sim: Simulation,
+    flames: FlameLights,
   ) {
-    this.torches = new Torches(scene, (position) => this.height(position));
+    this.torches = new Torches(scene, flames, (position) =>
+      this.height(position),
+    );
     this.crates = new Crates(scene, this.dressed(crateModel()), {
       locate: (object, place) => this.locate(object, place),
       groundAround: (place) => this.groundAround(place),
@@ -290,6 +301,7 @@ export class StructuresView {
   }
   private addBuilt(structure: Structure) {
     const group = this.assembled(structure.kind, this.groundAround(structure));
+    if (structure.kind === "torch") dropHeadShadow(group, this.materials.dark);
     if (structure.kind === "gate")
       this.gates.add(
         structure,

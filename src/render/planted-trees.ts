@@ -3,6 +3,7 @@ import { distance, heightAt } from "../domain/math";
 import { chanceOf, growthOf, treeFrom } from "../domain/rules";
 import type { Simulation } from "../domain/simulation";
 import type { Plant, TreeKind } from "../domain/types";
+import type { Fineness } from "./detail";
 import { leafColor } from "./leaf-color";
 import { TreeModel, type TreeDetail } from "./tree-geometry";
 import type { TreeMaterials } from "./tree-materials";
@@ -15,7 +16,8 @@ const GROWTH_CURVE = 1.5;
 /** Each step has its own shape. Between two steps a tree only gets larger. */
 const AGE_STEPS = [SEEDLING_AGE, 0.105, 0.16, 0.24, 0.36, 0.52, 0.74, 1];
 const YOUNG_AGE = 0.3;
-const NEAR_DISTANCE = 49;
+/** Grown trees that are further away get the simple shape. */
+const NEAR_DISTANCE: Record<Fineness, number> = { fine: 49, coarse: 15 };
 const FIRST_CAPACITY = 32;
 /** Radians by which a trunk may lean to each side. */
 const LARGEST_LEAN = 0.05;
@@ -140,10 +142,11 @@ class GrowingShape {
     private readonly scene: THREE.Scene,
     private readonly look: Omit<StepLook, "detail">,
   ) {}
-  stepFor(age: number, gap: number) {
-    if (age === 1 && gap > NEAR_DISTANCE) return this.step(1, "far");
+  stepFor(age: number, gap: number, fineness: Fineness) {
+    if (age === 1 && gap > NEAR_DISTANCE[fineness]) return this.step(1, "far");
     const size = AGE_STEPS.filter((step) => step <= age).at(-1)!;
-    return this.step(size, size < YOUNG_AGE ? "young" : "near");
+    const isSimple = size < YOUNG_AGE || fineness === "coarse";
+    return this.step(size, isSimple ? "young" : "near");
   }
   private step(age: number, detail: TreeDetail) {
     const key = detail + age;
@@ -165,6 +168,7 @@ class GrowingShape {
 export class PlantedTrees {
   private readonly shapes = new Map<string, GrowingShape>();
   private readonly individuals = new Map<string, Individual>();
+  private fineness: Fineness = "fine";
   constructor(
     scene: THREE.Scene,
     private readonly sim: Simulation,
@@ -176,6 +180,9 @@ export class PlantedTrees {
         const look = { model, materials: materials[kind] };
         this.shapes.set(modelName(kind, seed), new GrowingShape(scene, look));
       }
+  }
+  setDetail(fineness: Fineness) {
+    this.fineness = fineness;
   }
   sync(viewDistance: number) {
     const { state } = this.sim;
@@ -196,7 +203,10 @@ export class PlantedTrees {
     dummy.position.set(x, heightAt(x, z, seed), z);
     dummy.rotation.copy(look.rotation);
     const age = ageOf(plant, elapsed);
-    this.shapes.get(look.model)!.stepFor(age, gap).add(dummy, age, look);
+    this.shapes
+      .get(look.model)!
+      .stepFor(age, gap, this.fineness)
+      .add(dummy, age, look);
   }
   private lookOf(plant: Plant) {
     const known = this.individuals.get(plant.id);

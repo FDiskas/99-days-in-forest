@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Action } from "../../src/domain/actions";
 import { TABLE_LOGS } from "../../src/domain/constants";
 import { towards } from "../../src/domain/math";
-import { TABLE } from "../../src/domain/structures";
+import { FENCE_HEIGHT, TABLE } from "../../src/domain/structures";
 import type { Look } from "../../src/domain/types";
 import { spawnEnemy } from "../../src/domain/enemies";
 import { Simulation } from "../../src/domain/simulation";
@@ -227,6 +227,21 @@ describe("playing", () => {
     play([guest], 0.2);
     expect(body!.altitude).toBe(4);
   });
+  test.each(["fence", "gate"] as const)(
+    "the host sees a guest on top of a %s and not inside it",
+    async (kind) => {
+      const { sim, join, play } = openGame();
+      const guest = await join("Ona");
+      const position = { x: 60, z: 60 };
+      sim.state.structures = [{ id: "B1", kind, position, yaw: 0 }];
+      guest.sim.move({ x: 61, z: 60.3, altitude: FENCE_HEIGHT });
+      play([guest], 0.2);
+      expect(sim.state.companions[0]!.altitude).toBeCloseTo(FENCE_HEIGHT);
+      guest.sim.move({ x: 61, z: 62, altitude: FENCE_HEIGHT });
+      play([guest], 0.2);
+      expect(sim.state.companions[0]!.altitude).toBeLessThan(2);
+    },
+  );
   test("things out of reach stay where they are", async () => {
     const { sim, join, play } = openGame();
     const guest = await join("Ona");

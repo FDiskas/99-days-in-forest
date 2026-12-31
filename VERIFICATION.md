@@ -5,9 +5,9 @@ Tested in headless Chrome on one computer with an RTX 4080 SUPER. No other devic
 ## Results
 
 - `bun run typecheck`, `bun run lint`, `bun run build` passed.
-- `bun run test`: 274 tests, 12858 assertions passed.
-- Browser scenarios with WebGPU: 24 of 24 passed in one run, without page or shader errors.
-- Browser scenarios without a graphics card (WebGL 2 in software): 8 of 9 passed in an earlier version. The long survival scenario failed, because the page needed more than 30 s to load again. This was not repeated after the changes of sound, wheel and spectator camera. With the new trees only planting and all ages of planted trees were checked this way, without errors. The workshop scenario (number 10) also passed this way.
+- `bun run test`: 304 tests, 12926 assertions passed.
+- Browser scenarios with WebGPU: 33 of 33 passed in one run, without page or shader errors.
+- Browser scenarios without a graphics card (WebGL 2 in software): 25 of 33 passed with four at once. Alone, 5 of the other 8 passed. The survival scenario and the wolf that turns its head failed, because about 3 frames per second are too few for their time limits. Scenario 6 passed alone after its fence step got more time.
 - Production build: 25 MB, main script 6.14 MB raw (about 2.21 MB gzip). The Vite large-chunk warning remains.
 
 ## Day length
@@ -37,6 +37,11 @@ One day lasts 5 minutes: 3 of daylight and 2 of night. Checked in Chrome with We
 14. The woman is chosen in the menu, plays, and is still chosen after a reload. In scenario 6 the guest is a woman and the host sees it.
 15. Space jumps. Ctrl crouches until it is pressed again, and W is slow meanwhile.
 16. The browser asks before it closes a running game while Ctrl is held.
+
+17. At night a player inside the ring of a burning fire keeps 100 HP, loses health outside it and recovers after the return.
+18. All three quality modes and the pause draw a camp with fences and torches at night without errors.
+
+In scenario 6 the host also sees the guest on top of a fence, not inside it.
 
 Scenario 6 also covers the workshop: the guest saws, crafts and builds a torch, and the host takes it down.
 
@@ -88,6 +93,28 @@ Camera of a player who is out and watches a running friend, two tabs, 2.5 s at 6
 | Guest watches the host                                   | 7.47 m/s | 1.10 m/s           |
 
 Two different networks, three or four real players and slow connections were not tested.
+
+## Firelight, low quality and the pause
+
+Checked by eye in pictures of 1920×1080 from Chrome with WebGPU:
+
+- High quality: people, the player, fences and torches throw shadows from the campfire and from torches. The lit camp was seen through the fog from 67 m, its glow from 90 m. Between 90 and 120 m no picture was taken.
+- Low quality: simpler trees, less undergrowth, no shadows. Trees near the camera show large leaf cards.
+- The pause blurs the top and the bottom of the view, by day and at night.
+
+1920×1080 without the 60 Hz limit, 400 frames, one run for each scene. "High" and "low" are the modes of the K key.
+
+| Scene                     | High before, median / p95 | High now, median / p95 | Low before, median / p95 | Low now, median / p95 | Triangles, low before / now |
+| ------------------------- | ------------------------- | ---------------------- | ------------------------ | --------------------- | --------------------------- |
+| Night, in the camp        | 1.0 / 1.5 ms              | 2.0 / 3.6 ms           | 0.7 / 1.0 ms             | 0.7 / 0.9 ms          | 254k / 132k                 |
+| Night, 34 m from the fire | 1.1 / 1.5 ms              | 2.0 / 2.9 ms           | 0.9 / 1.2 ms             | 0.9 / 1.2 ms          | not noted / 141k            |
+| Night, 90 m from the fire | 1.1 / 1.6 ms              | 2.0 / 3.1 ms           | 0.7 / 0.9 ms             | 0.6 / 0.9 ms          | not noted / 130k            |
+| Forest by day             | 1.2 / 1.6 ms              | 2.2 / 2.8 ms           | 0.8 / 1.2 ms             | 0.7 / 1.1 ms          | 449k / 181k                 |
+
+- High quality costs about twice the frame time of before. With 3 enemies at the fire it took 2.4 / 7.5 ms.
+- Low quality draws about half of the triangles or fewer. This card is too fast to show a gain in time. No weak card and no phone was tested.
+- A change to high quality freezes the game once for 0.15-0.3 s. Single frames of 0.12 and 0.7 s were seen shortly after it.
+- WebGL 2 in software, 1280×720: 373 ms per frame before, 385 ms now (one run each). Not playable, as before.
 
 ## Performance
 
@@ -149,7 +176,7 @@ Night, burning fire, 7 wolves and 6 wild humans, 1280×720, without the 60 Hz li
 | With structures    | 347        | 3.4 / 4.7 ms | 9.3 ms        |
 
 - After about 10 s the player who stood still had 3 HP without the fences and 100 HP behind them. No enemy came through the ring.
-- Only the 4 torches nearest to the player light the ground. The others show only the flame.
+- In this version only the 4 torches nearest to the player lit the ground. High quality now lights 10.
 
 ## Balance, simulated
 

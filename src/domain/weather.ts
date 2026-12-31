@@ -2,7 +2,8 @@ import { CONFIG } from "../config";
 import { DAY_SECONDS } from "./constants";
 import { clamp, rng } from "./math";
 import { dayFrom, isNight } from "./rules";
-import type { State } from "./types";
+import { isExposed } from "./players";
+import type { Player, State } from "./types";
 const {
   firstDay,
   chancePerDay,
@@ -34,6 +35,11 @@ export function stormStrength({ seed, elapsed }: Moment) {
 export const isStormy = (moment: Moment) => stormStrength(moment) > 0;
 export const fuelBurnRate = (moment: Moment) =>
   1 + (burnRate - 1) * stormStrength(moment);
-/** Without a fire, nights and storms are too cold for people. */
+/** Every night is cold. A storm by day is cold only without a fire. */
 export const isCold = (state: Moment & Pick<State, "fuel">) =>
-  state.fuel <= 0 && (isNight(state.elapsed) || isStormy(state));
+  isNight(state.elapsed) || (state.fuel <= 0 && isStormy(state));
+/** Only the ring of the campfire keeps people warm. Torches do not. */
+export const isFreezing = (
+  player: Player,
+  state: Moment & Pick<State, "fuel">,
+) => isCold(state) && isExposed(player, state);

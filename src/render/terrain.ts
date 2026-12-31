@@ -13,7 +13,7 @@ import type { Simulation } from "../domain/simulation";
 import { pbr, texture } from "./assets";
 import { DRAW_ORDER } from "./layers";
 import { forestMaterial } from "./materials";
-import { Scatter, type Spot } from "./scatter";
+import { EVERYWHERE, Scatter, type Spot } from "./scatter";
 import { terrainData } from "./terrain-data";
 const ROCK_COUNT = 700;
 const dummy = new THREE.Object3D();
@@ -86,9 +86,11 @@ function createRocks(scene: THREE.Scene, seed: number) {
     color: "#a7aaa0",
     roughness: 0.95,
   });
+  const parts = [{ geometry, material }];
   return new Scatter(scene, spots, {
-    parts: [{ geometry, material }],
-    renderOrder: DRAW_ORDER.rocks,
+    levels: [{ parts, renderOrder: DRAW_ORDER.rocks, range: EVERYWHERE }],
+    sunCasters: parts,
+    flameCasters: parts,
   });
 }
 /** Builds the ground. Its rocks are culled one by one, like the trees. */

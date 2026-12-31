@@ -48,7 +48,10 @@ export const CONFIG = {
     maxFuelDays: 3,
     healingPerSecond: 0.35,
   },
-  /** At night and in a storm everybody freezes while the campfire is out. */
+  /**
+   * At night everybody outside the ring of the campfire freezes. In a storm by day
+   * people freeze only while the campfire is out.
+   */
   cold: {
     damagePerSecond: 0.4,
   },

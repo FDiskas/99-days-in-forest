@@ -7,7 +7,7 @@ export type TreeGeometry = {
   trunk: THREE.BufferGeometry;
   foliage: THREE.BufferGeometry;
 };
-export type TreeDetail = "near" | "young" | "far";
+export type TreeDetail = "near" | "young" | "far" | "sparse";
 const DETAIL: Record<TreeDetail, DetailLevel> = {
   near: {},
   young: { sectionStride: 2, leafStride: 2, leafScale: 1.3 },
@@ -16,6 +16,14 @@ const DETAIL: Record<TreeDetail, DetailLevel> = {
     segmentFactor: 0.4,
     leafStride: 4,
     leafScale: 1.9,
+    billboard: "single",
+  },
+  /** A bare trunk with few large leaf cards. */
+  sparse: {
+    sectionStride: 6,
+    segmentFactor: 0.4,
+    leafStride: 9,
+    leafScale: 2.7,
     billboard: "single",
   },
 };
@@ -56,7 +64,19 @@ function grow(options: TreeOptions, detail: TreeDetail): TreeGeometry {
   const tree = new Tree();
   tree.options.copy(options);
   const { branches, leaves } = tree.createGeometry(DETAIL[detail]);
+  if (detail === "sparse") cutBranches(branches, options);
   return { trunk: branches, foliage: leaves };
+}
+/** Keeps only the trunk, which the generator always puts first. */
+function cutBranches(
+  branches: THREE.BufferGeometry,
+  { branch: { sections, segments } }: TreeOptions,
+) {
+  const { sectionStride = 1, segmentFactor = 1 } = DETAIL.sparse;
+  const rings = Math.ceil(sections[0] / sectionStride);
+  const sides = Math.max(3, Math.round(segments[0] * segmentFactor));
+  const corners = branches.index!.array.slice(0, rings * sides * 6);
+  branches.setIndex(new THREE.BufferAttribute(corners, 1));
 }
 function heightOf({ trunk }: TreeGeometry) {
   trunk.computeBoundingBox();

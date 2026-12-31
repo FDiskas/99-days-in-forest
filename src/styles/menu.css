@@ -116,6 +116,14 @@
   border-radius: 3px;
   white-space: nowrap;
 }
+/** The miniature behind the pause menu must stay visible and sharp. */
+#pause-menu {
+  background: radial-gradient(ellipse at center, #0b17114d 0%, #0b171100 75%);
+  backdrop-filter: none;
+}
+#hud:has(~ #pause-menu:not([hidden])) {
+  opacity: 0.25;
+}
 .pause-card {
   width: min(400px, 100%);
   padding: 32px;

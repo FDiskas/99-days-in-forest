@@ -2,7 +2,13 @@ import { perform, type Action, type TargetRef } from "../domain/actions";
 import { MAX_STAMINA } from "../domain/constants";
 import { clamp, distance } from "../domain/math";
 import { towerUnder } from "../domain/climbing";
-import { GRINDER, TABLE, TOWER_HEIGHT } from "../domain/structures";
+import {
+  FENCE_HEIGHT,
+  fencingUnder,
+  GRINDER,
+  TABLE,
+  TOWER_HEIGHT,
+} from "../domain/structures";
 import {
   isUp,
   MAX_PLAYERS,
@@ -188,12 +194,15 @@ export class HostSession {
       Math.max(0, player.inventory.length - 1),
     );
   }
-  /** Only a tower lifts a player higher than a jump, whatever the guest says. */
+  /** Only a tower or a fence lifts a player higher than a jump, whatever the guest says. */
   private altitudeOf(pose: Pose) {
-    const highest = towerUnder(pose, this.sim.state)
-      ? TOWER_HEIGHT + UNEVEN_GROUND
-      : HIGHEST_JUMP;
-    return clamp(pose.altitude, 0, highest);
+    return clamp(pose.altitude, 0, this.highestAt(pose));
+  }
+  private highestAt(pose: Pose) {
+    const { state } = this.sim;
+    if (towerUnder(pose, state)) return TOWER_HEIGHT + UNEVEN_GROUND;
+    if (fencingUnder(pose.position, state)) return FENCE_HEIGHT + UNEVEN_GROUND;
+    return HIGHEST_JUMP;
   }
   private act(player: Player, { kind, target, item }: Action) {
     if (kind === "attack" && player.attackCooldown < LAG_COOLDOWN_SECONDS)

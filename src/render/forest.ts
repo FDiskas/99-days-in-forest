@@ -5,8 +5,9 @@ import type { Tree, TreeKind } from "../domain/types";
 import { DRAW_ORDER } from "./layers";
 import { leafColor } from "./leaf-color";
 import { PlantedTrees } from "./planted-trees";
-import { Scatter, type Spot } from "./scatter";
-import { TreeModel, type TreeGeometry } from "./tree-geometry";
+import type { Fineness } from "./detail";
+import { NOWHERE, Scatter, type Range, type Spot } from "./scatter";
+import { TreeModel, type TreeDetail, type TreeGeometry } from "./tree-geometry";
 import { INDIVIDUALS } from "./tree-species";
 import {
   treeMaterials,
@@ -16,7 +17,22 @@ import {
 } from "./tree-materials";
 
 const TILE_SIZE = 32;
-const NEAR_DISTANCE = 49;
+/** Where each shape of a tree is drawn, in metres from the player. */
+const RANGES: Record<Fineness, Record<TreeDetail, Range>> = {
+  fine: {
+    near: [0, 49],
+    young: NOWHERE,
+    far: [49, Infinity],
+    sparse: NOWHERE,
+  },
+  coarse: {
+    near: NOWHERE,
+    young: [0, 15],
+    far: [15, 45],
+    sparse: [45, Infinity],
+  },
+};
+const SHAPES = Object.keys(RANGES.fine) as TreeDetail[];
 const VIEW_DISTANCE = { day: 220, night: 108 } as const;
 /** How much faster and further the crowns move at the height of a storm. */
 const STORM_HASTE = 2.2;
@@ -27,8 +43,7 @@ const dummy = new THREE.Object3D();
 type TreeSpot = Spot & { tree: Tree };
 /** All wild trees that share one individual shape. */
 type Grove = {
-  near: TreeGeometry;
-  far: TreeGeometry;
+  shapes: Record<TreeDetail, TreeGeometry>;
   crown: THREE.Sphere;
   spots: TreeSpot[];
 };
@@ -79,29 +94,40 @@ export class ForestView {
     }
   }
   private grove(model: TreeModel): Grove {
-    const near = model.geometry("near");
-    return {
-      near,
+    const shapes = {
+      near: model.geometry("near"),
+      young: model.geometry("young"),
       far: model.geometry("far"),
-      crown: crownBounds(near),
-      spots: [],
+      sparse: model.geometry("sparse"),
     };
+    return { shapes, crown: crownBounds(shapes.near), spots: [] };
   }
-  private stand({ near, far, spots }: Grove, kind: TreeKind) {
+  private stand({ shapes, spots }: Grove, kind: TreeKind) {
     const { bark, leaves } = this.materials[kind];
     const partsOf = ({ trunk, foliage }: TreeGeometry) => [
       { geometry: trunk, material: bark },
       { geometry: foliage, material: leaves, isTinted: true },
     ];
     return new Scatter(this.scene, spots, {
-      parts: partsOf(near),
-      renderOrder: DRAW_ORDER.nearTrees,
-      distant: {
-        parts: partsOf(far),
-        from: NEAR_DISTANCE,
-        renderOrder: DRAW_ORDER.farTrees,
-      },
+      levels: SHAPES.map((name) => ({
+        parts: partsOf(shapes[name]),
+        renderOrder:
+          DRAW_ORDER[
+            name === "near" || name === "young" ? "nearTrees" : "farTrees"
+          ],
+        range: RANGES.fine[name],
+      })),
+      sunCasters: partsOf(shapes.near),
+      flameCasters: partsOf({
+        trunk: shapes.young.trunk,
+        foliage: shapes.far.foliage,
+      }),
     });
+  }
+  setDetail(fineness: Fineness) {
+    const ranges = SHAPES.map((name) => RANGES[fineness][name]);
+    for (const stand of this.stands) stand.setRanges(ranges);
+    this.planted.setDetail(fineness);
   }
   private spot(
     tree: Tree,
@@ -126,9 +152,13 @@ export class ForestView {
     windTime.value += dt * (1 + STORM_HASTE * storm);
     windForce.value = 1 + STORM_FORCE * storm;
   }
-  sync() {
+  /** @param reach Metres that the camera can see. */
+  sync(reach: number) {
     const { night, state } = this.sim;
-    const viewDistance = VIEW_DISTANCE[night ? "night" : "day"];
+    const viewDistance = Math.max(
+      reach,
+      VIEW_DISTANCE[night ? "night" : "day"],
+    );
     for (const stand of this.stands) {
       stand.removeWhere(({ tree }) => !this.sim.treeAlive(tree));
       stand.sync(state.player.position, viewDistance);
@@ -139,7 +169,10 @@ export class ForestView {
   draw(frustum: THREE.Frustum) {
     for (const stand of this.stands) stand.draw(frustum);
   }
-  drawShadows(frustum: THREE.Frustum) {
-    for (const stand of this.stands) stand.drawShadows(frustum);
+  drawSunShadows(frustum: THREE.Frustum) {
+    for (const stand of this.stands) stand.drawSunShadows(frustum);
+  }
+  drawFlameShadows(pools: THREE.Sphere[]) {
+    for (const stand of this.stands) stand.drawFlameShadows(pools);
   }
 }

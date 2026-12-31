@@ -8,6 +8,8 @@ export type GraphicsDevice = {
   isSoftware: boolean;
   /** Only WebGPU on a real card simulates the fire. WebGL 2 is for old browsers. */
   canSimulate: boolean;
+  /** A phone or a tablet. */
+  isHandheld: boolean;
 };
 const MAX_PIXEL_RATIO = 1.5;
 const SOFTWARE_PIXEL_RATIO = 0.75;
@@ -50,6 +52,7 @@ export async function createDevice(
     adapter,
     isSoftware,
     canSimulate: isWebGpu && !isSoftware,
+    isHandheld: matchMedia("(pointer: coarse)").matches,
   };
 }
 export const bestPixelRatio = ({ isSoftware }: GraphicsDevice) =>

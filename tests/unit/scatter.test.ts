@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import * as THREE from "three";
 import { joinParts } from "../../src/render/join-parts";
-import { SHADOW_ONLY_LAYER } from "../../src/render/layers";
-import { Scatter, type Spot } from "../../src/render/scatter";
+import { FLAME_SHADOW_LAYER, SUN_SHADOW_LAYER } from "../../src/render/layers";
+import { NOWHERE, Scatter, type Spot } from "../../src/render/scatter";
 
 const VIEWER = { x: 0, z: 0 };
 const FAR_FROM = 49;
@@ -32,11 +32,15 @@ function scatter(spots: Spot[]) {
     },
   ];
   const subject = new Scatter(scene, spots, {
-    parts,
-    renderOrder: 1,
-    distant: { parts, from: FAR_FROM, renderOrder: 2 },
+    levels: [
+      { parts, renderOrder: 1, range: [0, FAR_FROM] },
+      { parts, renderOrder: 2, range: [FAR_FROM, Infinity] },
+    ],
+    sunCasters: parts,
+    flameCasters: parts,
   });
-  const [near, far, casters] = scene.children as THREE.InstancedMesh[];
+  const [near, far, casters, flameCasters] =
+    scene.children as THREE.InstancedMesh[];
   const distances = (mesh: THREE.InstancedMesh | undefined) =>
     mesh!.visible
       ? Array.from({ length: mesh!.count }, (_, i) => {
@@ -51,6 +55,8 @@ function scatter(spots: Spot[]) {
     near: () => distances(near),
     far: () => distances(far),
     shadows: () => distances(casters),
+    flameCasters: flameCasters!,
+    flameShadows: () => distances(flameCasters),
   };
 }
 
@@ -106,9 +112,30 @@ describe("a shape at many places", () => {
     );
     subject.sync(VIEWER, REACH);
     subject.draw(viewAhead());
-    subject.drawShadows(everywhere);
+    subject.drawSunShadows(everywhere);
     expect(shadows()).toEqual([-10]);
-    expect(casters.layers.mask).toBe(1 << SHADOW_ONLY_LAYER);
+    expect(casters.layers.mask).toBe(1 << SUN_SHADOW_LAYER);
+  });
+  test("only what stands in the light of a flame throws a shadow of it", () => {
+    const { subject, flameCasters, flameShadows } = scatter([
+      spotAt(0, 90),
+      spotAt(0, 104),
+      spotAt(0, 120),
+    ]);
+    const torch = new THREE.Sphere(new THREE.Vector3(0, 2, 100), 13);
+    subject.drawFlameShadows([torch]);
+    expect(flameShadows()).toEqual([90, 104]);
+    expect(flameCasters.layers.mask).toBe(1 << FLAME_SHADOW_LAYER);
+    subject.drawFlameShadows([]);
+    expect(flameShadows()).toEqual([]);
+  });
+  test("a lower level of detail moves every place to the simpler shape", () => {
+    const { subject, near, far } = scatter([spotAt(0, 5), spotAt(0, 90)]);
+    subject.setRanges([NOWHERE, [0, Infinity]]);
+    subject.sync(VIEWER, REACH);
+    subject.draw(viewAhead());
+    expect(near()).toEqual([]);
+    expect(far()).toEqual([5, 90]);
   });
 });
 

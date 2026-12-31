@@ -13,6 +13,7 @@ const MOST_TRIANGLES: Record<TreeDetail, number> = {
   near: 5000,
   young: 2600,
   far: 900,
+  sparse: 220,
 };
 const parts = ({ trunk, foliage }: TreeGeometry) => [trunk, foliage];
 const positions = (shape: TreeGeometry) =>
@@ -45,8 +46,14 @@ for (const kind of KINDS)
           positions(model.geometry("near", age)).every(Number.isFinite),
         ).toBe(true);
     });
+    test("keeps its height without branches", () => {
+      expect(trunkTop(model.geometry("sparse"))).toBeCloseTo(
+        trunkTop(adult),
+        1,
+      );
+    });
     test("stays inside the triangle budget", () => {
-      for (const detail of ["near", "young", "far"] as const) {
+      for (const detail of ["near", "young", "far", "sparse"] as const) {
         const triangles = parts(model.geometry(detail)).reduce(
           (sum, part) => sum + part.index!.count / 3,
           0,

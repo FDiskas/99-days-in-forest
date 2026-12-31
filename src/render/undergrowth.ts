@@ -1,12 +1,21 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { foliageMaterial } from "./assets";
+import type { Fineness } from "./detail";
 import { DRAW_ORDER } from "./layers";
 
 import { heightAt, radius, rng } from "../domain/math";
 import type { Simulation } from "../domain/simulation";
 import { GRINDER, isInside, TABLE } from "../domain/structures";
 const SIZE = 16;
+/** Tiles around the player, and the plants of one tile. */
+const DENSITY: Record<
+  Fineness,
+  { tiles: number; grass: number; ferns: number }
+> = {
+  fine: { tiles: 2, grass: 715, ferns: 22 },
+  coarse: { tiles: 1, grass: 160, ferns: 7 },
+};
 const WORKSHOP_MARGIN = 0.6;
 /** Nothing grows on the trodden ground of the camp and its workshop. */
 const isTrodden = (x: number, z: number) =>
@@ -55,11 +64,26 @@ export class Undergrowth {
   private fernMat = foliageMaterial("fern");
   private tiles = new Map<string, THREE.Group>();
   private last = "";
+  private density = DENSITY.fine;
   constructor(
     private scene: THREE.Scene,
     private sim: Simulation,
-    private low: boolean,
   ) {}
+  setDetail(fineness: Fineness) {
+    if (this.density === DENSITY[fineness]) return;
+    this.density = DENSITY[fineness];
+    this.last = "";
+    this.removeTiles(() => true);
+  }
+  private removeTiles(isGone: (key: string) => boolean) {
+    for (const [key, tile] of this.tiles) {
+      if (!isGone(key)) continue;
+      this.scene.remove(tile);
+      for (const plants of tile.children)
+        if (plants instanceof THREE.InstancedMesh) plants.dispose();
+      this.tiles.delete(key);
+    }
+  }
   sync() {
     const p = this.sim.state.player.position,
       tx = Math.floor(p.x / SIZE),
@@ -68,7 +92,7 @@ export class Undergrowth {
     if (key === this.last) return;
     this.last = key;
     const keep = new Set<string>(),
-      radiusTiles = this.low ? 1 : 2;
+      { tiles: radiusTiles, grass, ferns } = this.density;
     for (let z = tz - radiusTiles; z <= tz + radiusTiles; z++)
       for (let x = tx - radiusTiles; x <= tx + radiusTiles; x++) {
         const k = x + ":" + z;
@@ -81,8 +105,8 @@ export class Undergrowth {
         // The place of the tile lets the renderer draw the nearest one first.
         group.position.set((x + 0.5) * SIZE, 0, (z + 0.5) * SIZE);
         for (const [geometry, material, count, fern] of [
-          [this.grass, this.grassMat, this.low ? 160 : 715, false],
-          [this.fern, this.fernMat, this.low ? 7 : 22, true],
+          [this.grass, this.grassMat, grass, false],
+          [this.fern, this.fernMat, ferns, true],
         ] as const) {
           const mesh = new THREE.InstancedMesh(geometry, material, count);
           let n = 0;
@@ -121,13 +145,6 @@ export class Undergrowth {
         this.scene.add(group);
         this.tiles.set(k, group);
       }
-    for (const [k, g] of this.tiles)
-      if (!keep.has(k)) {
-        this.scene.remove(g);
-        g.children.forEach((o) => {
-          if (o instanceof THREE.InstancedMesh) o.dispose();
-        });
-        this.tiles.delete(k);
-      }
+    this.removeTiles((tile) => !keep.has(tile));
   }
 }

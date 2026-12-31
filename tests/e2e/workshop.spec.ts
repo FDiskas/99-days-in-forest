@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { DAYLIGHT_SECONDS, TABLE_LOGS } from "../../src/domain/constants";
+import { TABLE_LOGS } from "../../src/domain/constants";
 import { spawnEnemy } from "../../src/domain/enemies";
 import { towards } from "../../src/domain/math";
 import { createState } from "../../src/domain/rules";
@@ -274,8 +274,8 @@ test("a wolf waits below the tower, a wild human climbs after the player", async
 }) => {
   test.setTimeout(120000);
   const { state, tower } = towerScene({
-    elapsed: DAYLIGHT_SECONDS + 40,
-    // Without a fire the night itself would hurt.
+    // At night the cold itself would hurt, because the tower is outside the ring.
+    elapsed: 40,
     fuel: 60,
   });
   const torchAt = towards(

@@ -6,10 +6,12 @@ import { polar, rng } from "../domain/math";
 import type { Simulation } from "../domain/simulation";
 import { pbr } from "./assets";
 import type { Composer } from "./composer";
+import type { Fineness } from "./detail";
 import { FireFluid } from "./fire/fluid";
 import { createSmoothNoise } from "./fire/noise-texture";
 import { AirStirrers } from "./fire/stirrers";
 import { FireVolume, noiseFire, simulatedFire } from "./fire/volume";
+import type { FlameLights } from "./flame-lights";
 import { forestMaterial } from "./materials";
 import { SpriteCloud } from "./sprite-cloud";
 import { rockGeometry } from "./terrain";
@@ -43,6 +45,7 @@ type Stage = {
   scene: THREE.Scene;
   sim: Simulation;
   composer: Composer;
+  flames: FlameLights;
   canSimulate: boolean;
 };
 export class CampfireView {
@@ -72,7 +75,7 @@ export class CampfireView {
       material.scaleNode = look.y;
     },
   );
-  private readonly light = new THREE.PointLight("#ff8a3a", 0, 20, 1.5);
+  private readonly light;
   private readonly emberBed: THREE.Mesh;
   private readonly emberGlow = uniform(0);
   private readonly stirrers = new AirStirrers();
@@ -83,8 +86,9 @@ export class CampfireView {
   private readonly time = uniform(0);
   private readonly haze = uniform(0);
   private sinceBurning = Infinity;
-  constructor({ scene, sim, composer, canSimulate }: Stage) {
+  constructor({ scene, sim, composer, flames, canSimulate }: Stage) {
     this.sim = sim;
+    this.light = flames.hearth;
     this.fluid = canSimulate ? new FireFluid(this.heat) : null;
     this.volume = new FireVolume({
       source: this.fluid
@@ -100,14 +104,9 @@ export class CampfireView {
     composer.fireScene.add(this.volume.mesh);
     this.buildHearth(scene);
     this.emberBed = this.createEmbers();
-    scene.add(
-      this.emberBed,
-      this.sparkCloud.object,
-      this.smokeCloud.object,
-      this.light,
-    );
+    scene.add(this.emberBed, this.sparkCloud.object, this.smokeCloud.object);
   }
-  setDetail(detail: "fine" | "coarse") {
+  setDetail(detail: Fineness) {
     this.volume.setDetail(detail);
   }
   /** Lets the flames grow, so that the first picture already shows a full fire. */
@@ -160,11 +159,11 @@ export class CampfireView {
       1 +
       0.07 * Math.sin(time * 11.3) * Math.sin(time * 4.7) +
       0.06 * Math.sin(time * 23.1 + Math.sin(time * 6.1) * 2);
-    this.light.intensity = isBurning
-      ? (26 + 22 * this.strength()) * flicker
-      : 0;
-    this.light.distance = this.sim.radius * LIGHT_REACH;
-    this.light.position.set(
+    this.light.shine(
+      isBurning ? (26 + 22 * this.strength()) * flicker : 0,
+      this.sim.radius * LIGHT_REACH,
+    );
+    this.light.moveTo(
       Math.sin(time * 5.3) * LIGHT_SWAY,
       LIGHT_HEIGHT + Math.sin(time * 7.9) * LIGHT_SWAY,
       Math.sin(time * 6.1 + 2) * LIGHT_SWAY,

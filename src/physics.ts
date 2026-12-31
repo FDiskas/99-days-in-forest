@@ -30,6 +30,10 @@ const HALF_HEIGHT = 0.58,
   CENTER = HALF_HEIGHT + PLAYER_RADIUS;
 const TABLE_HEIGHT = 0.95;
 const FENCE_THICKNESS = 0.16;
+/** The longest pickets are a little higher than the fence. Feet stand on their tips. */
+const PICKET_UNEVENNESS = 0.05;
+/** The top of a fence follows the ground in steps, like its pickets. */
+const FENCE_STEPS = 6;
 /** Walls start this far below the ground, so that no slope leaves a gap. */
 const FOUNDATION = 1.5;
 const RAIL_HEIGHT = 1;
@@ -53,14 +57,21 @@ const GROUND_SNAP = 0.55;
 /** A solid box that stands on the ground, `lift` metres above its middle. */
 type Block = Box & { height: number; lift?: number };
 type Solid = { box: Box; top: number; blocks: Block[] };
-function fenceSolid({ position, yaw }: Structure): Solid {
-  const box = {
-    position,
-    yaw,
-    halfWidth: FENCE_LENGTH / 2,
-    halfDepth: FENCE_THICKNESS / 2,
-  };
-  return { box, top: FENCE_HEIGHT, blocks: [{ ...box, height: FENCE_HEIGHT }] };
+function fenceSolid(
+  { position, yaw }: Structure,
+  heightOf: (place: Vec2) => number,
+): Solid {
+  const halfDepth = FENCE_THICKNESS / 2;
+  const halfWidth = FENCE_LENGTH / FENCE_STEPS / 2;
+  const blocks = Array.from({ length: FENCE_STEPS }, (_, i) => {
+    const across = (i + 0.5) * halfWidth * 2 - FENCE_LENGTH / 2;
+    const place = towards(position, yaw + Math.PI / 2, across);
+    const rise = heightOf(place) - heightOf(position);
+    const height = FENCE_HEIGHT + PICKET_UNEVENNESS + rise;
+    return { position: place, yaw, halfWidth, halfDepth, height };
+  });
+  const box = { position, yaw, halfWidth: FENCE_LENGTH / 2, halfDepth };
+  return { box, top: FENCE_HEIGHT, blocks };
 }
 /** A closed base with rails around the platform. The ladder side has an opening. */
 function towerSolid(tower: Structure): Solid {
@@ -190,7 +201,11 @@ export class Physics {
     const { structures } = this.sim.state;
     const solids = new Map<string, Solid>();
     for (const structure of structures) {
-      if (isFencing(structure)) solids.set(structure.id, fenceSolid(structure));
+      if (isFencing(structure))
+        solids.set(
+          structure.id,
+          fenceSolid(structure, (place) => this.heightOf(place)),
+        );
       if (structure.kind === "tower")
         solids.set(structure.id, towerSolid(structure));
     }

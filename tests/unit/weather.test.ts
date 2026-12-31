@@ -102,11 +102,29 @@ describe("cold", () => {
     run(5);
     expect(state.player.hp).toBeCloseTo(100 - 5 * COLD_DAMAGE_PER_SECOND, 5);
   });
-  test("ends with the first log, also far away from the fire", () => {
-    const { state, run } = world({ elapsed: DAYLIGHT_SECONDS + 1, fuel: 600 });
+  test("spares a player at night only inside the ring of the fire", () => {
+    const healthAt = (x: number) => {
+      const { state, run } = world({
+        elapsed: DAYLIGHT_SECONDS + 1,
+        fuel: 600,
+      });
+      state.player.position = { x, z: 0 };
+      state.player.hp = 90;
+      run(10);
+      return state.player.hp;
+    };
+    const ring = fireRadius(600 - 10);
+    expect(healthAt(ring - 0.1)).toBeGreaterThan(90);
+    expect(healthAt(ring + 0.5)).toBeCloseTo(
+      90 - 10 * COLD_DAMAGE_PER_SECOND,
+      5,
+    );
+  });
+  test("does not come with a storm by day while the fire burns", () => {
+    const { state, run } = world({ elapsed: height, fuel: 600 });
     state.player.position = { x: 150, z: 0 };
-    run(20);
-    expect(isStormy(state)).toBe(false);
+    run(5);
+    expect(isStormy(state)).toBe(true);
     expect(state.player.hp).toBe(100);
   });
   test("one night does not kill a healthy player, but the cold can kill", () => {

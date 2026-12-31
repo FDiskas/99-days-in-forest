@@ -22,4 +22,4 @@ updated: 2026-12-31
 - A mesh of `Scatter` that throws no shadow in the main layer is correct: its shadow comes from the second set.
 - Measure with `new GPUTimer(renderer)`: `trackTimestamp` does not exist any more in r188. Start Chrome with `--disable-frame-rate-limit --disable-gpu-vsync`.
 
-Related: [[trees]], [[multiplayer-and-webgpu]]
+Related: [[trees]], [[multiplayer-and-webgpu]], [[quality-and-flame-light]]

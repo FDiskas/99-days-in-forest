@@ -61,7 +61,7 @@ import { Barriers } from "./barriers";
 import { descend, isOnTop, isSameLevel, towerUnder } from "./climbing";
 import { GRINDER, isTableBuilt, nearestPointOf, TABLE } from "./structures";
 import { isFenceBetween, openGates } from "./gates";
-import { fuelBurnRate, isCold, isStormy } from "./weather";
+import { fuelBurnRate, isCold, isFreezing, isStormy } from "./weather";
 import { hasRoomForSeed } from "./placement";
 import { Workshop } from "./workshop";
 import { Grid, generateWorld } from "./world";
@@ -265,7 +265,12 @@ export class Simulation {
         this.emit("Kyla audra! Laužas silpsta greičiau.", "danger");
       else this.emit("Audra nurimo.", "success");
     if (isCold(state) && !isCold(before))
-      this.emit("Šalta! Be ugnies pamažu sušalsi.", "danger");
+      this.emit(
+        state.fuel > 0
+          ? "Šalta naktis! Toliau nuo laužo pamažu sušalsi."
+          : "Šalta! Be ugnies pamažu sušalsi.",
+        "danger",
+      );
   }
   private callForHelp(fallen: Player) {
     for (const friend of activePlayers(this.state))
@@ -289,7 +294,7 @@ export class Simulation {
     if (!isUp(player) || player.hp <= 0) return;
     if (!isExposed(player, this.state))
       player.hp = Math.min(MAX_HP, player.hp + dt * FIRE_HEALING_PER_SECOND);
-    else if (isCold(this.state))
+    else if (isFreezing(player, this.state))
       player.hp = Math.max(0, player.hp - dt * COLD_DAMAGE_PER_SECOND);
   }
   private updateEnemies(dt: number) {

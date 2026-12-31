@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Vec2 } from "../domain/types";
-import { SHADOW_ONLY_LAYER } from "./layers";
+import { FLAME_SHADOW_LAYER, SUN_SHADOW_LAYER } from "./layers";
 /** The shadow box reaches this far on the ground, together with the height of a tree. */
 const SHADOW_REACH = 75;
 /** One place where the shape stands. */
@@ -14,12 +14,17 @@ type Part = {
   material: THREE.Material;
   isTinted?: boolean;
 };
-type Distant = { parts: Part[]; from: number; renderOrder: number };
+/** Metres from the viewer: the shape is drawn from the first up to the second. */
+export type Range = readonly [number, number];
+export const EVERYWHERE: Range = [0, Infinity];
+export const NOWHERE: Range = [Infinity, Infinity];
+type Level = { parts: Part[]; renderOrder: number; range: Range };
 type ScatterLook = {
-  parts: Part[];
-  renderOrder: number;
-  /** A simpler shape for places that are further away. */
-  distant?: Distant;
+  /** Simpler shapes serve places that are further away. */
+  levels: Level[];
+  /** The shapes that throw shadows. */
+  sunCasters: Part[];
+  flameCasters: Part[];
 };
 /** One draw call for each part. It holds only the places that a camera can see. */
 class Copies {
@@ -50,10 +55,10 @@ class Copies {
     scene.add(...this.meshes);
     return this;
   }
-  show(spots: Spot[], frustum: THREE.Frustum) {
+  show(spots: Spot[], isSeen: (bounds: THREE.Sphere) => boolean) {
     let count = 0;
     for (const { matrix, bounds, color } of spots) {
-      if (!frustum.intersectsSphere(bounds)) continue;
+      if (!isSeen(bounds)) continue;
       matrix.toArray(this.matrices.array, count * 16);
       color?.toArray(this.colors.array, count * 3);
       count++;
@@ -75,32 +80,37 @@ class Copies {
  * far, so that the graphics card skips everything that stands behind something else.
  */
 export class Scatter<Place extends Spot = Spot> {
-  private readonly near: Copies;
-  private readonly far: Copies | null;
-  private readonly casters: Copies;
-  private nearSpots: Place[] = [];
-  private farSpots: Place[] = [];
-  private castingSpots: Place[] = [];
-  private readonly farFrom: number;
+  private readonly levels: { copies: Copies; range: Range; spots: Place[] }[];
+  private readonly sunCasters: Copies;
+  private readonly flameCasters: Copies;
+  private sunSpots: Place[] = [];
   constructor(
     scene: THREE.Scene,
     private spots: Place[],
-    { parts, renderOrder, distant }: ScatterLook,
+    { levels, sunCasters, flameCasters }: ScatterLook,
   ) {
     const copies = (shape: Part[]) => new Copies(shape, spots.length);
-    const drawAt = (order: number) => (mesh: THREE.InstancedMesh) => {
-      mesh.receiveShadow = true;
-      mesh.renderOrder = order;
-    };
-    this.near = copies(parts).addTo(scene, drawAt(renderOrder));
-    this.far = distant
-      ? copies(distant.parts).addTo(scene, drawAt(distant.renderOrder))
-      : null;
-    this.casters = copies(parts).addTo(scene, (mesh) => {
+    this.levels = levels.map(({ parts, renderOrder, range }) => ({
+      copies: copies(parts).addTo(scene, (mesh) => {
+        mesh.receiveShadow = true;
+        mesh.renderOrder = renderOrder;
+      }),
+      range,
+      spots: [],
+    }));
+    const castOn = (layer: number) => (mesh: THREE.InstancedMesh) => {
       mesh.castShadow = true;
-      mesh.layers.set(SHADOW_ONLY_LAYER);
-    });
-    this.farFrom = distant?.from ?? Infinity;
+      mesh.layers.set(layer);
+    };
+    this.sunCasters = copies(sunCasters).addTo(scene, castOn(SUN_SHADOW_LAYER));
+    this.flameCasters = copies(flameCasters).addTo(
+      scene,
+      castOn(FLAME_SHADOW_LAYER),
+    );
+  }
+  /** Sets where each shape is drawn, in the order of the levels. */
+  setRanges(ranges: Range[]) {
+    this.levels.forEach((level, i) => (level.range = ranges[i] ?? NOWHERE));
   }
   removeWhere(isGone: (spot: Place) => boolean) {
     this.spots = this.spots.filter((spot) => !isGone(spot));
@@ -114,19 +124,26 @@ export class Scatter<Place extends Spot = Spot> {
       })
       .filter(({ spot, gap }) => gap - spot.bounds.radius < reach)
       .sort((a, b) => a.gap - b.gap);
-    const within = (from: number, to: number) =>
+    const within = ([from, to]: Range) =>
       around
         .filter(({ gap }) => gap >= from && gap < to)
         .map(({ spot }) => spot);
-    this.nearSpots = within(0, this.farFrom);
-    this.farSpots = within(this.farFrom, Infinity);
-    this.castingSpots = within(0, SHADOW_REACH);
+    for (const level of this.levels) level.spots = within(level.range);
+    this.sunSpots = within([0, SHADOW_REACH]);
   }
   draw(frustum: THREE.Frustum) {
-    this.near.show(this.nearSpots, frustum);
-    this.far?.show(this.farSpots, frustum);
+    for (const { copies, spots } of this.levels)
+      copies.show(spots, (bounds) => frustum.intersectsSphere(bounds));
   }
-  drawShadows(frustum: THREE.Frustum) {
-    this.casters.show(this.castingSpots, frustum);
+  drawSunShadows(frustum: THREE.Frustum) {
+    this.sunCasters.show(this.sunSpots, (bounds) =>
+      frustum.intersectsSphere(bounds),
+    );
+  }
+  /** Chooses what stands in the light of a flame. Flames stay in place, so this is rare. */
+  drawFlameShadows(pools: THREE.Sphere[]) {
+    this.flameCasters.show(this.spots, (bounds) =>
+      pools.some((pool) => pool.intersectsSphere(bounds)),
+    );
   }
 }

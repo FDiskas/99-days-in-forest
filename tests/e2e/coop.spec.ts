@@ -1,7 +1,12 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { TABLE_LOGS } from "../../src/domain/constants";
 import { createState } from "../../src/domain/rules";
-import { GRINDER, TABLE, type Place } from "../../src/domain/structures";
+import {
+  FENCE_HEIGHT,
+  GRINDER,
+  TABLE,
+  type Place,
+} from "../../src/domain/structures";
 import type { Player, State } from "../../src/domain/types";
 import { freePlace, placeBefore, SEED } from "./places";
 const TAB_NETWORK_PAGE = "/?test=1&net=tabs";
@@ -186,6 +191,31 @@ test("two players share one forest, help each other and lose together", async ({
       .toBe("up");
     await expect(guest.locator("#fallen")).toBeHidden();
     await expect(host.locator("#rescue")).toBeHidden();
+  });
+
+  await test.step("the host sees the guest on top of a fence", async () => {
+    const { position, yaw } = freePlace("fence", 12);
+    await host.evaluate(
+      (fence) =>
+        void window.__forestTest.testSim()!.state.structures.push(fence),
+      { id: "B900", kind: "fence" as const, position, yaw },
+    );
+    await expect
+      .poll(async () => (await stateOf(guest)).structures.length)
+      .toBe(1);
+    await guest.evaluate(
+      ([place, height]) =>
+        window.__forestTest.testPose(place.position, place.yaw, height),
+      [{ position, yaw }, FENCE_HEIGHT + 0.3] as const,
+    );
+    const gapToFenceTop = async () =>
+      Math.abs((await guestOnHost(host)).altitude - FENCE_HEIGHT);
+    await expect.poll(gapToFenceTop, { timeout: 15000 }).toBeLessThan(0.15);
+    await guest.waitForTimeout(1000);
+    expect(await gapToFenceTop()).toBeLessThan(0.15);
+    await host.evaluate(
+      () => void window.__forestTest.testSim()!.state.structures.pop(),
+    );
   });
 
   await test.step("the world goes on while the host reads the menu", async () => {

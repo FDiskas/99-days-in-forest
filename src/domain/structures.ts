@@ -1,7 +1,7 @@
 import { CONFIG } from "../config";
 import { TABLE_LOGS } from "./constants";
 import { angleTo, distance, towards } from "./math";
-import { closestPoint, type Segment } from "./segments";
+import { closestPoint, gapToPoint, type Segment } from "./segments";
 import type { State, Structure, StructureKind, Vec2 } from "./types";
 export const STRUCTURE_KINDS: StructureKind[] = [
   "fence",
@@ -57,6 +57,18 @@ export const fenceLine = ({ position, yaw }: Place): Segment => ({
   a: towards(position, yaw - QUARTER_TURN, FENCE_LENGTH / 2),
   b: towards(position, yaw + QUARTER_TURN, FENCE_LENGTH / 2),
 });
+/** Feet on top of a fence reach this far over its sides. */
+const FENCE_FOOTING = 0.6;
+/** The fence or gate that can carry somebody at this point. */
+export const fencingUnder = (
+  point: Vec2,
+  { structures }: Pick<State, "structures">,
+) =>
+  structures.find(
+    (structure) =>
+      isFencing(structure) &&
+      gapToPoint(point, fenceLine(structure)) < FENCE_FOOTING,
+  );
 export const towerBox = ({ position, yaw }: Place): Box => ({
   position,
   yaw,

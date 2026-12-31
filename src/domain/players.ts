@@ -21,7 +21,7 @@ export const watchedFriend = (state: State) =>
   state.player.condition === "out" ? standingPlayers(state)[0] : undefined;
 export const playerById = (state: State, id: string) =>
   activePlayers(state).find((player) => player.id === id);
-export const isExposed = (player: Player, state: State) =>
+export const isExposed = (player: Player, state: Pick<State, "fuel">) =>
   !safeAt(player.position, state.fuel);
 /** The share of the usual distance from which enemies notice this player. */
 export const noticeShare = ({ isCrouching }: Player) =>
