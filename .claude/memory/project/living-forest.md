@@ -23,6 +23,6 @@ Decided by the owner:
 - Rare parts must stay renewable (brutes and chiefs drop them), or bells could use up the parts for the radio.
 - Special nights come from the seed, like storms. They are not in the save.
 - Smoke of landmarks must be much darker than the clouds by day and lit at night; a middle grey is drawn but nobody sees it. Its distance comes from `camera.far`. `PlayerCamera.reach` is the corner distance and lies behind the far limit.
-- `scripts/e2e.ts` passes its arguments on: `bun run e2e --fully-parallel --workers=6` takes about 2 minutes.
+- `scripts/e2e.ts` passes its arguments on: `bun run e2e menu --workers=1` runs one file in one window. Set `PLAYWRIGHT_GPU=1`, or the processor draws the picture.
 
 Related: [[game-direction]], [[crafting-and-structures]], [[fire-cold-and-storms]], [[multiplayer-and-webgpu]]
