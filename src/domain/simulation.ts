@@ -60,6 +60,7 @@ import {
   playerById,
   shareTools,
   standingPlayers,
+  wound,
 } from "./players";
 import { offerHelp, updateRecovery } from "./recovery";
 import { Barriers } from "./barriers";
@@ -222,7 +223,7 @@ export class Simulation {
     return !isExposed(this.state.player, this.state);
   }
   get capacity() {
-    return capacity(this.state.player.bag);
+    return capacity(this.state.player);
   }
   /** Distance to the closest animal that smells the player of this computer. */
   get predatorDistance() {
@@ -457,8 +458,6 @@ export class Simulation {
   }
   private hitWithStone(missile: Missile, player: Player) {
     const { damage, throwerId: enemyId, position } = missile;
-    player.hp = Math.max(0, player.hp - damage);
-    player.harm = "thrower";
     this.cues.push({
       kind: "playerHurt",
       enemyId,
@@ -466,7 +465,7 @@ export class Simulation {
       position:
         this.state.enemies.find(({ id }) => id === enemyId)?.position ??
         position,
-      damage,
+      damage: wound(player, damage, "thrower"),
       playerId: player.id,
     });
   }
@@ -506,6 +505,7 @@ export class Simulation {
         this.grown.add(plant.id);
         this.world.trees.push(tree);
         this.trees.add(tree);
+        this.barriers.forgetWays();
         if (this.hasJustGrown(plant))
           this.tell(
             this.state.player,
@@ -893,6 +893,7 @@ export class Simulation {
     const hp = Math.max(0, (treeHp[tree.id] ?? tree.hp) - damage);
     treeHp[tree.id] = hp;
     if (!hp) {
+      this.barriers.forgetWays();
       player.deeds.trees++;
       this.cues.push({
         kind: "fell",

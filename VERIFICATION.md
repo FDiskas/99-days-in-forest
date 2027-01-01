@@ -2,6 +2,18 @@
 
 Tested in headless Chrome on one computer with an RTX 4080 SUPER. No other device or browser was tested, and nobody has played the shared game by hand.
 
+## Things from pelts, the sound key and the list of keys, 2027-01-02
+
+These changes came after the results below.
+
+- Types, lint and 412 unit tests passed.
+- Browser scenarios on the graphics card (WebGPU), one window: 49 of 49 passed in 7.5 min. Frames took 16.7 ms (median) with the 60 Hz limit.
+- The keys 9, 0 and - made armor, a pouch and boots at the table. The bag grew from 15 to 18 places.
+- M turned the sound off and on in the game and in the pause. The test reads the button, and nobody has listened.
+- The pause shows the same list of keys as the start menu. Its buttons and the list fit on the screen at 1280×720.
+- The recipe table does not cover the tools at 1280×720. On phones no buttons cover each other at 640×360, 667×375 and 932×430.
+- Nobody has judged the balance of armor and boots in play, and no fights were simulated with them.
+
 ## Difficulty, growing predators and the distance of animals
 
 These changes came after the results below.

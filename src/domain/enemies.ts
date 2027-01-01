@@ -33,6 +33,7 @@ import {
   noticeShare,
   preyFor,
   standingPlayers,
+  wound,
 } from "./players";
 import {
   CAMP_RING,
@@ -47,6 +48,13 @@ import {
 import { isFenceBetween } from "./gates";
 import { stoneOf } from "./missiles";
 import { ladderFoot } from "./structures";
+import {
+  CAMPFIRE_BLOCK_RADIUS,
+  courseAround,
+  outsideTrunks,
+  surroundingsOf,
+  trunkAt,
+} from "./surroundings";
 import { sightShare } from "./weather";
 import type {
   Cue,
@@ -92,7 +100,6 @@ const PROWL_SPEED = 2.6;
 /** Radians around the fire to the next point of the circle. */
 const PROWL_STEP = 0.35;
 const RELENTLESS_DISTANCE = 12;
-const CAMPFIRE_BLOCK_RADIUS = 1.7;
 /** An animal turns around a trunk when it is this close in front of it. */
 const TRUNK_LOOK_AHEAD = 0.9;
 /** An animal must look at its prey this directly before it strikes. */
@@ -101,8 +108,6 @@ const STRIKE_ANGLE = 0.5;
 const GUARD_RADIUS = 9;
 /** A thrower who cannot step back throws at this distance as well. */
 const CORNERED_DISTANCE = 2.6;
-const BODY_ROOM = 0.45;
-const LARGEST_OBSTACLE = 2.7;
 /** Everything one simulation tick needs to move enemies. */
 export type EnemyTick = {
   state: State;
@@ -263,10 +268,12 @@ const isOnDistantTrail = (enemy: Enemy, prey: Player) =>
   enemy.hunter &&
   isPredator(enemy) &&
   distance(enemy.position, prey.position) > PREDATOR_SMELL;
-/** Walks to the target, around everything that players have built. */
+/** Walks to the target, around everything solid. */
 function walk(enemy: Enemy, { target: goal, speed }: Move, tick: EnemyTick) {
   const target =
-    enemy.altitude > 0 ? goal : tick.barriers.detour(enemy.position, goal);
+    enemy.altitude > 0
+      ? goal
+      : tick.barriers.detour(enemy.position, goal, surroundingsOf(enemy, tick));
   if (isPredator(enemy)) {
     run(enemy, { target, speed }, tick);
     return;
@@ -294,7 +301,7 @@ function run(enemy: Enemy, { target, speed }: Move, tick: EnemyTick) {
     Math.min(gap, TRUNK_LOOK_AHEAD),
   );
   const trunk = trunkAt(probe, tick);
-  const course = trunk ? angleTo(trunk.position, probe) + Math.PI / 2 : direct;
+  const course = trunk ? courseAround(trunk, enemy.position, direct) : direct;
   const pace = speed * Math.max(0, Math.cos(turn(enemy, course, dt)));
   const step = Math.min(pace * dt, gap);
   stand(
@@ -302,37 +309,11 @@ function run(enemy: Enemy, { target, speed }: Move, tick: EnemyTick) {
     outsideTrunks(towards(enemy.position, enemy.heading, step), tick),
   );
 }
-const trunkSpace = ({ scale }: Tree) => scale * 0.5 + 0.45;
-/** The trunk, wall or stone at this point, with the room that a body needs around it. */
-function trunkAt(
-  point: Vec2,
-  { trees, obstacles, state }: EnemyTick,
-): Obstacle | undefined {
-  const tree = trees
-    .near(point, 2)
-    .find(
-      (t) =>
-        (state.treeHp[t.id] ?? t.hp) > 0 &&
-        distance(t.position, point) < trunkSpace(t),
-    );
-  if (tree) return { position: tree.position, radius: trunkSpace(tree) };
-  const solid = obstacles
-    .near(point, LARGEST_OBSTACLE)
-    .find((o) => distance(o.position, point) < o.radius + BODY_ROOM);
-  return (
-    solid && { position: solid.position, radius: solid.radius + BODY_ROOM }
-  );
-}
-function outsideTrunks(point: Vec2, tick: EnemyTick) {
-  const trunk = trunkAt(point, tick);
-  return trunk
-    ? towards(trunk.position, angleTo(trunk.position, point), trunk.radius)
-    : point;
-}
 /** Moves without a change of heading: a lunge, or a step of a wild human. */
 function slide(enemy: Enemy, { target, speed }: Move, tick: EnemyTick) {
   const step = Math.min(speed * tick.dt, distance(enemy.position, target));
-  let next = towards(enemy.position, angleTo(enemy.position, target), step);
+  const direct = angleTo(enemy.position, target);
+  let next = towards(enemy.position, direct, step);
   if (enemy.altitude > 0) {
     enemy.position = next;
     return;
@@ -341,7 +322,7 @@ function slide(enemy: Enemy, { target, speed }: Move, tick: EnemyTick) {
   if (trunk)
     next = towards(
       enemy.position,
-      angleTo(trunk.position, next) + Math.PI / 2,
+      courseAround(trunk, enemy.position, direct),
       speed * tick.dt,
     );
   stand(enemy, next);
@@ -599,11 +580,9 @@ function strike(enemy: Enemy, { state, cues }: EnemyTick) {
     return;
   }
   const { damage } = enemyStats(enemy, dayFrom(state.elapsed));
-  player.hp = Math.max(0, player.hp - damage);
-  player.harm = enemy.kind;
   cues.push({
     kind: "playerHurt",
-    damage,
+    damage: wound(player, damage, enemy.kind),
     playerId: player.id,
     ...cueSource(enemy),
   });

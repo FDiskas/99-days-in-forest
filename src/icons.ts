@@ -31,6 +31,12 @@ export const ICONS = {
   trap: '<svg viewBox="0 0 32 32"><path d="M2 27h28" stroke-width="3.4"/><path d="m4 25 3-15 3 15zm8 0 4-19 4 19zm10 0 3-15 3 15z" fill="currentColor"/></svg>',
   bell: '<svg viewBox="0 0 32 32"><path d="M16 4v3M6 24c3-3 3-6 3-10a7 7 0 0 1 14 0c0 4 0 7 3 10z" fill="currentColor"/><path d="M13 27a3 3 0 0 0 6 0" stroke-width="2.4"/></svg>',
   coat: '<svg viewBox="0 0 32 32"><path d="m10 5 6 4 6-4 7 6-3 7-3-1v12H9V17l-3 1-3-7z" fill="#8c6b48"/><path d="M10 5c1 4 3 6 6 7 3-1 5-3 6-7" stroke="#e8d3ae" stroke-width="3.4"/><path d="M16 13v15" stroke-width="1.6"/></svg>',
+  armor:
+    '<svg viewBox="0 0 32 32"><path d="m9 4 4 3h6l4-3 5 4-2 6-2 1v9l-8 5-8-5v-9l-2-1-2-6z" fill="#8c6b48"/><path d="M10 14h12M10 19h12M11 24h10" stroke="#e4dbc2" stroke-width="2.4"/></svg>',
+  pouch:
+    '<svg viewBox="0 0 32 32"><path d="M8 12h16l3 13c0 3-2 4-4 4H9c-2 0-4-1-4-4z" fill="#8c6b48"/><path d="M9 12c0-10 14-10 14 0" stroke-width="2.4"/><path d="M8 12h16l-2 7-3-2-3 4-3-4-3 2z" fill="#d9bd92" stroke="#e8d3ae" stroke-width="1.4"/></svg>',
+  boots:
+    '<svg viewBox="0 0 32 32"><path d="M9 8h10v11l8 3c2 1 2 3 2 6H9z" fill="#8c6b48"/><path d="M8 8h12" stroke="#e8d3ae" stroke-width="4.5"/><path d="M8 28h21" stroke-width="2.4"/></svg>',
   wave: '<svg viewBox="0 0 32 32"><path d="M11 18V9a2 2 0 0 1 4 0v6-9a2 2 0 0 1 4 0v9-7a2 2 0 0 1 4 0v8-4a2 2 0 0 1 4 0v8c0 5-3 9-8 9s-7-2-9-6l-3-6c-1-2 2-4 4-2zM4 11c0-3 1-5 3-7M3 17l-1-2" stroke-width="2.2"/></svg>',
   point:
     '<svg viewBox="0 0 32 32"><path d="M12 12h15a2.4 2.4 0 0 1 0 5h-9 3a2 2 0 0 1 0 4h-1a2 2 0 0 1 0 4h-1a2 2 0 0 1-1 3h-7c-5 0-8-3-8-8s2-7 5-9l5-5c2-1 4 1 3 3z" stroke-width="2.2"/></svg>',

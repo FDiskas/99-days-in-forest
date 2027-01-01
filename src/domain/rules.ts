@@ -80,9 +80,10 @@ export function fuelIndex({ inventory, selected }: Player) {
   const chosen = inventory[selected];
   return chosen && isFuel(chosen) ? selected : inventory.findIndex(isFuel);
 }
-export const capacity = (level: Level) => BAG_CAPACITY[level];
-export const canPickup = ({ inventory, bag }: Player) =>
-  inventory.length < capacity(bag);
+export const capacity = ({ bag, hasPouch }: Pick<Player, "bag" | "hasPouch">) =>
+  BAG_CAPACITY[bag] + (hasPouch ? CONFIG.garments.pouchPlaces : 0);
+export const canPickup = (player: Player) =>
+  player.inventory.length < capacity(player);
 export const choppingDamage = ({ axe }: Player) => AXE_DAMAGE[axe];
 export function combatDamage(player: Player) {
   if (player.slot === 1) return AXE_COMBAT_DAMAGE[player.axe];
@@ -145,6 +146,9 @@ export function createPlayer(id: string, name: string): Player {
     slot: 1,
     selected: 0,
     hasCoat: false,
+    hasArmor: false,
+    hasPouch: false,
+    hasBoots: false,
     javelins: 0,
     deeds: { kills: 0, trees: 0, metres: 0 },
     harm: null,

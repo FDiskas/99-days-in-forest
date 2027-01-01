@@ -11,11 +11,13 @@ import {
   MAX_STAMINA,
   NIGHT_SECONDS,
   RADIO_PARTS,
+  RECIPE_NAMES,
   RESOURCE_NAMES,
   TREE_NAMES,
   STRUCTURE_NAMES,
   TABLE_LOGS,
 } from "./domain/constants";
+import { GARMENT_KINDS, GARMENTS, wears } from "./domain/garments";
 import { FULLSCREEN_FACE } from "./fullscreen";
 import { ICONS } from "./icons";
 import { screenBearing, headingLabel, radius } from "./domain/math";
@@ -31,6 +33,7 @@ import {
 import { isTableBuilt } from "./domain/structures";
 import type {
   GameEvent,
+  GarmentKind,
   MaterialKind,
   Resource,
   ResourceKind,
@@ -68,6 +71,34 @@ const TOUCH_GUIDE = `
     <li><strong>Su draugais</strong> – viršuje mygtukai pamojuoti, parodyti pirštu ir rašyti.</li>
     <li><strong>Pauzė</strong> – kamera, grafika ir garsas.</li>
   </ul>`;
+const KEY_PURPOSES = [
+  ["W A S D", "Judėti"],
+  ["SHIFT", "Bėgti"],
+  ["TARPAS", "Pašokti"],
+  ["CTRL", "Atsitūpti / atsistoti"],
+  ["PELĖ", "Žvalgytis / kirsti"],
+  ["E", "Paimti / laužas"],
+  ["1 2 3", "Įrankiai"],
+  ["T", "Mesti ietį"],
+  ["V / B", "Pamojuoti / rodyti"],
+  ["ENTER", "Rašyti draugams"],
+  ["4", "Statyti"],
+  ["X", "Išardyti statinį"],
+  ["C", "Keisti kamerą"],
+  ["F", "Sodinti sėklą"],
+  ["R / G", "Pasirinkti / išmesti"],
+  ["P / ESC", "Pauzė"],
+  ["Q", "Papildyti laužą"],
+  ["K", "Grafikos kokybė"],
+  ["M", "Įjungti / išjungti garsą"],
+];
+/** The start menu and the pause menu show the same list. */
+const KEY_GUIDE = `
+  <div class="controls keys-only">
+    ${KEY_PURPOSES.map(([keys, purpose]) => `<div><kbd>${keys}</kbd> ${purpose}</div>`).join("")}
+  </div>`;
+const garmentIcon = (kind: GarmentKind) =>
+  `<span class="icon" data-garment="${kind}" title="${RECIPE_NAMES[kind]}. ${GARMENTS[kind].effect}" hidden>${ICONS[kind]}</span>`;
 const TOUCH_SETTINGS = `
   <div class="touch-settings touch-only">
     <button class="ui-button" id="touch-camera">Kamera</button>
@@ -90,8 +121,8 @@ const NIGHT_NAMES: Record<NightKind, string> = {
   frost: "Speigas",
 };
 const MATERIAL_USES: Record<MaterialKind, string> = {
-  pelt: "šiltam kailiui",
-  bone: "spąstams ir ietims",
+  pelt: "drabužiams ir krepšiui",
+  bone: "spąstams, ietims ir šarvams",
   part: "radijui arba varpui",
 };
 /** What a thing in the bag is good for. */
@@ -216,19 +247,19 @@ export class UI {
     <div id="vignette"></div><div id="frost"></div><div id="hurt"></div>
     <div class="top-left"><p class="eyebrow">IŠGYVENIMAS</p><div class="day-row"><span id="day">1</span><div><strong>DIENA</strong><small id="phase">Diena</small></div></div><div class="daytrack"><span id="day-progress"></span><i style="left:${(DAYLIGHT_SECONDS / DAY_SECONDS) * 100}%"></i></div><p class="small" id="day-time">0:00</p></div>
     <div class="compass" id="compass"><div class="compass-heading"><span class="compass-icon" id="compass-arrow">${ICONS.compass}</span><span id="camp-distance">LAUŽAS · 5 m</span></div><div id="compass-label">N · E · S · W</div></div>
-    <div class="top-right"><button class="ui-button compact" id="audio-toggle" aria-label="Įjungti arba išjungti garsą">Garsas</button><button class="ui-button compact" id="pause" aria-label="Pauzė"><span class="touch-only icon">${ICONS.pause}</span><span class="keys-only">Pauzė · P</span></button><button class="ui-button compact" id="quality" title="K - keisti grafikos kokybe">Grafika: Auto</button><button class="ui-button compact" data-fullscreen>${FULLSCREEN_FACE}</button><div id="fps"></div></div>
+    <div class="top-right"><button class="ui-button compact" id="audio-toggle" aria-label="Įjungti arba išjungti garsą"><span id="audio-state">Garsas</span><span class="keys-only"> · M</span></button><button class="ui-button compact" id="pause" aria-label="Pauzė"><span class="touch-only icon">${ICONS.pause}</span><span class="keys-only">Pauzė · P</span></button><button class="ui-button compact" id="quality" title="K - keisti grafikos kokybe">Grafika: Auto</button><button class="ui-button compact" data-fullscreen>${FULLSCREEN_FACE}</button><div id="fps"></div></div>
     <div id="crouching" class="crouching" hidden><strong>TUPI</strong> Priešai pastebi iš dvigubai mažesnio atstumo · Ctrl – atsistoti</div><div id="danger" hidden>PLĖŠRŪNAS UŽUODŽIA TAVE</div><div class="crosshair"><i></i><i></i></div><div id="target" class="target"></div><div id="loot-preview" class="loot-preview" hidden></div>
     <div class="messages" id="messages" aria-live="polite"></div>
     <div class="bottom-left">
-     <div class="status-label"><span class="icon health">${ICONS.heart}</span><span>SVEIKATA</span><span class="icon coat" id="coat" title="Šiltas kailis: naktį šąli perpus lėčiau" hidden>${ICONS.coat}</span><strong id="health">100 / 100</strong></div><div class="meter"><div id="health-bar" class="health-bar"></div></div>
+     <div class="status-label"><span class="icon health">${ICONS.heart}</span><span>SVEIKATA</span>${GARMENT_KINDS.map(garmentIcon).join("")}<strong id="health">100 / 100</strong></div><div class="meter"><div id="health-bar" class="health-bar"></div></div>
      <div class="stamina" id="stamina"><span>IŠTVERMĖ</span><div class="meter"><div id="stamina-bar" class="stamina-bar"></div></div></div>
      <div class="status-label"><span class="icon fire">${ICONS.fire}</span><span>LAUŽAS</span><strong id="fuel">UŽGESĘS</strong></div><div class="meter"><div id="fuel-bar" class="fuel-bar"></div></div><p id="safe-status" class="small">Ugnis nedega</p>
     </div>
     <div class="hotbar" aria-label="Įrankiai"><button class="slot" data-slot="1"><span class="key">1</span>${ICONS.axe}<small id="axe-level">I lygis</small></button><button class="slot" data-slot="2"><span class="key">2</span>${ICONS.spear}<small id="spear-level">Nėra</small></button><button class="slot" data-slot="3"><span class="key">3</span>${ICONS.bag}<small id="bag-level">I lygis</small></button><button class="slot" data-slot="4"><span class="key">4</span><span id="kit-icon">${ICONS.hammer}</span><small id="kit-name">Statyba</small></button><button class="slot javelins keys-only" id="javelins" hidden><span class="key">T</span>${ICONS.javelin}<small id="javelin-count"></small></button></div>
     <div id="bag" class="inventory"><div class="inventory-title"><span>MAIŠAS</span><strong id="bag-count">0 / 5</strong></div><div id="inventory-grid"></div><p id="selected-item" class="selected-item"></p><p id="planks" class="planks" hidden><span>Lentos prie stalo</span><strong id="plank-count">0</strong></p><p class="small keys-only"><kbd>R</kbd> pasirinkti · <kbd>G</kbd> išmesti<br><kbd>Q</kbd> laužas · <kbd>F</kbd> sodinti · <kbd>X</kbd> ardyti</p></div>
    </div>
-   <div class="overlay" id="menu"><div class="menu-card"><div class="menu-kicker"><span class="tiny-fire">${ICONS.fire}</span> MIŠKO IŠGYVENIMAS</div><h1>99 <span>DIENOS</span><br>MIŠKE</h1><p class="tagline">Kol dega ugnis, dar turi vilties.</p><div class="menu-actions"><button class="ui-button primary" id="new-game">Naujas žaidimas</button><button class="ui-button" id="continue-game">Tęsti žaidimą</button><button class="ui-button" data-fullscreen>${FULLSCREEN_FACE}</button></div><p class="record">REKORDAS <strong id="record">0</strong> DIENŲ</p><div class="divider"></div>${TOUCH_GUIDE}<div class="controls keys-only"><div><kbd>W A S D</kbd> Judėti</div><div><kbd>SHIFT</kbd> Bėgti</div><div><kbd>TARPAS</kbd> Pašokti</div><div><kbd>CTRL</kbd> Atsitūpti / atsistoti</div><div><kbd>PELĖ</kbd> Žvalgytis / kirsti</div><div><kbd>E</kbd> Paimti / laužas</div><div><kbd>1 2 3</kbd> Įrankiai</div><div><kbd>T</kbd> Mesti ietį</div><div><kbd>V / B</kbd> Pamojuoti / rodyti</div><div><kbd>ENTER</kbd> Rašyti draugams</div><div><kbd>4</kbd> Statyti</div><div><kbd>X</kbd> Išardyti statinį</div><div><kbd>C</kbd> Keisti kamerą</div><div><kbd>F</kbd> Sodinti sėklą</div><div><kbd>R / G</kbd> Pasirinkti / išmesti</div><div><kbd>P / ESC</kbd> Pauzė</div><div><kbd>Q</kbd> Papildyti laužą</div><div><kbd>K</kbd> Grafikos kokybė</div></div><p class="small">Viena para – ${DAY_SECONDS / 60} min. Išgyvenk 99 dienas ir daugiau.</p></div></div>
-   <div class="overlay" id="pause-menu" hidden><div class="pause-card"><p class="eyebrow" id="pause-kicker">ŽAIDIMAS SUSTABDYTAS</p><h2>Pauzė</h2><p id="save-note">Žaidimas automatiškai išsaugotas.</p><p id="pause-goal" class="pause-goal"></p><p id="pause-difficulty" class="small"></p><button class="ui-button primary" id="resume">Tęsti</button><button class="ui-button" data-fullscreen>${FULLSCREEN_FACE}</button>${TOUCH_SETTINGS}<button class="ui-button" id="save-exit">Išsaugoti ir grįžti į meniu</button><p class="small keys-only">P / ESC · tęsti</p></div></div>
+   <div class="overlay" id="menu"><div class="menu-card"><div class="menu-kicker"><span class="tiny-fire">${ICONS.fire}</span> MIŠKO IŠGYVENIMAS</div><h1>99 <span>DIENOS</span><br>MIŠKE</h1><p class="tagline">Kol dega ugnis, dar turi vilties.</p><div class="menu-actions"><button class="ui-button primary" id="new-game">Naujas žaidimas</button><button class="ui-button" id="continue-game">Tęsti žaidimą</button><button class="ui-button" data-fullscreen>${FULLSCREEN_FACE}</button></div><p class="record">REKORDAS <strong id="record">0</strong> DIENŲ</p><div class="divider"></div>${TOUCH_GUIDE}${KEY_GUIDE}<p class="small">Viena para – ${DAY_SECONDS / 60} min. Išgyvenk 99 dienas ir daugiau.</p></div></div>
+   <div class="overlay" id="pause-menu" hidden><div class="pause-card"><p class="eyebrow" id="pause-kicker">ŽAIDIMAS SUSTABDYTAS</p><h2>Pauzė</h2><p id="save-note">Žaidimas automatiškai išsaugotas.</p><p id="pause-goal" class="pause-goal"></p><p id="pause-difficulty" class="small"></p><button class="ui-button primary" id="resume">Tęsti</button><button class="ui-button" data-fullscreen>${FULLSCREEN_FACE}</button>${TOUCH_SETTINGS}<button class="ui-button" id="save-exit">Išsaugoti ir grįžti į meniu</button><p class="small keys-only">P · tęsti</p></div><aside class="pause-card pause-keys keys-only" aria-label="Valdymas"><p class="eyebrow">VALDYMAS</p>${KEY_GUIDE}</aside></div>
    <div class="overlay death" id="death-menu" hidden><div class="pause-card"><p class="eyebrow">IŠGYVENIMAS BAIGTAS</p><h2>Tu neišgyvenai.</h2><p id="death-cause" class="death-cause"></p><p id="death-days"></p><ul id="death-tallies" class="tallies"></ul><p id="next-goal"></p><button class="ui-button primary" id="restart">Naujas žaidimas</button><button class="ui-button" id="death-home">Pagrindinis meniu</button></div></div>
    <div class="overlay rescue" id="rescue-menu" hidden><div class="pause-card"><p class="eyebrow">PAGALBA ATVYKO</p><h2>Tu išgyvenai!</h2><p id="rescue-days"></p><ul id="rescue-tallies" class="tallies"></ul><button class="ui-button primary" id="play-on">Likti miške ir žaisti toliau</button><button class="ui-button" id="rescue-home">Pagrindinis meniu</button></div></div>
    <div id="turn-device" class="turn-device" role="status"><strong>Pasuk telefoną</strong><p>Žaidimas sustabdytas. Žaisti galima tik telefoną laikant horizontaliai.</p></div>
@@ -321,7 +352,7 @@ export class UI {
       "Grafika: " + value;
   }
   mute(muted: boolean) {
-    el("audio-toggle").textContent = el("touch-audio").textContent = muted
+    el("audio-state").textContent = el("touch-audio").textContent = muted
       ? "Garsas išjungtas"
       : "Garsas";
   }
@@ -340,10 +371,15 @@ export class UI {
     el("plank-count").textContent = String(state.planks);
   }
   private showJavelins({ state }: Simulation) {
-    const { javelins, hasCoat } = state.player;
+    const { javelins } = state.player;
     el("javelins").hidden = !javelins;
     el("javelin-count").textContent = `Ietys ×${javelins}`;
-    el("coat").hidden = !hasCoat;
+  }
+  private showGarments({ state }: Simulation) {
+    for (const icon of this.container.querySelectorAll<HTMLElement>(
+      "[data-garment]",
+    ))
+      icon.hidden = !wears(state.player, icon.dataset.garment as GarmentKind);
   }
   private noticeOf(event: GameEvent, state: State) {
     const { message, tone, speakerId } = event;
@@ -448,6 +484,7 @@ export class UI {
     el("bag-level").textContent = p.bag + " lygis";
     this.showKits(sim);
     this.showJavelins(sim);
+    this.showGarments(sim);
     el("bag-count").textContent = p.inventory.length + " / " + sim.capacity;
     for (const slot of this.container.querySelectorAll<HTMLElement>(
       "[data-slot]",

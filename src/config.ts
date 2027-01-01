@@ -121,9 +121,22 @@ export const CONFIG = {
       bell: { planks: 8, part: 1 },
       coat: { planks: 0, pelt: 4 },
       javelins: { planks: 2, bone: 1 },
+      /** The first bag has 5 places, so no recipe may need more things than that. */
+      armor: { planks: 0, pelt: 4, bone: 1 },
+      pouch: { planks: 0, pelt: 4 },
+      boots: { planks: 0, pelt: 3 },
     },
     /** So many throwing spears come from one recipe. */
     javelinsPerCraft: 3,
+  },
+  /** Things from pelts. Each player needs only one of each kind. */
+  garments: {
+    /** Armor lets this share of bites, blows and stones through. It does not warm. */
+    armorShare: 0.75,
+    /** Enemies see and smell a player in soft boots only from this share of the distance. */
+    bootsNoticeShare: 0.75,
+    /** The pouch adds these places to a bag of any level. */
+    pouchPlaces: 3,
   },
   structures: {
     fenceLength: 3,

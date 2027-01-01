@@ -118,6 +118,8 @@
 }
 /** The miniature behind the pause menu must stay visible and sharp. */
 #pause-menu {
+  flex-wrap: wrap;
+  gap: 16px;
   background: radial-gradient(ellipse at center, #0b17114d 0%, #0b171100 75%);
   backdrop-filter: none;
 }
@@ -132,6 +134,13 @@
   border-radius: 7px;
   box-shadow: 0 30px 90px #0009;
   text-align: center;
+}
+.pause-keys {
+  width: min(440px, 100%);
+  text-align: left;
+}
+.pause-keys .controls {
+  margin: 16px 0 0;
 }
 .pause-card h2 {
   font-size: 2.6rem;

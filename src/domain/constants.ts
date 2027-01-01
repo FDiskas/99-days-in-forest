@@ -95,6 +95,9 @@ export const RECIPE_NAMES: Record<RecipeKind, string> = {
   ...STRUCTURE_NAMES,
   coat: "Šiltas kailis",
   javelins: `Metamosios ietys ×${JAVELINS_PER_CRAFT}`,
+  armor: "Kailio šarvai",
+  pouch: "Kailinis krepšys",
+  boots: "Kailiniai batai",
 };
 export const ENEMY_NAMES: Record<EnemyKind, string> = {
   wolf: "Vilkas",

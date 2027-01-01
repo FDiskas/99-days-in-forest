@@ -249,7 +249,13 @@ test("the table, a kit and a fence work without a keyboard", async ({
   page,
 }) => {
   test.setTimeout(60000);
-  const state = quietState({ inventory: ["log"] });
+  const state = quietState({
+    inventory: ["log"],
+    hasCoat: true,
+    hasArmor: true,
+    hasPouch: true,
+    hasBoots: true,
+  });
   Object.assign(state, { tableLogs: 15, planks: 60 });
   await continueFrom(page, state);
   await pose(page, placeBefore(TABLE));

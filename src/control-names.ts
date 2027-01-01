@@ -17,6 +17,14 @@ const KEY_NAMES = {
   throw: "T",
   climb: "W prie kopėčių – lipti",
 };
+/** The keys of the number row from left to right. The first ones also choose a tool. */
+export const NUMBER_KEYS = [
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((digit) => ({
+    code: `Digit${digit}`,
+    label: String(digit),
+  })),
+  { code: "Minus", label: "-" },
+];
 type Command = keyof typeof KEY_NAMES;
 const TOUCH_NAMES: Record<Command, string> = {
   interact: "veiksmo mygtuką",

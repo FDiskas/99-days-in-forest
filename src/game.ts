@@ -127,7 +127,7 @@ export class Game {
       resume: () => this.resume(),
       pause: () => this.pause(),
       menu: () => this.menu(),
-      mute: () => this.ui.mute(this.audio.toggle()),
+      mute: () => this.toggleSound(),
       quality: () => this.changeQuality(),
       camera: () => this.switchCamera(),
       slot: (slot) => this.slot(slot),
@@ -172,13 +172,14 @@ export class Game {
       throwJavelin: () => this.act("throw"),
       gesture: (gesture) => this.gesture(gesture),
       chat: () => this.openChat(),
-      digit: (digit) => this.digit(digit),
+      numberKey: (place) => this.numberKey(place),
       jump: () => this.jump(),
       crouch: () => this.crouch(),
       next: () => this.next(),
       turnKit: (step) => this.turnKit(step),
       quality: () => this.changeQuality(),
       camera: () => this.switchCamera(),
+      mute: () => this.toggleSound(),
       select: (n) => this.select(n),
     };
     this.input = new Input(handlers, this.touchMode);
@@ -503,10 +504,14 @@ export class Game {
   private slot(slot: Slot) {
     if (this.sim) this.sim.state.player.slot = slot;
   }
-  private digit(digit: number) {
-    const recipe = RECIPE_KINDS[digit - 1];
+  private numberKey(place: number) {
+    const recipe = RECIPE_KINDS[place - 1];
     if (this.craftingUI.isOpen && recipe) this.craft(recipe);
-    else if (digit <= LAST_SLOT) this.slot(digit as Slot);
+    else if (place <= LAST_SLOT) this.slot(place as Slot);
+  }
+  /** The start menu does not show the state of the sound, so nothing changes there. */
+  private toggleSound() {
+    if (this.mode !== "menu") this.ui.mute(this.audio.toggle());
   }
   private craft(kind: RecipeKind) {
     this.act("craft", kind);

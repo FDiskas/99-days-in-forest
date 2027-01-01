@@ -24,8 +24,17 @@ export const playerById = (state: State, id: string) =>
 export const isExposed = (player: Player, state: Pick<State, "fuel">) =>
   !safeAt(player.position, state.fuel);
 /** The share of the usual distance from which enemies notice this player. */
-export const noticeShare = ({ isCrouching }: Player) =>
-  isCrouching ? CONFIG.senses.crouchNoticeShare : 1;
+export const noticeShare = ({ isCrouching, hasBoots }: Player) =>
+  (isCrouching ? CONFIG.senses.crouchNoticeShare : 1) *
+  (hasBoots ? CONFIG.garments.bootsNoticeShare : 1);
+/** A bite, a blow or a stone. Returns the health that it took through the armor. */
+export function wound(player: Player, damage: number, attacker: EnemyKind) {
+  const share = player.hasArmor ? CONFIG.garments.armorShare : 1;
+  const dealt = Math.round(damage * share);
+  player.hp = Math.max(0, player.hp - dealt);
+  player.harm = attacker;
+  return dealt;
+}
 const nearest = (players: Player[], position: Vec2) =>
   players.reduce((best, player) =>
     distance(player.position, position) < distance(best.position, position)

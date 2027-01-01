@@ -21,6 +21,9 @@ export const RECIPE_KINDS: RecipeKind[] = [
   ...STRUCTURE_KINDS,
   "coat",
   "javelins",
+  "armor",
+  "pouch",
+  "boots",
 ];
 export const isStructureKind = (kind: RecipeKind): kind is StructureKind =>
   (STRUCTURE_KINDS as RecipeKind[]).includes(kind);

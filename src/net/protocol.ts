@@ -17,7 +17,7 @@ import type {
   Vec2,
 } from "../domain/types";
 /** Raise this number with every change of the messages or of the rules. */
-export const PROTOCOL_VERSION = 9;
+export const PROTOCOL_VERSION = 10;
 export const MAX_NAME_LENGTH = 16;
 /** What a guest decides alone: movement and the choice of tools. */
 export type Pose = Pick<

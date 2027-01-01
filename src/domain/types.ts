@@ -35,7 +35,9 @@ export type Chest = { id: string; position: Vec2; loot: Loot };
 export type StructureKind =
   "fence" | "torch" | "tower" | "gate" | "trap" | "bell";
 /** Everything that the crafting table makes. */
-export type RecipeKind = StructureKind | "coat" | "javelins";
+export type RecipeKind = StructureKind | GarmentKind | "javelins";
+/** What a player wears after crafting it. */
+export type GarmentKind = "coat" | "armor" | "pouch" | "boots";
 export type Cost = { readonly planks: number } & {
   readonly [Kind in ResourceKind]?: number;
 };
@@ -145,6 +147,9 @@ export type Player = {
   slot: Slot;
   selected: number;
   hasCoat: boolean;
+  hasArmor: boolean;
+  hasPouch: boolean;
+  hasBoots: boolean;
   javelins: number;
   deeds: Deeds;
   harm: Harm | null;

@@ -1,3 +1,4 @@
+import { NUMBER_KEYS } from "./control-names";
 import { clamp } from "./domain/math";
 import type { Simulation } from "./domain/simulation";
 import type { Gesture, Slot, Vec2 } from "./domain/types";
@@ -20,8 +21,8 @@ export type InputHandlers = {
   gesture: (gesture: Gesture) => void;
   /** Opens the line for a message to friends. */
   chat: () => void;
-  /** The number keys choose a tool, or a recipe while the table is open. */
-  digit: (digit: number) => void;
+  /** The number row chooses a tool, or a recipe while the table is open. 1 is the first key. */
+  numberKey: (place: number) => void;
   jump: () => void;
   crouch: () => void;
   /** Picks the next thing in the bag or the next kit. */
@@ -30,6 +31,8 @@ export type InputHandlers = {
   turnKit: (step: number) => void;
   quality: () => void;
   camera: () => void;
+  /** Turns the sound on or off, also while the pause menu is open. */
+  mute: () => void;
   select: (n: number) => void;
 };
 const MOVEMENT_KEYS = new Set([
@@ -73,6 +76,7 @@ export class Input {
         else if (event.code === "KeyP") handlers.resume();
         return;
       }
+      if (event.code === "KeyM") handlers.mute();
       if (!handlers.playing()) return;
       if (event.code === "Space") handlers.jump();
       if (CROUCH_KEYS.includes(event.code)) handlers.crouch();
@@ -92,8 +96,9 @@ export class Input {
         event.preventDefault();
         handlers.chat();
       }
-      if (/^Digit[1-8]$/.test(event.code))
-        handlers.digit(Number(event.code.at(-1)));
+      const place =
+        NUMBER_KEYS.findIndex(({ code }) => code === event.code) + 1;
+      if (place) handlers.numberKey(place);
     });
     window.addEventListener("keyup", (event) => this.keys.delete(event.code));
     addEventListener("blur", () => {

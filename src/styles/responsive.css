@@ -121,6 +121,14 @@
   }
 }
 @media (max-height: 880px) {
+  .recipe {
+    min-height: 37px;
+    margin-bottom: 2px;
+    padding-block: 1px;
+  }
+  .crafting header {
+    margin-bottom: 6px;
+  }
   .overlay {
     padding-block: 14px;
   }
