@@ -1,15 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { RECIPES, TABLE_LOGS } from "../../src/domain/constants";
 import { distance, towards } from "../../src/domain/math";
-import { createState } from "../../src/domain/rules";
+import { capacity, createState } from "../../src/domain/rules";
 import {
   fenceLine,
   GRINDER,
   isInside,
+  RECIPE_KINDS,
   TABLE,
 } from "../../src/domain/structures";
 import { Simulation } from "../../src/domain/simulation";
 import type { State, StructureKind } from "../../src/domain/types";
+import { itemsOf } from "../../src/domain/workshop";
 /** Free ground: no tree stands between 7 and 11 metres from the fire. */
 const CLEARING = { x: -8.6, z: 0 };
 function camp(changes: Partial<State> = {}) {
@@ -80,7 +82,17 @@ describe("crafting", () => {
       bell: { planks: 8, part: 1 },
       coat: { planks: 0, pelt: 4 },
       javelins: { planks: 2, bone: 1 },
+      armor: { planks: 0, pelt: 4, bone: 1 },
+      pouch: { planks: 0, pelt: 4 },
+      boots: { planks: 0, pelt: 3 },
     });
+  });
+  test("the things for every recipe fit into the first bag", () => {
+    const { player } = withTable();
+    for (const kind of RECIPE_KINDS) {
+      const things = itemsOf(kind).reduce((sum, [, count]) => sum + count, 0);
+      expect(things).toBeLessThanOrEqual(capacity(player));
+    }
   });
   test.each(["fence", "torch", "tower", "gate"] as const)(
     "%s takes exactly its materials",

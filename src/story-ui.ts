@@ -1,3 +1,4 @@
+import { DIFFICULTY_NAMES } from "./domain/constants";
 import { forecast } from "./domain/forecast";
 import type { Simulation } from "./domain/simulation";
 import { objectiveOf } from "./domain/story";
@@ -31,7 +32,10 @@ export class StoryUI {
       objectiveOf(state, state.player) ?? "Tu išgelbėtas. Kiek dar ištversi?";
     el("objective").textContent = objective;
     el("forecast").textContent = forecast(state, day);
-    el("pause-goal").textContent = `${objective}. ${forecast(state, day)}.`;
+    el("pause-goal").textContent =
+      `${objective}. ${forecast(state, day).replace(/\.$/, "")}.`;
+    el("pause-difficulty").textContent =
+      `Sudėtingumas: ${DIFFICULTY_NAMES[state.difficulty]}`;
   }
   /** Celebrates the night that is over and names the next danger. */
   showDawn({ state, day }: Simulation) {

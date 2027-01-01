@@ -1,3 +1,4 @@
+import { CONFIG } from "../config";
 import {
   ATTACK_COOLDOWN,
   AXE_REACH,
@@ -59,6 +60,7 @@ import {
   playerById,
   shareTools,
   standingPlayers,
+  wound,
 } from "./players";
 import { offerHelp, updateRecovery } from "./recovery";
 import { Barriers } from "./barriers";
@@ -91,6 +93,7 @@ import { Grid, generateWorld } from "./world";
 import {
   BEHAVIOR,
   cueFor,
+  growPredators,
   initialEnemies,
   interruptAttack,
   keepStandoff,
@@ -102,6 +105,7 @@ import {
 import { placeGuards, removeGoneEnemies, updateSpawns } from "./spawns";
 import type {
   Cue,
+  Difficulty,
   Enemy,
   GameEvent,
   GeneratedWorld,
@@ -177,8 +181,9 @@ export class Simulation {
   private nextEventId = 1;
   private grown = new Set<string>();
   private openGateIds: string[] = [];
-  constructor(seed: number, saved?: State) {
-    this.state = saved || createState(seed);
+  /** The difficulty counts for a new forest. A saved one keeps its own. */
+  constructor(seed: number, saved?: State, difficulty?: Difficulty) {
+    this.state = saved || createState(seed, difficulty);
     this.world = generateWorld(this.state.seed);
     this.trees = new Grid(this.world.trees);
     this.obstacles = new Grid(this.world.landmarks.flatMap(obstaclesOf));
@@ -218,7 +223,7 @@ export class Simulation {
     return !isExposed(this.state.player, this.state);
   }
   get capacity() {
-    return capacity(this.state.player.bag);
+    return capacity(this.state.player);
   }
   /** Distance to the closest animal that smells the player of this computer. */
   get predatorDistance() {
@@ -313,9 +318,11 @@ export class Simulation {
   paceMovement(wantsSprint: boolean, dt: number) {
     const player = this.state.player;
     const isSprinting = wantsSprint && !player.exhausted && player.stamina > 0;
+    const { hasStamina } = CONFIG.difficulties[this.state.difficulty];
+    const isTiring = isSprinting && hasStamina;
     player.stamina = clamp(
       player.stamina +
-        (isSprinting ? -SPRINT_COST_PER_SECOND : STAMINA_REGEN_PER_SECOND) * dt,
+        (isTiring ? -SPRINT_COST_PER_SECOND : STAMINA_REGEN_PER_SECOND) * dt,
       0,
       MAX_STAMINA,
     );
@@ -332,6 +339,7 @@ export class Simulation {
     const before = { seed: s.seed, elapsed: s.elapsed, fuel: s.fuel };
     this.passTime(dt);
     this.tellWeather(before);
+    growPredators(s, dayFrom(before.elapsed));
     this.story.update();
     removeOldLoot(s);
     for (const player of activePlayers(s)) this.updatePlayer(player, dt);
@@ -450,8 +458,6 @@ export class Simulation {
   }
   private hitWithStone(missile: Missile, player: Player) {
     const { damage, throwerId: enemyId, position } = missile;
-    player.hp = Math.max(0, player.hp - damage);
-    player.harm = "thrower";
     this.cues.push({
       kind: "playerHurt",
       enemyId,
@@ -459,7 +465,7 @@ export class Simulation {
       position:
         this.state.enemies.find(({ id }) => id === enemyId)?.position ??
         position,
-      damage,
+      damage: wound(player, damage, "thrower"),
       playerId: player.id,
     });
   }
@@ -499,6 +505,7 @@ export class Simulation {
         this.grown.add(plant.id);
         this.world.trees.push(tree);
         this.trees.add(tree);
+        this.barriers.forgetWays();
         if (this.hasJustGrown(plant))
           this.tell(
             this.state.player,
@@ -886,6 +893,7 @@ export class Simulation {
     const hp = Math.max(0, (treeHp[tree.id] ?? tree.hp) - damage);
     treeHp[tree.id] = hp;
     if (!hp) {
+      this.barriers.forgetWays();
       player.deeds.trees++;
       this.cues.push({
         kind: "fell",

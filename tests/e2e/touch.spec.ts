@@ -249,7 +249,13 @@ test("the table, a kit and a fence work without a keyboard", async ({
   page,
 }) => {
   test.setTimeout(60000);
-  const state = quietState({ inventory: ["log"] });
+  const state = quietState({
+    inventory: ["log"],
+    hasCoat: true,
+    hasArmor: true,
+    hasPouch: true,
+    hasBoots: true,
+  });
   Object.assign(state, { tableLogs: 15, planks: 60 });
   await continueFrom(page, state);
   await pose(page, placeBefore(TABLE));
@@ -325,6 +331,8 @@ test("a browser without full screen explains the way around", async ({
   await page.goto("/?test=1");
   await expect(page.locator("#loading")).toBeHidden({ timeout: 60000 });
   await page.screenshot({ path: "test-results/touch-menu.png" });
+  for (const choice of ["#difficulty-note", "#new-game"])
+    await expect(page.locator(choice)).toBeInViewport({ ratio: 1 });
   await expect(page.locator("#menu .controls")).toBeHidden();
   await page.locator(".touch-guide").scrollIntoViewIfNeeded();
   await page.screenshot({ path: "test-results/touch-guide.png" });

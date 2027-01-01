@@ -224,3 +224,41 @@ test("a drawn wolf runs with its head first", async ({ page }) => {
   expect(share).toBeLessThan(0.08);
   expect(errors).toEqual([]);
 });
+test("a wolf runs around the firelight to a player on the other side", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const state = campState({ elapsed: 60, fuel: 200 });
+  Object.assign(state.player, { position: polar(26, 1), yaw: 1 + Math.PI });
+  spawnEnemy(state, {
+    kind: "wolf",
+    level: 1,
+    position: polar(40, 1 + Math.PI),
+    mode: "track",
+  });
+  const errors = await open(page, state);
+  const hunt = await page.evaluate(async () => {
+    const sim = window.__forestTest.testSim()!;
+    const { player, enemies } = sim.state;
+    const wolf = enemies[0]!;
+    const gapToPlayer = () =>
+      Math.hypot(
+        wolf.position.x - player.position.x,
+        wolf.position.z - player.position.z,
+      );
+    let gapToLight = Infinity;
+    const end = performance.now() + 60000;
+    while (performance.now() < end && gapToPlayer() > 3) {
+      await new Promise(requestAnimationFrame);
+      player.hp = 100;
+      const { x, z } = wolf.position;
+      gapToLight = Math.min(gapToLight, Math.hypot(x, z) - sim.radius);
+    }
+    return { gapToLight, gapToPlayer: gapToPlayer() };
+  });
+  await picture(page, "wolf-around-fire");
+  console.log("hunt", JSON.stringify(hunt));
+  expect(hunt.gapToPlayer).toBeLessThanOrEqual(3);
+  expect(hunt.gapToLight).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});

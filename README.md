@@ -1,6 +1,6 @@
 # 99 dienos miške
 
-Naršyklinis 3D išgyvenimo žaidimas. Atsitiktinis baigtinis miškas, 5 minučių paros (3 min. dienos, 2 min. nakties), dinamiška laužo teritorija, audros ir šaltis, ištekliai, tobulinami įrankiai, gamybos stalas, tvoros, vartai ir bokštai, sėklos, plėšrūnai ir naktiniai laukinių žmonių užpuolimai. Tikslas – surinkti radijo dalis, išsikviesti pagalbą ir atlaikyti paskutinę apgultį; po jos galima žaisti toliau. Vienas išsaugojimas, mirtis jį panaikina, o rekordas išlieka. Galima žaisti vienam arba su draugais (iki 4 žaidėjų). Meniu pasirenkamas veikėjas: vyras arba moteris.
+Naršyklinis 3D išgyvenimo žaidimas. Atsitiktinis baigtinis miškas, 5 minučių paros (3 min. dienos, 2 min. nakties), dinamiška laužo teritorija, audros ir šaltis, ištekliai, tobulinami įrankiai, gamybos stalas, tvoros, vartai ir bokštai, sėklos, plėšrūnai ir naktiniai laukinių žmonių užpuolimai. Tikslas – surinkti radijo dalis, išsikviesti pagalbą ir atlaikyti paskutinę apgultį; po jos galima žaisti toliau. Vienas išsaugojimas, mirtis jį panaikina, o rekordas išlieka. Galima žaisti vienam arba su draugais (iki 4 žaidėjų). Meniu pasirenkamas veikėjas (vyras arba moteris) ir sudėtingumas.
 
 ## Paleidimas Windows
 
@@ -24,7 +24,7 @@ Atidarykite http://127.0.0.1:5180. Nereikia serverio paskyros ar API rakto. Po p
 - Prie bokšto kopėčių W – lipti aukštyn, S – žemyn.
 - T arba dešinys pelės mygtukas – mesti metamąją ietį. Nepataikiusią ietį galima pasiimti.
 - V – pamojuoti, B – parodyti pirštu, Enter – rašyti draugams.
-- C – kamera; P / Esc – pauzė.
+- C – kamera; M – įjungti arba išjungti garsą (veikia ir per pauzę); P / Esc – pauzė. Pauzės meniu rodo visą klavišų sąrašą. Tęsti – P.
 - Medžiai yra trijų lygių: paprastas (45 HP, 3 malkos), didelis (90 HP, 4 malkos) ir milžiniškas (135 HP, 5 malkos, auga ne arčiau kaip 150 m nuo laužo). Reikia ne žemesnio lygio kirvio nei medis. Kiekvienas medis dar duoda sėklą, o pasodintas visada užauga paprastas.
 - Užgesusį laužą užkuria bet kuris kuras: malka, anglis, degalai ar sėkla. R parenka kurą, Q jį sunaudoja.
 
@@ -48,7 +48,7 @@ Išbandyti telefone tame pačiame Wi-Fi tinkle: `bun run dev:phone`, tada telefo
 
 - Šalia laužo stovi permatomas gamybos stalo brėžinys. Įmesk į jį 15 malkų (E) ir atsiras stalas su lentpjūve.
 - Lentpjūvė iš 1 malkos padaro 2 lentas. Lentos kaupiasi prie stalo ir yra bendros visiems žaidėjams.
-- Prie stalo spausk E, tada skaičių nuo 1 iki 8:
+- Prie stalo spausk E, tada klavišą iš skaičių eilės: 1–9, 0 arba - (brūkšnelį). Receptai išdėstyti ta pačia tvarka:
 
 | Daiktas | Kaina | Ką daro |
 |---|---|---|
@@ -60,6 +60,11 @@ Išbandyti telefone tame pačiame Wi-Fi tinkle: `bun run dev:phone`, tada telefo
 | Pavojaus varpas | 8 lentos ir 1 radijo detalė | Suskamba ir parodo kryptį, kai medžiojantis priešas priartėja iki 30 m. |
 | Šiltas kailis | 4 kailiai | Naktį šaltis atima perpus mažiau sveikatos. |
 | Metamosios ietys (3 vnt.) | 2 lentos ir 1 kaulas | Pasiekia priešą iš toli (30 žalos). Pataikiusi ietis sulūžta. |
+| Kailio šarvai | 4 kailiai ir 1 kaulas | Kandžiai, smūgiai ir akmenys atima 25 % mažiau sveikatos. Nuo šalčio nesaugo. |
+| Kailinis krepšys | 4 kailiai | 3 papildomos vietos bet kurio lygio maiše. |
+| Kailiniai batai | 3 kailiai | Priešai pamato ir užuodžia iš 25 % mažesnio atstumo. Tupint poveikis sudedamas. |
+
+- Šiltą kailį, šarvus, krepšį ir batus kiekvienas žaidėjas pasigamina po vieną kartą ir nešioja iki žaidimo pabaigos.
 
 - Vartai jungiasi su tvoromis. Norėdamas juos įstatyti į baigtą aptvarą, išardyk vieną tvorą (X) ir toje vietoje statyk vartus: jie patys tiksliai įsistato į tarpą.
 - Tvora, vartai ir bokštas statomi ne arčiau kaip 6,2 m nuo laužo, fakelas – 2,2 m.
@@ -68,7 +73,7 @@ Išbandyti telefone tame pačiame Wi-Fi tinkle: `bun run dev:phone`, tada telefo
 
 - Kiekviename miške yra 7 ypatingos vietos, tarp jų namelis, ola, lėktuvas, stiebas ir laukinių žmonių stovykla. Dieną jas iš toli rodo dūmų stulpas, naktį – jo švytėjimas. Kai vieta apiplėšta, dūmai dingsta.
 - Kiekvienoje vietoje yra skrynia su radijo detale ir antra skrynia su kitu radiniu.
-- Vilkai ir meškos palieka kailių, žmonės – kaulų, galiūnai ir vadas – dar ir radijo detalę. Grobis užima vietą maiše ir po paros dingsta.
+- Vilkai ir meškos palieka kailių, žmonės – kaulų, milžinai ir vadas – dar ir radijo detalę. Grobis užima vietą maiše ir po paros dingsta.
 
 ### Radijas ir paskutinė apgultis
 
@@ -84,7 +89,7 @@ Išbandyti telefone tame pačiame Wi-Fi tinkle: `bun run dev:phone`, tada telefo
 
 ### Žaidimo skaičių keitimas
 
-Priešų sveikata ir žala, ginklų galia, paros trukmė, žaidėjo sveikata, kuro laikas, receptai, šaltis, audros ir užpuolimų dydis yra viename faile: src/config.ts. Pakeitus paros trukmę seni išsaugojimai išlaiko dienos numerį ir paros metą. Bendrame žaidime visų failas turi būti toks pat.
+Sudėtingumo lygiai, priešų sveikata ir žala, ginklų galia, paros trukmė, žaidėjo sveikata, kuro laikas, receptai, šaltis, audros ir užpuolimų dydis yra viename faile: src/config.ts. Pakeitus paros trukmę seni išsaugojimai išlaiko dienos numerį ir paros metą. Bendrame žaidime visų failas turi būti toks pat.
 
 ### Žaidimas su draugais
 
@@ -97,13 +102,26 @@ Priešų sveikata ir žala, ginklų galia, paros trukmė, žaidėjo sveikata, ku
 - Bendras žaidimas per pauzę nesustoja. Pasaulis veikia šeimininko naršyklėje ir išsaugomas tik pas jį: kai šeimininkas išeina, žaidimas baigiasi visiems.
 - Naršyklės jungiasi tiesiogiai (WebRTC). Kambario kodui rasti naudojamas viešas nemokamas PeerJS serveris. Žaidėjai mato vienas kito IP adresą, kaip ir kitose tiesioginėse jungtyse. Kai kurie griežti įmonių ar mobilieji tinklai tokį ryšį blokuoja.
 
+### Sudėtingumas
+
+Meniu prieš naują žaidimą pasirenkamas lygis. Jis išsaugomas kartu su mišku ir vėliau nesikeičia. Seni išsaugojimai tęsiami sunkiu lygiu. Bendrame žaidime galioja šeimininko pasirinktas lygis.
+
+| Lygis | Metikai | Milžinai | Vadas | Bėgimas |
+|---|---|---|---|---|
+| Lengvas | ne | ne | tik paskutinėje apgultyje | nevargina |
+| Vidutinis | taip | ne | tik paskutinėje apgultyje | eikvoja ištvermę |
+| Sunkus | taip | taip | nuo 50 dienos | eikvoja ištvermę |
+
+- Vietoj trūkstamo priešo ateina paprastas laukinis žmogus, todėl būriai visur vienodo dydžio. Atėjęs vietoj milžino ar vado jis turi radijo detalę.
+- Vilkai ir meškos visuose lygiuose pradeda nuo pusės sveikatos ir žalos. Kasdien jie stiprėja ir visą jėgą pasiekia 20 dieną.
+
 ### Kova ir naktis
 
 - Kiekvienas priešas prieš smūgį užsimoja. Atšok atgal arba smok pirmas: smūgis per užsimojimą nutraukia vilko ar žmogaus ataką. Meškos sustabdyti negalima.
 - Pirma ietis visada guli skrynioje 34–44 m nuo laužo. Kryptį parodo žinutė žaidimo pradžioje.
-- Naktį vilkų gaujos medžioja kas 38–62 s, dieną rečiau. Plėšrūnai atsiranda ne arčiau kaip 150 m nuo bet kurio žaidėjo ir ateina pėdsakais. Gyvūnai nedrįsta įeiti į laužo šviesą, bet laukiniai žmonės ugnies nebijo.
+- Naktį vilkų gaujos medžioja kas 38–62 s, dieną rečiau. Plėšrūnai atsiranda ne arčiau kaip 150 m nuo bet kurio žaidėjo ir ateina pėdsakais. Kol visi žaidėjai yra žarijų žiede, gyvūnai laikosi maždaug 20 m nuo jo. Kas išeina už žiedo, tą jie puola. Laukiniai žmonės ugnies nebijo.
 - Nuo 3 dienos naktimis ateina pavieniai laukiniai žmonės, kas 5 dieną – būrys: pradžioje 2, vėliau iki 6.
-- Nuo 10 dienos ateina metikai: jie mėto akmenis ir per tvorą. Nuo 25 dienos – galiūnai, nuo 50 – vadas, šalia kurio kiti puola dažniau.
+- Nuo 10 dienos ateina metikai: jie mėto akmenis ir per tvorą. Nuo 25 dienos – milžinai, nuo 50 – vadas, šalia kurio kiti puola dažniau. Lengvesniuose lygiuose dalies jų nėra.
 - Maždaug viena naktis iš 7 yra ypatinga: kraujo mėnulis (daugiau vilkų, dvigubai kailių), migla arba speigas (dvigubai šalčiau). Apie ją pranešama dieną prieš.
 - Kuro laikas: sėkla 20 s, malka 1 min., anglis 2 min., degalai 5 min. Laužas telpa ne daugiau kaip 3 paroms.
 - Senas 2 arba 10 minučių parų išsaugojimas perskaičiuojamas: dienos numeris, paros metas ir įranga išlieka.
@@ -118,7 +136,7 @@ Vilkus ir meškas kuria [procedural-animals](https://github.com/majidmanzarpour/
 
 Medžius augina [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT) iš patch bloko [tree-generator](https://patch.gg/patch/tree-generator); kodas yra src/vendor/ez-tree. Pušies, eglės ir beržo nustatymai (aukštis, šakų kampai, lapų kiekis ir spalva) yra src/render/tree-species.ts. Vėjas perrašytas TSL kalba (src/render/tree-materials.ts). Pasodinta sėkla auga matomai: apie 0,9 m daigas, po paros apie 3 m, po 2 parų apie 7 m, po 3 parų – suaugęs medis, kurį galima kirsti. Iš sėklos atsitiktinai išauga pušis, eglė arba beržas, kiekviena rūšis – trijų formų ir skirtingo dydžio. Rūšis nekeičia medžio tvirtumo ir malkų kiekio. Ją lemia sėklos numeris, vieta ir miško seed, todėl visi žaidėjai mato tą patį medį.
 
-Žaidimo fizika naudoja Rapier charakterio valdiklį, reljefo trimesh ir medžių bei skrynių koliderius. Variklis ir simuliacija atskirti. Pasaulis atkuriamas iš seed; localStorage saugomi tik būsenos pokyčiai, statiniai, veikėjas ir priešai. Tvoras priešai apeina pagal atstumų lauką (src/domain/barriers.ts).
+Žaidimo fizika naudoja Rapier charakterio valdiklį, reljefo trimesh ir medžių bei skrynių koliderius. Variklis ir simuliacija atskirti. Pasaulis atkuriamas iš seed; localStorage saugomi tik būsenos pokyčiai, statiniai, veikėjas ir priešai. Tvoras, medžius, radinių vietų sienas ir laužą priešai apeina pagal atstumų lauką (src/domain/barriers.ts, src/domain/distance-field.ts). Gyvūnai apeina ir visą laužo šviesos ratą.
 
 Bendrame žaidime simuliacija vyksta tik šeimininko naršyklėje. Ji 15 kartų per sekundę siunčia būseną, o svečiai siunčia savo padėtį ir veiksmus. Tinklo kodas yra src/net.
 

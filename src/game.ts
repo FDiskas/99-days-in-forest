@@ -47,6 +47,7 @@ import type {
 import { ConnectionError } from "./net/link";
 import { Party } from "./net/party";
 import { PartyUI } from "./party-ui";
+import { showDifficultyPicker } from "./difficulty-picker";
 import { showLookPicker } from "./look-picker";
 import { ATTACK_COOLDOWN, DAY_SECONDS, TABLE_LOGS } from "./domain/constants";
 import {
@@ -126,7 +127,7 @@ export class Game {
       resume: () => this.resume(),
       pause: () => this.pause(),
       menu: () => this.menu(),
-      mute: () => this.ui.mute(this.audio.toggle()),
+      mute: () => this.toggleSound(),
       quality: () => this.changeQuality(),
       camera: () => this.switchCamera(),
       slot: (slot) => this.slot(slot),
@@ -146,6 +147,10 @@ export class Game {
       this.party.name,
     );
     showLookPicker(this.party.look, (look) => (this.party.look = look));
+    showDifficultyPicker(
+      this.party.difficulty,
+      (difficulty) => (this.party.difficulty = difficulty),
+    );
     this.craftingUI = new CraftingUI((kind) => this.craft(kind));
     this.kitUI = new KitUI((kind) => this.selectKit(kind));
     this.storyUI = new StoryUI();
@@ -167,13 +172,14 @@ export class Game {
       throwJavelin: () => this.act("throw"),
       gesture: (gesture) => this.gesture(gesture),
       chat: () => this.openChat(),
-      digit: (digit) => this.digit(digit),
+      numberKey: (place) => this.numberKey(place),
       jump: () => this.jump(),
       crouch: () => this.crouch(),
       next: () => this.next(),
       turnKit: (step) => this.turnKit(step),
       quality: () => this.changeQuality(),
       camera: () => this.switchCamera(),
+      mute: () => this.toggleSound(),
       select: (n) => this.select(n),
     };
     this.input = new Input(handlers, this.touchMode);
@@ -195,7 +201,7 @@ export class Game {
       if (document.hidden && this.party.session) this.background.start();
       else this.background.stop();
     });
-    this.ui.showMenu(readRecord(localStorage), !!readSave(localStorage));
+    this.ui.showMenu(readRecord(localStorage), readSave(localStorage));
     void this.preparePreview();
     requestAnimationFrame(this.frame);
   }
@@ -217,7 +223,7 @@ export class Game {
   }
   /** A world of this computer, with the main character that is chosen in the menu. */
   private ownWorld(seed: number, saved?: State) {
-    const sim = new Simulation(seed, saved);
+    const sim = new Simulation(seed, saved, this.party.difficulty);
     sim.state.player.look = this.party.look;
     return sim;
   }
@@ -446,7 +452,7 @@ export class Game {
     this.party.leave();
     this.enter("menu");
     this.freeControls();
-    this.ui.showMenu(readRecord(localStorage), !!readSave(localStorage));
+    this.ui.showMenu(readRecord(localStorage), readSave(localStorage));
   }
   private death() {
     if (!this.sim) return;
@@ -498,10 +504,14 @@ export class Game {
   private slot(slot: Slot) {
     if (this.sim) this.sim.state.player.slot = slot;
   }
-  private digit(digit: number) {
-    const recipe = RECIPE_KINDS[digit - 1];
+  private numberKey(place: number) {
+    const recipe = RECIPE_KINDS[place - 1];
     if (this.craftingUI.isOpen && recipe) this.craft(recipe);
-    else if (digit <= LAST_SLOT) this.slot(digit as Slot);
+    else if (place <= LAST_SLOT) this.slot(place as Slot);
+  }
+  /** The start menu does not show the state of the sound, so nothing changes there. */
+  private toggleSound() {
+    if (this.mode !== "menu") this.ui.mute(this.audio.toggle());
   }
   private craft(kind: RecipeKind) {
     this.act("craft", kind);

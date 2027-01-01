@@ -1,6 +1,7 @@
 import type { Simulation } from "../domain/simulation";
 import type { Store } from "../domain/storage";
-import type { Look } from "../domain/types";
+import { readDifficulty } from "../domain/rules";
+import type { Difficulty, Look } from "../domain/types";
 import { usesTabNetwork } from "../test-mode";
 import { GuestSession } from "./guest-session";
 import { HostSession } from "./host-session";
@@ -8,6 +9,7 @@ import type { Network, Room } from "./link";
 import { cleanName, readLook } from "./protocol";
 const NAME_KEY = "forest99:player-name";
 const LOOK_KEY = "forest99:player-look";
+const DIFFICULTY_KEY = "forest99:difficulty";
 const SECRET_KEY = "forest99:player-key";
 export type Session = HostSession | GuestSession;
 /** The network code is large, so only shared games load it. */
@@ -47,6 +49,15 @@ export class Party {
   set look(look: Look) {
     remember(this.store, LOOK_KEY, look);
   }
+  /** The chosen difficulty of the next new forest. */
+  get difficulty() {
+    return readDifficulty(recall(this.store, DIFFICULTY_KEY));
+  }
+
+  set difficulty(difficulty: Difficulty) {
+    remember(this.store, DIFFICULTY_KEY, difficulty);
+  }
+
   get guest() {
     return this.session && !this.session.isHost
       ? (this.session as GuestSession)

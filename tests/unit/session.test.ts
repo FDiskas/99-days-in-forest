@@ -50,6 +50,12 @@ describe("joining", () => {
     ]);
     expect(sim.state.companions).toHaveLength(1);
   });
+  test("a guest plays with the difficulty of the host", async () => {
+    const { sim, join } = openGame();
+    sim.state.difficulty = "easy";
+    const guest = await join("Ona");
+    expect(guest.sim.state.difficulty).toBe("easy");
+  });
   test("everybody sees the look that the guest chose", async () => {
     const { sim, join } = openGame();
     const guest = await join("Ona", "Ona", "woman");

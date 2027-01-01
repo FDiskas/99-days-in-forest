@@ -1,3 +1,12 @@
+import {
+  DistanceField,
+  FIELD_RADIUS,
+  FIELD_REACH,
+  BODY_RADIUS,
+  COARSE,
+  FINE,
+  WAY_RADIUS,
+} from "./distance-field";
 import { angleTo, distance, towards } from "./math";
 import {
   closestPoint,
@@ -17,122 +26,58 @@ import {
   towerBox,
   wallsOf,
 } from "./structures";
-import type { State, Structure, Vec2 } from "./types";
-/** Bodies stay this far from a wall. */
-const BODY_RADIUS = 0.45;
-/** A straight way needs this much room on both sides. */
-const WAY_RADIUS = 0.4;
-/** With cells of one metre, this radius leaves no gap between the cells next to a wall. */
-const BLOCKED_RADIUS = 0.55;
-/** Width of the searched area in metres. The goal lies in its middle. */
-const FIELD_SIZE = 72;
-const MAX_FIELDS = 24;
-const LONGEST_LOOK_AHEAD = 14;
+import type { Obstacle, State, Structure, Vec2 } from "./types";
+/** A straight way needs this much room on both sides of it to the next wall. */
+const WALL_ROOM = 0.4;
+/** More than there are enemies, so that each of them can keep the way to its own goal. */
+const MAX_FIELDS = 96;
 const ARRIVAL_DISTANCE = 2.5;
-const UNREACHED = -1;
-const NEIGHBOURS = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-] as const;
-/** The number of steps from every cell around a goal to this goal. */
-class DistanceField {
-  private readonly steps = new Int16Array(FIELD_SIZE * FIELD_SIZE).fill(
-    UNREACHED,
+/** Enemies with a distant goal look for a way of this length first. */
+const STAGE_LENGTH = 30;
+/** Stages lie on a grid of this width, so that one field serves for many steps. */
+const STAGE_GRID = 6;
+/** A chosen point counts as reached from this distance. */
+const STAGE_ARRIVAL = 0.6;
+/** An enemy thinks again after this many ticks. */
+const PATIENCE = 45;
+/** A cell next to a round thing is open at this distance from its edge. */
+const OPEN_MARGIN = 0.8;
+/** The round things around an enemy: trunks, stones and the fire. */
+export type Surroundings = {
+  /** Everything that reaches into the circle with this middle and radius. */
+  near: (point: Vec2, range: number) => Obstacle[];
+  /** Enemies with the same key avoid the same things. */
+  key: string;
+  /** Who walks here. Somebody known keeps a chosen way for a moment. */
+  walker?: object;
+};
+type Plan = { goal: Vec2; point: Vec2; patience: number };
+const OPEN_GROUND: Surroundings = { near: () => [], key: "" };
+/** A body that touches a trunk may still walk along it. */
+const TOUCH = 0.05;
+/** Somebody who already stands closer to the thing is not kept away from there. */
+function isInWay(way: Segment, { position, radius }: Obstacle) {
+  const room = Math.min(
+    radius,
+    distance(way.a, position),
+    distance(way.b, position),
   );
-  private readonly left: number;
-  private readonly top: number;
-  constructor(goal: Vec2, walls: Segment[]) {
-    this.left = Math.floor(goal.x) - FIELD_SIZE / 2;
-    this.top = Math.floor(goal.z) - FIELD_SIZE / 2;
-    this.spread(this.startCells(goal, walls), this.blockedCells(walls));
-  }
-  private index(column: number, row: number) {
-    const isOutside =
-      column < 0 || row < 0 || column >= FIELD_SIZE || row >= FIELD_SIZE;
-    return isOutside ? -1 : row * FIELD_SIZE + column;
-  }
-  private centre(cell: number): Vec2 {
-    return {
-      x: this.left + (cell % FIELD_SIZE) + 0.5,
-      z: this.top + Math.floor(cell / FIELD_SIZE) + 0.5,
-    };
-  }
-  private cellsAround({ x, z }: Vec2, range: number) {
-    const column = Math.floor(x) - this.left,
-      row = Math.floor(z) - this.top;
-    const cells: number[] = [];
-    for (let dz = -range; dz <= range; dz++)
-      for (let dx = -range; dx <= range; dx++) {
-        const cell = this.index(column + dx, row + dz);
-        if (cell >= 0) cells.push(cell);
-      }
-    return cells;
-  }
-  private blockedCells(walls: Segment[]) {
-    const blocked = new Uint8Array(FIELD_SIZE * FIELD_SIZE);
-    for (const wall of walls) {
-      const middle = {
-        x: (wall.a.x + wall.b.x) / 2,
-        z: (wall.a.z + wall.b.z) / 2,
-      };
-      const range = Math.ceil(distance(wall.a, wall.b) / 2) + 1;
-      for (const cell of this.cellsAround(middle, range))
-        if (gapToPoint(this.centre(cell), wall) < BLOCKED_RADIUS)
-          blocked[cell] = 1;
-    }
-    return blocked;
-  }
-  /** The goal can stand close to a wall. Only cells on its side of the wall count. */
-  private startCells(goal: Vec2, walls: Segment[]) {
-    return this.cellsAround(goal, 1).filter((cell) => {
-      const way = { a: this.centre(cell), b: goal };
-      return !walls.some((wall) => crosses(way, wall));
-    });
-  }
-  private spread(queue: number[], blocked: Uint8Array) {
-    queue = queue.filter((cell) => !blocked[cell]);
-    for (const cell of queue) this.steps[cell] = 0;
-    for (let i = 0; i < queue.length; i++) {
-      const cell = queue[i]!;
-      for (const next of this.neighbours(cell)) {
-        if (blocked[next] || this.steps[next] !== UNREACHED) continue;
-        this.steps[next] = this.steps[cell]! + 1;
-        queue.push(next);
-      }
-    }
-  }
-  private neighbours(cell: number) {
-    const column = cell % FIELD_SIZE,
-      row = Math.floor(cell / FIELD_SIZE);
-    return NEIGHBOURS.map(([dx, dz]) =>
-      this.index(column + dx, row + dz),
-    ).filter((next) => next >= 0);
-  }
-  private closest(cells: number[]) {
-    const reached = cells.filter((cell) => this.steps[cell] !== UNREACHED);
-    return reached.length
-      ? reached.reduce((best, cell) =>
-          this.steps[cell]! < this.steps[best]! ? cell : best,
-        )
-      : null;
-  }
-  /** The points on the way to the goal. Empty when no way exists. */
-  wayFrom(start: Vec2, walls: Segment[]): Vec2[] {
-    const open = this.cellsAround(start, 1).filter((cell) => {
-      const way = { a: start, b: this.centre(cell) };
-      return !walls.some((wall) => crosses(way, wall));
-    });
-    const way: Vec2[] = [];
-    let cell = this.closest(open);
-    while (cell !== null && way.length < LONGEST_LOOK_AHEAD) {
-      way.push(this.centre(cell));
-      if (!this.steps[cell]) break;
-      cell = this.closest(this.neighbours(cell));
-    }
-    return way;
-  }
+  return gapToPoint(position, way) < room - TOUCH;
+}
+/** A free place close to this point. */
+function stageNear({ x, z }: Vec2, { near }: Surroundings): Vec2 {
+  const stage = {
+    x: Math.round(x / STAGE_GRID) * STAGE_GRID,
+    z: Math.round(z / STAGE_GRID) * STAGE_GRID,
+  };
+  const [round] = near(stage, 0).sort((a, b) => b.radius - a.radius);
+  return round
+    ? towards(
+        round.position,
+        angleTo(round.position, stage),
+        round.radius + OPEN_MARGIN,
+      )
+    : stage;
 }
 /** Everything built that bodies cannot walk through. Nobody can break it. */
 export class Barriers {
@@ -142,6 +87,7 @@ export class Barriers {
   private hasTable = false;
   private openGates = "";
   private readonly fields = new Map<string, DistanceField>();
+  private plans = new WeakMap<object, Plan>();
   /** `structures` is replaced with every change, so its identity tells about news. */
   sync(
     state: Pick<State, "structures" | "tableLogs">,
@@ -167,7 +113,7 @@ export class Barriers {
         .flatMap(outlineOf),
       ...(hasTable ? [TABLE, GRINDER].flatMap(wallsOf) : []),
     ];
-    this.fields.clear();
+    this.forgetWays();
   }
   /** Corrects a step on the ground, so that it ends on the same side of every wall. */
   stop(from: Vec2, to: Vec2): Vec2 {
@@ -187,31 +133,99 @@ export class Barriers {
     const corrected = { a: from, b: place };
     return this.walls.some((wall) => crosses(corrected, wall)) ? from : place;
   }
-  /** The point to walk to now, so that the way around the walls ends at the goal. */
-  detour(from: Vec2, goal: Vec2): Vec2 {
-    if (this.isFree(from, goal)) return goal;
-    const way = this.fieldFor(goal).wayFrom(from, this.walls);
+  /** Trees fell or grew: the known ways are out of date. */
+  forgetWays() {
+    this.fields.clear();
+    this.plans = new WeakMap();
+  }
+  /** The point to walk to now, so that the way around everything solid ends at the goal. */
+  detour(from: Vec2, goal: Vec2, surroundings = OPEN_GROUND): Vec2 {
+    const isFar = distance(from, goal) > FIELD_REACH;
+    const next = isFar
+      ? towards(from, angleTo(from, goal), STAGE_LENGTH)
+      : goal;
+    if (this.isFree(from, next, surroundings)) return goal;
+    const stage = isFar ? stageNear(next, surroundings) : goal;
+    return this.keptPoint(from, stage, surroundings) ?? goal;
+  }
+  /** Two ways can be almost equal. Without a memory, an enemy between them would stand still. */
+  private keptPoint(from: Vec2, goal: Vec2, surroundings: Surroundings) {
+    const { walker } = surroundings;
+    const plan = walker && this.plans.get(walker);
+    const isKept =
+      plan &&
+      plan.patience > 0 &&
+      distance(plan.goal, goal) < 1 &&
+      distance(plan.point, from) > STAGE_ARRIVAL &&
+      !this.walls.some((wall) => crosses({ a: from, b: plan.point }, wall));
+    if (isKept) {
+      plan.patience--;
+      return plan.point;
+    }
+    const point = this.nextPoint(from, goal, surroundings);
+    if (walker && point)
+      this.plans.set(walker, { goal, point, patience: PATIENCE });
+    return point;
+  }
+  /** The furthest point of the way that can be reached in a straight line. */
+  private nextPoint(from: Vec2, goal: Vec2, surroundings: Surroundings) {
+    const rounds = surroundings.near(from, WAY_RADIUS);
+    const way = this.wayTo(goal, from, { ...surroundings, rounds });
     const furthest = [...way]
       .reverse()
-      .find((point) => this.isWide(from, point));
-    return furthest ?? way[0] ?? goal;
+      .find((point) => this.isWide(from, point, rounds));
+    return furthest ?? way[0];
   }
-  private isFree(from: Vec2, goal: Vec2) {
-    if (this.isWide(from, goal)) return true;
-    const isAlmostThere = distance(from, goal) < ARRIVAL_DISTANCE;
+  private isFree(from: Vec2, goal: Vec2, { near }: Surroundings) {
+    const middle = { x: (from.x + goal.x) / 2, z: (from.z + goal.z) / 2 };
+    const length = distance(from, goal);
+    const rounds = near(middle, length / 2);
+    if (this.isWide(from, goal, rounds)) return true;
     const way = { a: from, b: goal };
-    return isAlmostThere && !this.walls.some((wall) => crosses(way, wall));
+    return (
+      length < ARRIVAL_DISTANCE &&
+      !rounds.some((round) => isInWay(way, round)) &&
+      !this.walls.some((wall) => crosses(way, wall))
+    );
   }
-  private isWide(a: Vec2, b: Vec2) {
-    return this.walls.every((wall) => gapBetween({ a, b }, wall) > WAY_RADIUS);
+  private isWide(a: Vec2, b: Vec2, rounds: Obstacle[]) {
+    const way = { a, b };
+    return (
+      this.walls.every((wall) => gapBetween(way, wall) > WALL_ROOM) &&
+      !rounds.some((round) => isInWay(way, round))
+    );
   }
-  private fieldFor(goal: Vec2) {
-    const key = Math.floor(goal.x) + ":" + Math.floor(goal.z);
-    const known = this.fields.get(key);
-    if (known) return known;
-    if (this.fields.size >= MAX_FIELDS) this.fields.clear();
-    const field = new DistanceField(goal, this.walls);
+  /** Small cells are only worth their time when the large ones show no way. */
+  private wayTo(
+    goal: Vec2,
+    from: Vec2,
+    { rounds, ...surroundings }: Surroundings & { rounds: Obstacle[] },
+  ) {
+    const blockers = { walls: this.walls, rounds };
+    const coarse = this.fieldFor(goal, surroundings, COARSE);
+    const way = coarse.wayFrom(from, blockers);
+    if (way.length) return way;
+    return this.fieldFor(goal, surroundings, FINE).wayFrom(from, blockers);
+  }
+  private fieldFor(
+    goal: Vec2,
+    { near, key: kind }: Surroundings,
+    cellSize: number,
+  ) {
+    const place = [Math.floor(goal.x), Math.floor(goal.z)];
+    const key = [...place, kind, cellSize].join(":");
+    const field =
+      this.fields.get(key) ??
+      new DistanceField(
+        goal,
+        { walls: this.walls, rounds: near(goal, FIELD_RADIUS) },
+        cellSize,
+      );
+    // The last used field moves to the end, so the oldest one is always the first.
+    this.fields.delete(key);
     this.fields.set(key, field);
+    if (this.fields.size > MAX_FIELDS)
+      this.fields.delete(this.fields.keys().next().value!);
     return field;
   }
 }

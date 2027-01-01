@@ -9,6 +9,7 @@ import {
   TABLE_LOGS,
 } from "./constants";
 import { towerUnder } from "./climbing";
+import { GARMENTS, isGarmentKind, wears } from "./garments";
 import { distance } from "./math";
 import {
   crateSpot,
@@ -68,9 +69,12 @@ function shortageOf(
   return `Maiše trūksta: ${RESOURCE_NAMES[item]} ${countOf(player, item)}/${count}.`;
 }
 /** Why it makes no sense to craft this again. */
-const surplusOf = (kind: RecipeKind, { hasCoat, javelins }: Player) => {
-  if (kind === "coat" && hasCoat) return "Šiltą kailį jau vilki.";
-  if (kind === "javelins" && javelins + JAVELINS_PER_CRAFT > MAX_JAVELINS)
+const surplusOf = (kind: RecipeKind, player: Player) => {
+  if (isGarmentKind(kind) && wears(player, kind)) return GARMENTS[kind].owned;
+  if (
+    kind === "javelins" &&
+    player.javelins + JAVELINS_PER_CRAFT > MAX_JAVELINS
+  )
     return `Daugiau kaip ${MAX_JAVELINS} iečių nepaneši.`;
   return null;
 };
@@ -156,9 +160,10 @@ export class Workshop {
       player.kits[kind]++;
       return "Spausk {build} ir statyk {place}.";
     }
-    if (kind === "coat") {
-      player.hasCoat = true;
-      return "Šaltis tave veiks perpus silpniau.";
+    if (isGarmentKind(kind)) {
+      const { flag, effect } = GARMENTS[kind];
+      player[flag] = true;
+      return effect;
     }
     player.javelins += JAVELINS_PER_CRAFT;
     return "Mesti: spausk {throw}.";

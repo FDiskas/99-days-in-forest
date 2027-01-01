@@ -1,5 +1,5 @@
 import type { EnemyCue, EnemyKind } from "../domain/types";
-import { isAnimal } from "../domain/players";
+import { isAnimal } from "../domain/rules";
 import type { Shot } from "./sound-bank";
 type Throat = Record<"charge" | "windup" | "pain" | "death", Shot>;
 const wolfThroat = (rate: number): Throat => ({

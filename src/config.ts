@@ -6,6 +6,15 @@
  * A change of the day length is safe: old saves keep their day number and hour.
  */
 export const CONFIG = {
+  /**
+   * The player chooses one of these in the menu. An ordinary wild human comes in
+   * place of every missing kind. The chief always leads the last wave of the siege.
+   */
+  difficulties: {
+    easy: { missing: ["thrower", "brute", "chief"], hasStamina: false },
+    medium: { missing: ["brute", "chief"], hasStamina: true },
+    hard: { missing: [], hasStamina: true },
+  },
   day: {
     daylightSeconds: 180,
     nightSeconds: 120,
@@ -51,6 +60,8 @@ export const CONFIG = {
     fuelSeconds: { log: 60, coal: 120, gas: 300, seed: 20 },
     maxFuelDays: 3,
     healingPerSecond: 0.35,
+    /** Animals keep this far from the ring of embers, unless somebody stands outside it. */
+    animalGap: 20,
   },
   /**
    * At night everybody outside the ring of the campfire freezes. In a storm by day
@@ -110,9 +121,22 @@ export const CONFIG = {
       bell: { planks: 8, part: 1 },
       coat: { planks: 0, pelt: 4 },
       javelins: { planks: 2, bone: 1 },
+      /** The first bag has 5 places, so no recipe may need more things than that. */
+      armor: { planks: 0, pelt: 4, bone: 1 },
+      pouch: { planks: 0, pelt: 4 },
+      boots: { planks: 0, pelt: 3 },
     },
     /** So many throwing spears come from one recipe. */
     javelinsPerCraft: 3,
+  },
+  /** Things from pelts. Each player needs only one of each kind. */
+  garments: {
+    /** Armor lets this share of bites, blows and stones through. It does not warm. */
+    armorShare: 0.75,
+    /** Enemies see and smell a player in soft boots only from this share of the distance. */
+    bootsNoticeShare: 0.75,
+    /** The pouch adds these places to a bag of any level. */
+    pouchPlaces: 3,
   },
   structures: {
     fenceLength: 3,
@@ -263,6 +287,11 @@ export const CONFIG = {
       recoverSeconds: 1.5,
       canBeInterrupted: false,
     },
+  },
+  /** Wolves and bears have this share of their health and damage on day 1, and all of it from the last day on. */
+  predatorGrowth: {
+    firstDayShare: 0.5,
+    fullStrengthDay: 20,
   },
   thrower: {
     /** Closer players make a thrower step back. */

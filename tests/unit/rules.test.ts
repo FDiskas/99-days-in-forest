@@ -42,6 +42,8 @@ const emptySim = () => {
   state.nextHuntAt = Infinity;
   return new Simulation(42, state);
 };
+/** Somebody with a bag of this level and no pouch. */
+const ownerOf = (bag: Level) => ({ bag, hasPouch: false });
 const noTrees = new Grid<Tree>([]);
 const tick = (state: State, trees = noTrees, dt = 0.1) => ({
   state,
@@ -124,7 +126,9 @@ test("fuel adds up and extends the safe territory", () => {
   expect(canPlant({ x: 50, z: 0 }, 0)).toBe(true);
 });
 test("one full starting bag of logs lasts a night", () => {
-  expect(capacity(1) * FUEL_SECONDS.log).toBeGreaterThanOrEqual(NIGHT_SECONDS);
+  expect(capacity(ownerOf(1)) * FUEL_SECONDS.log).toBeGreaterThanOrEqual(
+    NIGHT_SECONDS,
+  );
 });
 test("a full campfire refuses more fuel", () => {
   const sim = emptySim();
@@ -190,9 +194,9 @@ test("trees of level three grow only far from the camp", () => {
 });
 test("bags do not stack", () => {
   const sim = emptySim();
-  expect(capacity(1)).toBe(5);
-  expect(capacity(2)).toBe(10);
-  expect(capacity(3)).toBe(15);
+  expect(capacity(ownerOf(1))).toBe(5);
+  expect(capacity(ownerOf(2))).toBe(10);
+  expect(capacity(ownerOf(3))).toBe(15);
   sim.state.player.inventory = ["log", "log", "log", "log", "log"];
   const resource = sim.activeResources[0]!;
   sim.interact({ kind: "resource", resource });

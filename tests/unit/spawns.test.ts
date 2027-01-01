@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { CONFIG } from "../../src/config";
 import {
   DAY_SECONDS,
   DAYLIGHT_SECONDS,
@@ -104,7 +105,9 @@ describe("hunters find their prey", () => {
     const state = huntingNight(42, [{ x: 0, z: 4 }], SECOND_NIGHT);
     state.fuel = 600;
     const [hunter] = follow(state, 60);
-    expect(radius(hunter!.position)).toBeLessThan(fireRadius(state.fuel) + 15);
+    expect(radius(hunter!.position)).toBeLessThan(
+      fireRadius(state.fuel) + CONFIG.fire.animalGap + 10,
+    );
     expect(state.player.hp).toBe(MAX_HP);
   });
   test("the first nights near the camp bring only weak wolves", () => {

@@ -2,6 +2,50 @@
 
 Tested in headless Chrome on one computer with an RTX 4080 SUPER. No other device or browser was tested, and nobody has played the shared game by hand.
 
+## Things from pelts, the sound key and the list of keys, 2027-01-02
+
+These changes came after the results below.
+
+- Types, lint and 412 unit tests passed.
+- Browser scenarios on the graphics card (WebGPU), one window: 49 of 49 passed in 7.5 min. Frames took 16.7 ms (median) with the 60 Hz limit.
+- The keys 9, 0 and - made armor, a pouch and boots at the table. The bag grew from 15 to 18 places.
+- M turned the sound off and on in the game and in the pause. The test reads the button, and nobody has listened.
+- The pause shows the same list of keys as the start menu. Its buttons and the list fit on the screen at 1280×720.
+- The recipe table does not cover the tools at 1280×720. On phones no buttons cover each other at 640×360, 667×375 and 932×430.
+- Nobody has judged the balance of armor and boots in play, and no fights were simulated with them.
+
+## Difficulty, growing predators and the distance of animals
+
+These changes came after the results below.
+
+- Types, lint and 396 unit tests passed.
+- Browser scenarios on the graphics card (WebGPU), one window: 39 of 39 passed in 6.4 min. These are all files except `touch`. Frames took 16.7 ms (median) with the 60 Hz limit.
+- Browser scenarios `touch`: 8 of 8 passed, one window, WebGL 2 in software. They include the place of the difficulty on a phone screen of 667×375.
+- Nobody has looked at the wolves at their new distance in the browser.
+
+Distance of animals from the ring of embers while the player stands inside it (24 simulated nights, days 2, 7, 13 and 31):
+
+|        | Nearest               | Median         |
+| ------ | --------------------- | -------------- |
+| Before | 1.4 m inside the ring | 7.1 m outside  |
+| Now    | 18.9 m outside        | 21.2 m outside |
+
+Health that a scripted fighter with the first spear keeps (dodge 0.5, 16 fights each):
+
+| Day | 3 wolves | 1 bear |
+| --- | -------- | ------ |
+| 1   | 93       | 90     |
+| 10  | 84       | 76     |
+| 20  | 69       | 69     |
+
+Sieges survived out of 16 (dodge 0.8, best spear, inside a burning camp, no fences or traps). The numbers cannot be compared with the older siege table, because the conditions differ:
+
+| Siege on day | Easy | Medium | Hard |
+| ------------ | ---- | ------ | ---- |
+| 31           | 16   | 16     | 16   |
+| 60           | 16   | 16     | 14   |
+| 99           | 16   | 15     | 7    |
+
 ## Results
 
 - `bun run typecheck`, `bun run lint` and the production build passed.
