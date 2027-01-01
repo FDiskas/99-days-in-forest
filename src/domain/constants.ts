@@ -1,5 +1,11 @@
 import { CONFIG } from "../config";
-import type { Cost, EnemyKind, GroundKind, RecipeKind } from "./types";
+import type {
+  Cost,
+  Difficulty,
+  EnemyKind,
+  GroundKind,
+  RecipeKind,
+} from "./types";
 const { day, player, recovery, weapons, fire, trees, crafting, senses } =
   CONFIG;
 /** Puts an unused entry first, so that a level can be the index. */
@@ -99,6 +105,12 @@ export const ENEMY_NAMES: Record<EnemyKind, string> = {
   brute: "Milžinas",
   chief: "Vadas",
 };
+export const DIFFICULTY_NAMES: Record<Difficulty, string> = {
+  easy: "Lengvas",
+  medium: "Vidutinis",
+  hard: "Sunkus",
+};
+export const DIFFICULTIES = Object.keys(DIFFICULTY_NAMES) as Difficulty[];
 export const LANDMARK_NAMES = {
   cabin: "Medžiotojo trobelė",
   wreck: "Senas sunkvežimis",

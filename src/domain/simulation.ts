@@ -1,3 +1,4 @@
+import { CONFIG } from "../config";
 import {
   ATTACK_COOLDOWN,
   AXE_REACH,
@@ -91,6 +92,7 @@ import { Grid, generateWorld } from "./world";
 import {
   BEHAVIOR,
   cueFor,
+  growPredators,
   initialEnemies,
   interruptAttack,
   keepStandoff,
@@ -102,6 +104,7 @@ import {
 import { placeGuards, removeGoneEnemies, updateSpawns } from "./spawns";
 import type {
   Cue,
+  Difficulty,
   Enemy,
   GameEvent,
   GeneratedWorld,
@@ -177,8 +180,9 @@ export class Simulation {
   private nextEventId = 1;
   private grown = new Set<string>();
   private openGateIds: string[] = [];
-  constructor(seed: number, saved?: State) {
-    this.state = saved || createState(seed);
+  /** The difficulty counts for a new forest. A saved one keeps its own. */
+  constructor(seed: number, saved?: State, difficulty?: Difficulty) {
+    this.state = saved || createState(seed, difficulty);
     this.world = generateWorld(this.state.seed);
     this.trees = new Grid(this.world.trees);
     this.obstacles = new Grid(this.world.landmarks.flatMap(obstaclesOf));
@@ -313,9 +317,11 @@ export class Simulation {
   paceMovement(wantsSprint: boolean, dt: number) {
     const player = this.state.player;
     const isSprinting = wantsSprint && !player.exhausted && player.stamina > 0;
+    const { hasStamina } = CONFIG.difficulties[this.state.difficulty];
+    const isTiring = isSprinting && hasStamina;
     player.stamina = clamp(
       player.stamina +
-        (isSprinting ? -SPRINT_COST_PER_SECOND : STAMINA_REGEN_PER_SECOND) * dt,
+        (isTiring ? -SPRINT_COST_PER_SECOND : STAMINA_REGEN_PER_SECOND) * dt,
       0,
       MAX_STAMINA,
     );
@@ -332,6 +338,7 @@ export class Simulation {
     const before = { seed: s.seed, elapsed: s.elapsed, fuel: s.fuel };
     this.passTime(dt);
     this.tellWeather(before);
+    growPredators(s, dayFrom(before.elapsed));
     this.story.update();
     removeOldLoot(s);
     for (const player of activePlayers(s)) this.updatePlayer(player, dt);

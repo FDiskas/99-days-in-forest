@@ -9,6 +9,7 @@ import { distance, polar, radius, towards } from "./math";
 import { dayFrom, isNight, safeAt } from "./rules";
 import type {
   Cue,
+  Difficulty,
   Enemy,
   EnemyKind,
   GameEvent,
@@ -77,6 +78,15 @@ export function partyOf(day: number, size: number): EnemyKind[] {
   ].slice(0, size);
   return [...special, ...Array<EnemyKind>(size - special.length).fill("human")];
 }
+type Recruit = { kind: EnemyKind; hasPart?: boolean };
+/** On easier levels an ordinary person comes in place of a missing enemy, with the same radio part. */
+export function recruit(kind: EnemyKind, difficulty: Difficulty): Recruit {
+  const missing: readonly EnemyKind[] = CONFIG.difficulties[difficulty].missing;
+  if (!missing.includes(kind)) return { kind };
+  return { kind: "human", hasPart: "part" in CONFIG.enemyLoot[kind] };
+}
+const recruitAll = (party: EnemyKind[], { difficulty }: State) =>
+  party.map((kind) => recruit(kind, difficulty));
 /** Guards wait at their landmarks from the first day on. */
 export function placeGuards(state: State, landmarks: Landmark[]) {
   const isFarFromEverybody = (place: Vec2) =>
@@ -85,16 +95,21 @@ export function placeGuards(state: State, landmarks: Landmark[]) {
     );
   for (const { kind, level, position } of landmarks.flatMap(guardsOf))
     if (isFarFromEverybody(position))
-      spawnEnemy(state, { kind, level, position, lair: position });
+      spawnEnemy(state, {
+        ...recruit(kind, state.difficulty),
+        level,
+        position,
+        lair: position,
+      });
 }
 /** They come from all sides at once. */
-export function spawnRaiders(state: State, party: EnemyKind[]) {
+function spawnRaiders(state: State, party: Recruit[]) {
   const count = party.length;
   const day = dayFrom(state.elapsed);
   const start = randomStep(state) * Math.PI * 2;
-  party.forEach((kind, i) =>
+  party.forEach((raider, i) =>
     spawnEnemy(state, {
-      kind,
+      ...raider,
       level: levelForDay(day),
       position: polar(
         42 + randomStep(state) * 10,
@@ -104,6 +119,11 @@ export function spawnRaiders(state: State, party: EnemyKind[]) {
       raid: true,
     }),
   );
+}
+/** One wave of the siege. On every difficulty the chief leads the last one. */
+export function spawnWave(state: State, size: number, isLast: boolean) {
+  const party = recruitAll(partyOf(dayFrom(state.elapsed), size), state);
+  spawnRaiders(state, isLast ? [{ kind: "chief" }, ...party.slice(1)] : party);
 }
 function updateRaids({ state, notify }: SpawnTick) {
   const day = dayFrom(state.elapsed);
@@ -116,7 +136,8 @@ function updateRaids({ state, notify }: SpawnTick) {
   }
   if (isRaidDay(day) && night && state.raidDay !== day) {
     state.raidDay = day;
-    spawnRaiders(state, partyOf(day, sharedRaidSize(raidSize(day), team)));
+    const party = partyOf(day, sharedRaidSize(raidSize(day), team));
+    spawnRaiders(state, recruitAll(party, state));
     notify("Užpuolimas! Laukiniai žmonės artėja prie laužo.", "danger");
   }
   if (
@@ -127,7 +148,7 @@ function updateRaids({ state, notify }: SpawnTick) {
   ) {
     state.scoutDay = day;
     const scouts = sharedRaidSize(day >= raids.secondScoutDay ? 2 : 1, team);
-    spawnRaiders(state, Array<EnemyKind>(scouts).fill("human"));
+    spawnRaiders(state, Array<Recruit>(scouts).fill({ kind: "human" }));
     notify("Kažkas slenka link laužo…", "danger");
   }
   const isMorningAfter = !night && day > 1 && state.leftoverDay !== day;

@@ -10,12 +10,12 @@ const LOOT: Record<
 const LOOT_RING = 0.7;
 /** What a killed enemy leaves. Under a blood moon animals have more pelts. */
 export function lootOf(
-  { kind }: Pick<Enemy, "kind">,
+  { kind, hasPart }: Pick<Enemy, "kind" | "hasPart">,
   moment: Pick<State, "seed" | "elapsed">,
 ): MaterialKind[] {
   const isBloodMoon = nightKind(moment) === "bloodMoon";
   const pelts = isBloodMoon ? CONFIG.specialNights.bloodMoonPelts : 1;
-  const { pelt = 0, bone = 0, part = 0 } = LOOT[kind];
+  const { pelt = 0, bone = 0, part = hasPart ? 1 : 0 } = LOOT[kind];
   return [
     ...Array<MaterialKind>(pelt * pelts).fill("pelt"),
     ...Array<MaterialKind>(bone).fill("bone"),

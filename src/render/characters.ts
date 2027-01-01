@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { createEnemy } from "../domain/enemies";
 import { distance, heightAt, towards } from "../domain/math";
 import type { Simulation } from "../domain/simulation";
-import { isAnimal } from "../domain/players";
+import { isAnimal } from "../domain/rules";
 import type { Enemy, EnemyCue, EnemyKind, SwingResult } from "../domain/types";
 import type { Sign } from "./actors/left-arm-signs";
 import type { ActorFrame, EnemyActor } from "./actors/actor";
@@ -51,7 +51,9 @@ export class CharactersView {
     const position = towards(player.position, player.yaw, MODEL_DISTANCE);
     const actors = await Promise.all(
       MODEL_KINDS.map((kind, i) =>
-        this.createActor(createEnemy({ kind, level: 1, position }, "M" + i)),
+        this.createActor(
+          createEnemy({ kind, level: 1, position }, { id: "M" + i, day: 1 }),
+        ),
       ),
     );
     this.models.push(...actors);

@@ -1,6 +1,6 @@
 # 99 dienos miške
 
-Naršyklinis 3D išgyvenimo žaidimas. Atsitiktinis baigtinis miškas, 5 minučių paros (3 min. dienos, 2 min. nakties), dinamiška laužo teritorija, audros ir šaltis, ištekliai, tobulinami įrankiai, gamybos stalas, tvoros, vartai ir bokštai, sėklos, plėšrūnai ir naktiniai laukinių žmonių užpuolimai. Tikslas – surinkti radijo dalis, išsikviesti pagalbą ir atlaikyti paskutinę apgultį; po jos galima žaisti toliau. Vienas išsaugojimas, mirtis jį panaikina, o rekordas išlieka. Galima žaisti vienam arba su draugais (iki 4 žaidėjų). Meniu pasirenkamas veikėjas: vyras arba moteris.
+Naršyklinis 3D išgyvenimo žaidimas. Atsitiktinis baigtinis miškas, 5 minučių paros (3 min. dienos, 2 min. nakties), dinamiška laužo teritorija, audros ir šaltis, ištekliai, tobulinami įrankiai, gamybos stalas, tvoros, vartai ir bokštai, sėklos, plėšrūnai ir naktiniai laukinių žmonių užpuolimai. Tikslas – surinkti radijo dalis, išsikviesti pagalbą ir atlaikyti paskutinę apgultį; po jos galima žaisti toliau. Vienas išsaugojimas, mirtis jį panaikina, o rekordas išlieka. Galima žaisti vienam arba su draugais (iki 4 žaidėjų). Meniu pasirenkamas veikėjas (vyras arba moteris) ir sudėtingumas.
 
 ## Paleidimas Windows
 
@@ -68,7 +68,7 @@ Išbandyti telefone tame pačiame Wi-Fi tinkle: `bun run dev:phone`, tada telefo
 
 - Kiekviename miške yra 7 ypatingos vietos, tarp jų namelis, ola, lėktuvas, stiebas ir laukinių žmonių stovykla. Dieną jas iš toli rodo dūmų stulpas, naktį – jo švytėjimas. Kai vieta apiplėšta, dūmai dingsta.
 - Kiekvienoje vietoje yra skrynia su radijo detale ir antra skrynia su kitu radiniu.
-- Vilkai ir meškos palieka kailių, žmonės – kaulų, galiūnai ir vadas – dar ir radijo detalę. Grobis užima vietą maiše ir po paros dingsta.
+- Vilkai ir meškos palieka kailių, žmonės – kaulų, milžinai ir vadas – dar ir radijo detalę. Grobis užima vietą maiše ir po paros dingsta.
 
 ### Radijas ir paskutinė apgultis
 
@@ -84,7 +84,7 @@ Išbandyti telefone tame pačiame Wi-Fi tinkle: `bun run dev:phone`, tada telefo
 
 ### Žaidimo skaičių keitimas
 
-Priešų sveikata ir žala, ginklų galia, paros trukmė, žaidėjo sveikata, kuro laikas, receptai, šaltis, audros ir užpuolimų dydis yra viename faile: src/config.ts. Pakeitus paros trukmę seni išsaugojimai išlaiko dienos numerį ir paros metą. Bendrame žaidime visų failas turi būti toks pat.
+Sudėtingumo lygiai, priešų sveikata ir žala, ginklų galia, paros trukmė, žaidėjo sveikata, kuro laikas, receptai, šaltis, audros ir užpuolimų dydis yra viename faile: src/config.ts. Pakeitus paros trukmę seni išsaugojimai išlaiko dienos numerį ir paros metą. Bendrame žaidime visų failas turi būti toks pat.
 
 ### Žaidimas su draugais
 
@@ -97,13 +97,26 @@ Priešų sveikata ir žala, ginklų galia, paros trukmė, žaidėjo sveikata, ku
 - Bendras žaidimas per pauzę nesustoja. Pasaulis veikia šeimininko naršyklėje ir išsaugomas tik pas jį: kai šeimininkas išeina, žaidimas baigiasi visiems.
 - Naršyklės jungiasi tiesiogiai (WebRTC). Kambario kodui rasti naudojamas viešas nemokamas PeerJS serveris. Žaidėjai mato vienas kito IP adresą, kaip ir kitose tiesioginėse jungtyse. Kai kurie griežti įmonių ar mobilieji tinklai tokį ryšį blokuoja.
 
+### Sudėtingumas
+
+Meniu prieš naują žaidimą pasirenkamas lygis. Jis išsaugomas kartu su mišku ir vėliau nesikeičia. Seni išsaugojimai tęsiami sunkiu lygiu. Bendrame žaidime galioja šeimininko pasirinktas lygis.
+
+| Lygis | Metikai | Milžinai | Vadas | Bėgimas |
+|---|---|---|---|---|
+| Lengvas | ne | ne | tik paskutinėje apgultyje | nevargina |
+| Vidutinis | taip | ne | tik paskutinėje apgultyje | eikvoja ištvermę |
+| Sunkus | taip | taip | nuo 50 dienos | eikvoja ištvermę |
+
+- Vietoj trūkstamo priešo ateina paprastas laukinis žmogus, todėl būriai visur vienodo dydžio. Atėjęs vietoj milžino ar vado jis turi radijo detalę.
+- Vilkai ir meškos visuose lygiuose pradeda nuo pusės sveikatos ir žalos. Kasdien jie stiprėja ir visą jėgą pasiekia 20 dieną.
+
 ### Kova ir naktis
 
 - Kiekvienas priešas prieš smūgį užsimoja. Atšok atgal arba smok pirmas: smūgis per užsimojimą nutraukia vilko ar žmogaus ataką. Meškos sustabdyti negalima.
 - Pirma ietis visada guli skrynioje 34–44 m nuo laužo. Kryptį parodo žinutė žaidimo pradžioje.
-- Naktį vilkų gaujos medžioja kas 38–62 s, dieną rečiau. Plėšrūnai atsiranda ne arčiau kaip 150 m nuo bet kurio žaidėjo ir ateina pėdsakais. Gyvūnai nedrįsta įeiti į laužo šviesą, bet laukiniai žmonės ugnies nebijo.
+- Naktį vilkų gaujos medžioja kas 38–62 s, dieną rečiau. Plėšrūnai atsiranda ne arčiau kaip 150 m nuo bet kurio žaidėjo ir ateina pėdsakais. Kol visi žaidėjai yra žarijų žiede, gyvūnai laikosi maždaug 20 m nuo jo. Kas išeina už žiedo, tą jie puola. Laukiniai žmonės ugnies nebijo.
 - Nuo 3 dienos naktimis ateina pavieniai laukiniai žmonės, kas 5 dieną – būrys: pradžioje 2, vėliau iki 6.
-- Nuo 10 dienos ateina metikai: jie mėto akmenis ir per tvorą. Nuo 25 dienos – galiūnai, nuo 50 – vadas, šalia kurio kiti puola dažniau.
+- Nuo 10 dienos ateina metikai: jie mėto akmenis ir per tvorą. Nuo 25 dienos – milžinai, nuo 50 – vadas, šalia kurio kiti puola dažniau. Lengvesniuose lygiuose dalies jų nėra.
 - Maždaug viena naktis iš 7 yra ypatinga: kraujo mėnulis (daugiau vilkų, dvigubai kailių), migla arba speigas (dvigubai šalčiau). Apie ją pranešama dieną prieš.
 - Kuro laikas: sėkla 20 s, malka 1 min., anglis 2 min., degalai 5 min. Laužas telpa ne daugiau kaip 3 paroms.
 - Senas 2 arba 10 minučių parų išsaugojimas perskaičiuojamas: dienos numeris, paros metas ir įranga išlieka.

@@ -28,14 +28,22 @@ import {
   towards,
 } from "./math";
 import {
-  isAnimal,
   isExposed,
   isUp,
   noticeShare,
   preyFor,
   standingPlayers,
 } from "./players";
-import { CAMP_RING, enemyStats, fireRadius, isNight, safeAt } from "./rules";
+import {
+  CAMP_RING,
+  dayFrom,
+  enemyStats,
+  fireRadius,
+  isAnimal,
+  isNight,
+  predatorStrength,
+  safeAt,
+} from "./rules";
 import { isFenceBetween } from "./gates";
 import { stoneOf } from "./missiles";
 import { ladderFoot } from "./structures";
@@ -78,8 +86,11 @@ const CIRCLE_SPEED = 3.8;
 const CIRCLE_DISTANCE = 4.4;
 const STAGGER_SECONDS = 0.7;
 const STAGGER_GUARD_SECONDS = 2.6;
-const PROWL_GAP = 5;
-const BLUFF_GAP = 1.2;
+/** Animals that prowl walk this far outside the line that they never cross. */
+const PROWL_MARGIN = 3;
+const PROWL_SPEED = 2.6;
+/** Radians around the fire to the next point of the circle. */
+const PROWL_STEP = 0.35;
 const RELENTLESS_DISTANCE = 12;
 const CAMPFIRE_BLOCK_RADIUS = 1.7;
 /** An animal turns around a trunk when it is this close in front of it. */
@@ -111,8 +122,10 @@ type EnemySpawn = {
   raid?: boolean;
   hunter?: boolean;
   lair?: Vec2;
+  hasPart?: boolean;
 };
-export function createEnemy(spawn: EnemySpawn, id: string): Enemy {
+type Birth = { id: string; day: number };
+export function createEnemy(spawn: EnemySpawn, { id, day }: Birth): Enemy {
   const { kind, level, position } = spawn;
   return {
     id,
@@ -120,7 +133,7 @@ export function createEnemy(spawn: EnemySpawn, id: string): Enemy {
     level,
     position,
     altitude: 0,
-    hp: enemyStats(kind, level).hp,
+    hp: enemyStats({ kind, level }, day).hp,
     heading: Math.atan2(-position.x, -position.z),
     mode: spawn.mode ?? "roam",
     phase: "ready",
@@ -130,12 +143,14 @@ export function createEnemy(spawn: EnemySpawn, id: string): Enemy {
     raid: spawn.raid ?? false,
     hunter: spawn.hunter ?? false,
     ...(spawn.lair && { lair: spawn.lair }),
+    ...(spawn.hasPart && { hasPart: true }),
     wander: 0,
     deadTime: 0,
   };
 }
 export function spawnEnemy(state: State, spawn: EnemySpawn): Enemy {
-  const enemy = createEnemy(spawn, "E" + state.nextId++);
+  const id = "E" + state.nextId++;
+  const enemy = createEnemy(spawn, { id, day: dayFrom(state.elapsed) });
   state.enemies.push(enemy);
   return enemy;
 }
@@ -168,6 +183,21 @@ export function initialEnemies(state: State) {
   }
 }
 export const isPredator = ({ kind }: Pick<Enemy, "kind">) => isAnimal(kind);
+/** Every dawn the living animals get stronger, and their wounds stay in proportion. */
+export function growPredators({ enemies, elapsed }: State, yesterday: number) {
+  const today = dayFrom(elapsed);
+  const growth = predatorStrength(today) / predatorStrength(yesterday);
+  if (growth <= 1) return;
+  for (const enemy of enemies)
+    if (isPredator(enemy) && enemy.hp > 0)
+      enemy.hp = Math.min(
+        enemyStats(enemy, today).hp,
+        Math.ceil(enemy.hp * growth),
+      );
+}
+/** The line around a burning campfire that animals do not cross by themselves. */
+const animalLine = (fuel: number) =>
+  fuel > 0 ? fireRadius(fuel) + CONFIG.fire.animalGap : 0;
 const cueSource = (enemy: Enemy) => ({
   enemyId: enemy.id,
   enemyKind: enemy.kind,
@@ -355,7 +385,6 @@ function changeMode(enemy: Enemy, mode: EnemyMode, cues: Cue[]) {
   if (enemy.mode === mode) return;
   if (mode === "attack") cues.push(cueFor("charge", enemy));
   if (mode === "roam") enemy.wander = 0;
-  if (mode === "prowl") enemy.wander = 3;
   enemy.mode = mode;
 }
 export function updateEnemy(enemy: Enemy, tick: EnemyTick) {
@@ -366,7 +395,7 @@ export function updateEnemy(enemy: Enemy, tick: EnemyTick) {
   enemy.staggerGuard = Math.max(0, enemy.staggerGuard - dt);
   if (isPredator(enemy)) {
     if (safeAt(enemy.position, state.fuel))
-      fleeTo(enemy, fireRadius(state.fuel) + 14);
+      fleeTo(enemy, animalLine(state.fuel) + PROWL_MARGIN);
     else if (enemy.hunter && isEveryoneSafe && !isNight(state.elapsed))
       fleeTo(enemy, WORLD_RADIUS);
   }
@@ -386,7 +415,8 @@ export function updateEnemy(enemy: Enemy, tick: EnemyTick) {
     return;
   }
   changeMode(enemy, chooseMode(enemy, tick), tick.cues);
-  ACT[enemy.mode](enemy, tick);
+  if (isTooNearFire(enemy, state)) backOff(enemy, tick);
+  else ACT[enemy.mode](enemy, tick);
 }
 /** Fights on the platform, or goes down when nobody is left there. */
 function actOnTower(enemy: Enemy, tick: EnemyTick) {
@@ -397,6 +427,19 @@ function actOnTower(enemy: Enemy, tick: EnemyTick) {
   if (!isPreyThere) descend(enemy, tower, dt);
   else if (isOnTop(enemy)) pressAttack(enemy, tick);
   else climbUp(enemy, tower, dt);
+}
+/** Only prey outside the firelight brings an animal closer to the fire. */
+const isTooNearFire = (enemy: Enemy, { fuel }: State) =>
+  isPredator(enemy) &&
+  (enemy.mode === "prowl" || enemy.mode === "roam") &&
+  radius(enemy.position) < animalLine(fuel);
+function backOff(enemy: Enemy, tick: EnemyTick) {
+  const { x, z } = enemy.position;
+  const target = polar(
+    animalLine(tick.state.fuel) + PROWL_MARGIN,
+    Math.atan2(x, z),
+  );
+  walk(enemy, { target, speed: BEHAVIOR[enemy.kind].trackSpeed }, tick);
 }
 const ACT: Record<EnemyMode, (enemy: Enemy, tick: EnemyTick) => void> = {
   attack: pressAttack,
@@ -475,7 +518,7 @@ function throwStone(enemy: Enemy, { state, cues }: EnemyTick) {
   const prey = preyFor(enemy, state);
   const { stoneSpeed, lobSpeed } = CONFIG.thrower;
   const isLob = isFenceBetween(state, enemy.position, prey.position);
-  const { damage } = enemyStats(enemy.kind, enemy.level);
+  const { damage } = enemyStats(enemy, dayFrom(state.elapsed));
   const speed = isLob ? lobSpeed : stoneSpeed;
   enemy.heading = angleTo(enemy.position, prey.position);
   state.missiles.push(stoneOf(enemy, prey, { state, speed, damage }));
@@ -555,7 +598,7 @@ function strike(enemy: Enemy, { state, cues }: EnemyTick) {
     cues.push(cueFor("miss", enemy));
     return;
   }
-  const { damage } = enemyStats(enemy.kind, enemy.level);
+  const { damage } = enemyStats(enemy, dayFrom(state.elapsed));
   player.hp = Math.max(0, player.hp - damage);
   player.harm = enemy.kind;
   cues.push({
@@ -593,25 +636,15 @@ function marchOnCamp(enemy: Enemy, tick: EnemyTick) {
       preyFor(enemy, tick.state).position,
     );
 }
-/** Circles just outside the firelight and now and then rushes at its edge. */
+/** Circles around the camp in the dark and waits for somebody to leave the fire. */
 function prowlAroundFire(enemy: Enemy, tick: EnemyTick) {
-  const { state, cues, dt } = tick;
-  const edge = fireRadius(state.fuel);
-  const wasCircling = enemy.wander > 0;
-  enemy.wander -= dt;
-  if (enemy.wander > 0) {
-    const side = Number(enemy.id.slice(1)) % 2 ? 1 : -1;
-    const { x, z } = enemy.position;
-    const target = polar(edge + PROWL_GAP, Math.atan2(x, z) + side * 0.35);
-    walk(enemy, { target, speed: 2.6 }, tick);
-    return;
-  }
-  if (wasCircling) cues.push(cueFor("charge", enemy));
-  const player = preyFor(enemy, state).position;
-  const target = polar(edge + BLUFF_GAP, Math.atan2(player.x, player.z));
-  walk(enemy, { target, speed: BEHAVIOR[enemy.kind].chargeSpeed }, tick);
-  const isAtEdge = distance(enemy.position, target) < 0.5;
-  if (isAtEdge || enemy.wander < -4) enemy.wander = 7 + randomStep(state) * 10;
+  const side = Number(enemy.id.slice(1)) % 2 ? 1 : -1;
+  const { x, z } = enemy.position;
+  const target = polar(
+    animalLine(tick.state.fuel) + PROWL_MARGIN,
+    Math.atan2(x, z) + side * PROWL_STEP,
+  );
+  walk(enemy, { target, speed: PROWL_SPEED }, tick);
 }
 function roam(enemy: Enemy, tick: EnemyTick) {
   const { state, dt } = tick;
@@ -627,7 +660,8 @@ function roam(enemy: Enemy, tick: EnemyTick) {
           WORLD_RADIUS - 2,
         );
   }
-  if (isPredator(enemy) && safeAt(enemy.target, state.fuel)) enemy.wander = 0;
+  const isTargetNearFire = radius(enemy.target) < animalLine(state.fuel);
+  if (isPredator(enemy) && isTargetNearFire) enemy.wander = 0;
   else walk(enemy, { target: enemy.target, speed: ROAM_SPEED }, tick);
 }
 const PERSONAL_SPACE = 1.1;

@@ -3,7 +3,7 @@ import { DAY_SECONDS, DAYLIGHT_SECONDS, RADIO_PARTS } from "./constants";
 import { withdraw } from "./enemies";
 import { activePlayers, isUp } from "./players";
 import { dayFrom, isNight, takeItem } from "./rules";
-import { partyOf, sharedRaidSize, spawnRaiders } from "./spawns";
+import { sharedRaidSize, spawnWave } from "./spawns";
 import { RADIO } from "./structures";
 import type { Cue, GameEvent, Player, State } from "./types";
 const { firstCallDay, waveSeconds, waveSizes, daysPerExtraRaider } =
@@ -115,9 +115,7 @@ export class Story {
       waveSizes[state.siegeWaves]! + Math.floor(day / daysPerExtraRaider);
     state.siegeWaves++;
     const isLast = state.siegeWaves === SIEGE_WAVES;
-    const count = sharedRaidSize(size, activePlayers(state).length);
-    const party = partyOf(day, count);
-    spawnRaiders(state, isLast ? ["chief", ...party.slice(1)] : party);
+    spawnWave(state, sharedRaidSize(size, activePlayers(state).length), isLast);
     voice.emit(
       isLast
         ? "Paskutinė banga! Juos veda vadas."

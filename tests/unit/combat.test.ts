@@ -2,15 +2,15 @@ import { expect, test } from "bun:test";
 import {
   DAYLIGHT_SECONDS,
   DAY_SECONDS,
-  ENEMY_STATS,
   MAX_STAMINA,
   PLAYER_SPEED,
   RUN_SPEED,
   SPRINT_RECOVERY_STAMINA,
 } from "../../src/domain/constants";
+import { CONFIG } from "../../src/config";
 import { BEHAVIOR, spawnEnemy } from "../../src/domain/enemies";
 import { distance, radius } from "../../src/domain/math";
-import { createState, fireRadius } from "../../src/domain/rules";
+import { createState, enemyStats, fireRadius } from "../../src/domain/rules";
 import { Simulation } from "../../src/domain/simulation";
 import { packSize, raidSize } from "../../src/domain/spawns";
 import type { EnemyKind, Level } from "../../src/domain/types";
@@ -44,7 +44,7 @@ test("a bite is announced before it hurts", () => {
   expect(wolf.phase).toBe("windup");
   expect(sim.state.player.hp).toBe(100);
   run(sim, BEHAVIOR.wolf.windupSeconds + TICK);
-  expect(sim.state.player.hp).toBe(100 - ENEMY_STATS.wolf[0].damage);
+  expect(sim.state.player.hp).toBe(100 - enemyStats(wolf, 1).damage);
   expect(sim.takeCues().map((cue) => cue.kind)).toEqual([
     "charge",
     "windup",
@@ -134,10 +134,33 @@ test("at night predators prowl outside the firelight and never bite inside", () 
     level: 1,
     position: { x: 0, z: fireRadius(200) + 8 },
   });
-  run(sim, 60);
+  run(sim, 10);
+  let nearest = Infinity;
+  for (let t = 0; t < 50; t += TICK) {
+    sim.step(TICK);
+    const gap = radius(wolf.position) - fireRadius(state.fuel);
+    nearest = Math.min(nearest, gap);
+  }
   expect(wolf.mode).toBe("prowl");
-  expect(radius(wolf.position)).toBeGreaterThan(fireRadius(state.fuel) - 0.5);
+  expect(nearest).toBeGreaterThan(CONFIG.fire.animalGap - 1);
   expect(state.player.hp).toBe(100);
+});
+test("a wolf by the fire attacks whoever leaves the firelight", () => {
+  const sim = arena();
+  const { state } = sim;
+  state.elapsed = DAYLIGHT_SECONDS + 1;
+  state.fuel = 200;
+  const edge = fireRadius(200);
+  spawnEnemy(state, {
+    kind: "wolf",
+    level: 1,
+    position: { x: 0, z: edge + CONFIG.fire.animalGap + 3 },
+  });
+  run(sim, 5);
+  state.player.position = { x: 0, z: edge + 3 };
+  state.player.hp = 1e6;
+  run(sim, 15);
+  expect(state.player.harm).toBe("wolf");
 });
 test("a raid comes once, at night, on every fifth day", () => {
   const sim = arena(5);

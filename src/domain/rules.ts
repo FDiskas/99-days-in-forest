@@ -1,9 +1,11 @@
+import { CONFIG } from "../config";
 import {
   AXE_COMBAT_DAMAGE,
   AXE_DAMAGE,
   BAG_CAPACITY,
   DAY_SECONDS,
   DAYLIGHT_SECONDS,
+  DIFFICULTIES,
   ENEMY_STATS,
   FUEL_SECONDS,
   MAX_HP,
@@ -17,6 +19,8 @@ import {
 } from "./constants";
 import { clamp, radius, rng } from "./math";
 import type {
+  Difficulty,
+  Enemy,
   EnemyKind,
   FuelKind,
   GroundKind,
@@ -86,8 +90,30 @@ export function combatDamage(player: Player) {
   return 0;
 }
 export const canCut = (tree: Tree, axe: Level) => axe >= tree.level;
-export const enemyStats = (kind: EnemyKind, level: Level) =>
-  ENEMY_STATS[kind][Math.min(ENEMY_STATS[kind].length - 1, level - 1)]!;
+/** Damaged settings and first visits get the middle difficulty. */
+export const readDifficulty = (value: unknown): Difficulty =>
+  DIFFICULTIES.find((known) => known === value) ?? "medium";
+const ANIMALS: ReadonlySet<EnemyKind> = new Set(["wolf", "alpha", "bear"]);
+/** Animals fear the fire. All other enemies are wild people. */
+export const isAnimal = (kind: EnemyKind) => ANIMALS.has(kind);
+/** The share of their full strength that animals have on this day. */
+export function predatorStrength(day: number) {
+  const { firstDayShare, fullStrengthDay } = CONFIG.predatorGrowth;
+  const progress = clamp((day - 1) / (fullStrengthDay - 1), 0, 1);
+  return firstDayShare + (1 - firstDayShare) * progress;
+}
+export function enemyStats(
+  { kind, level }: Pick<Enemy, "kind" | "level">,
+  day: number,
+) {
+  const levels = ENEMY_STATS[kind];
+  const { hp, damage } = levels[Math.min(levels.length, level) - 1]!;
+  const strength = isAnimal(kind) ? predatorStrength(day) : 1;
+  return {
+    hp: Math.round(hp * strength),
+    damage: Math.round(damage * strength),
+  };
+}
 export const HOST_ID = "P1";
 /** Players appear on a ring around the fire, outside its stones. */
 export const CAMP_RING = 5;
@@ -126,10 +152,14 @@ export function createPlayer(id: string, name: string): Player {
     attackCooldown: 0,
   };
 }
-export function createState(seed: number): State {
+export function createState(
+  seed: number,
+  difficulty: Difficulty = "hard",
+): State {
   return {
     version: 4,
     seed,
+    difficulty,
     daySeconds: DAY_SECONDS,
     elapsed: 0,
     fuel: 0,

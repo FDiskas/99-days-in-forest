@@ -1,4 +1,4 @@
-- [game-direction](game-direction.md) — violent-attack horror, tense-but-fair, 5-minute days, predators spawn 150 m away, procedural animals. tags: horror, balance, spawn, models
+- [game-direction](game-direction.md) — violent-attack horror, tense-but-fair, easy/medium/hard, predators grow until day 20 and stay 20 m from the ring, 5-minute days, predators spawn 150 m away, procedural animals. tags: horror, balance, spawn, models
 - [multiplayer-and-webgpu](multiplayer-and-webgpu.md) — P2P co-op rules, WebGPU/TSL rendering, simulated fire, freeze traps. tags: multiplayer, peerjs, webgpu, tsl, fire
 - [crafting-and-structures](crafting-and-structures.md) — table, saw, planks, unbreakable fences, automatic gates, climbable towers, torches, dropped crates. tags: crafting, build, fence, gate, tower, torch
 - [fire-cold-and-storms](fire-cold-and-storms.md) — ember ring, cold nights outside the ring, seeded storms. tags: campfire, safe zone, cold, storm, rain

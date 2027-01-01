@@ -1,6 +1,7 @@
 import type { FUEL_SECONDS } from "./constants";
 export type Vec2 = { x: number; z: number };
 export type Level = 1 | 2 | 3;
+export type Difficulty = "easy" | "medium" | "hard";
 export type FuelKind = keyof typeof FUEL_SECONDS;
 /** What enemies and landmarks give. It does not burn. */
 export type MaterialKind = "pelt" | "bone" | "part";
@@ -85,6 +86,8 @@ export type Enemy = {
   hunter: boolean;
   /** Guards of a landmark stay around this place. */
   lair?: Vec2;
+  /** Came in place of a stronger enemy, and brings the radio part of that enemy. */
+  hasPart?: boolean;
   wander: number;
   deadTime: number;
 };
@@ -151,6 +154,7 @@ export type Player = {
 export type State = {
   version: 4;
   seed: number;
+  difficulty: Difficulty;
   /** Length of a day when the game was saved. The configuration can change it. */
   daySeconds: number;
   elapsed: number;

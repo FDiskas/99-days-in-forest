@@ -5,7 +5,7 @@ const TICK = 1 / 60;
 const wolf = () =>
   createEnemy(
     { kind: "wolf", level: 1, position: { x: 0, z: 0 }, mode: "attack" },
-    "E1",
+    { id: "E1", day: 1 },
   );
 /** Counts the steps of one second while the wolf is at `place(time)`. */
 function stepsOf(place: (time: number) => number) {

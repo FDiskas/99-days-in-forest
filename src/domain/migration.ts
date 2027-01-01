@@ -1,6 +1,12 @@
 import { DAY_SECONDS, MAX_FUEL, MAX_HP, MAX_STAMINA } from "./constants";
 import { isUp, revive } from "./players";
-import { createPlayer, createState, enemyStats, HOST_ID } from "./rules";
+import {
+  createPlayer,
+  createState,
+  dayFrom,
+  enemyStats,
+  HOST_ID,
+} from "./rules";
 import type { Enemy, Plant, Player, State } from "./types";
 const V1_DAY_SECONDS = 120;
 const V2_DAY_SECONDS = 600;
@@ -9,6 +15,7 @@ const V1_TIME_SCALE = V2_DAY_SECONDS / V1_DAY_SECONDS;
 /** Towers came with version 4. Before, everybody stood on the ground. */
 type Grounded<Body> = Omit<Body, "altitude"> & { altitude?: number };
 type Added =
+  | "difficulty"
   | "daySeconds"
   | "tableLogs"
   | "planks"
@@ -63,20 +70,21 @@ type StateV2 = Omit<
   guestKeys?: Record<string, string>;
 };
 type StateV3 = Omit<StateV2, "version"> & { version: 3 };
-/** Crates came after the first version 4 saves. */
+/** Crates, landmarks and difficulties came after the first version 4 saves. */
+type AddedToVersion4 = "crates" | "difficulty" | AddedWithLandmarks;
 type StateV4 = Omit<StateV3, "version"> & { version: 4 } & Pick<
     State,
-    Exclude<Added, "crates" | AddedWithLandmarks>
+    Exclude<Added, AddedToVersion4>
   > &
-  Partial<Pick<State, "crates" | AddedWithLandmarks>>;
+  Partial<Pick<State, AddedToVersion4>>;
 export type StoredState = StateV4 | StateV3 | StateV2 | StateV1;
-const migrateEnemy = (old: EnemyV1): Enemy => ({
+const migrateEnemy = (old: EnemyV1, day: number): Enemy => ({
   id: old.id,
   kind: old.kind,
   level: old.level,
   position: old.position,
   altitude: 0,
-  hp: enemyStats(old.kind, old.level).hp,
+  hp: enemyStats(old, day).hp,
   heading: old.heading,
   mode: old.raid ? "raid" : "roam",
   phase: "ready",
@@ -93,6 +101,7 @@ const scalePlants = (plants: Plant[], scale: number) =>
 /** Version 1 days lasted 2 minutes. Scaling every clock keeps the day number and hour. */
 function migrateV1({ nightSpawnTime: _unused, ...old }: StateV1): StateV2 {
   const elapsed = old.elapsed * V1_TIME_SCALE;
+  const day = Math.floor(old.elapsed / V1_DAY_SECONDS) + 1;
   return {
     ...old,
     version: 2,
@@ -100,7 +109,9 @@ function migrateV1({ nightSpawnTime: _unused, ...old }: StateV1): StateV2 {
     fuel: old.fuel * V1_TIME_SCALE,
     player: { ...old.player, stamina: MAX_STAMINA, exhausted: false },
     plants: scalePlants(old.plants, V1_TIME_SCALE),
-    enemies: old.enemies.filter((enemy) => enemy.hp > 0).map(migrateEnemy),
+    enemies: old.enemies
+      .filter((enemy) => enemy.hp > 0)
+      .map((enemy) => migrateEnemy(enemy, day)),
     scoutDay: 0,
     nextHuntAt: elapsed,
   };
@@ -146,6 +157,11 @@ function completePlayer(
   const fresh = createPlayer(stored.id, stored.name);
   return { ...fresh, ...stored, kits: { ...fresh.kits, ...stored.kits } };
 }
+/** Saves from before the difficulties hold animals at full strength. */
+function weakenAnimals(enemies: Enemy[], day: number) {
+  for (const enemy of enemies)
+    enemy.hp = Math.min(enemy.hp, enemyStats(enemy, day).hp);
+}
 /** Friends join again by themselves, so a loaded game starts with one standing player. */
 function complete(stored: StateV4): State {
   const save = changeDayLength(stored, stored.daySeconds, DAY_SECONDS);
@@ -156,12 +172,14 @@ function complete(stored: StateV4): State {
     ...completePlayer(companion),
     isConnected: false,
   }));
+  const enemies = save.enemies.map((enemy) => ({ altitude: 0, ...enemy }));
+  if (!save.difficulty) weakenAnimals(enemies, dayFrom(save.elapsed));
   return {
     ...createState(save.seed),
     ...save,
     ...(!save.foundLandmarks && { needsGuards: true }),
     daySeconds: DAY_SECONDS,
-    enemies: save.enemies.map((enemy) => ({ altitude: 0, ...enemy })),
+    enemies,
     player,
     companions,
     guestKeys: save.guestKeys ?? {},

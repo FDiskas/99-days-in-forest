@@ -47,6 +47,7 @@ import type {
 import { ConnectionError } from "./net/link";
 import { Party } from "./net/party";
 import { PartyUI } from "./party-ui";
+import { showDifficultyPicker } from "./difficulty-picker";
 import { showLookPicker } from "./look-picker";
 import { ATTACK_COOLDOWN, DAY_SECONDS, TABLE_LOGS } from "./domain/constants";
 import {
@@ -146,6 +147,10 @@ export class Game {
       this.party.name,
     );
     showLookPicker(this.party.look, (look) => (this.party.look = look));
+    showDifficultyPicker(
+      this.party.difficulty,
+      (difficulty) => (this.party.difficulty = difficulty),
+    );
     this.craftingUI = new CraftingUI((kind) => this.craft(kind));
     this.kitUI = new KitUI((kind) => this.selectKit(kind));
     this.storyUI = new StoryUI();
@@ -195,7 +200,7 @@ export class Game {
       if (document.hidden && this.party.session) this.background.start();
       else this.background.stop();
     });
-    this.ui.showMenu(readRecord(localStorage), !!readSave(localStorage));
+    this.ui.showMenu(readRecord(localStorage), readSave(localStorage));
     void this.preparePreview();
     requestAnimationFrame(this.frame);
   }
@@ -217,7 +222,7 @@ export class Game {
   }
   /** A world of this computer, with the main character that is chosen in the menu. */
   private ownWorld(seed: number, saved?: State) {
-    const sim = new Simulation(seed, saved);
+    const sim = new Simulation(seed, saved, this.party.difficulty);
     sim.state.player.look = this.party.look;
     return sim;
   }
@@ -446,7 +451,7 @@ export class Game {
     this.party.leave();
     this.enter("menu");
     this.freeControls();
-    this.ui.showMenu(readRecord(localStorage), !!readSave(localStorage));
+    this.ui.showMenu(readRecord(localStorage), readSave(localStorage));
   }
   private death() {
     if (!this.sim) return;

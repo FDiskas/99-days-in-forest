@@ -8,7 +8,7 @@ import {
 import { distance, polar } from "../domain/math";
 import { stormStrength } from "../domain/weather";
 import type { Simulation } from "../domain/simulation";
-import { isAnimal } from "../domain/players";
+import { isAnimal } from "../domain/rules";
 import type {
   Enemy,
   EnemyCue,
